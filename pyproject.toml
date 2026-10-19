@@ -1,0 +1,39 @@
+[project]
+name = "riemannian-eeg-counterfactuals"
+version = "0.1.0"
+description = "Experiments on counterfactual explanations for Riemannian EEG classifiers"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "ipykernel>=7.4.0",
+    "jupyterlab>=4.3",
+    "matplotlib>=3.9",
+    "moabb>=1.7.2",
+    "numpy>=2.0,<3",
+    "pyriemann>=0.12",
+    "scikit-learn>=1.6",
+    "scipy>=1.14",
+]
+
+[project.optional-dependencies]
+cpu = ["spd-learn>=0.2.1", "torch>=2.3,<3"]
+cuda = ["spd-learn>=0.2.1", "torch>=2.3,<3"]
+
+[tool.uv]
+conflicts = [[{ extra = "cpu" }, { extra = "cuda" }]]
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cpu", extra = "cpu" },
+    { index = "pytorch-cu126", extra = "cuda" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true

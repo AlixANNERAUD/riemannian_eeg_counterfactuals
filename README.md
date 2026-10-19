@@ -1,0 +1,40 @@
+# Riemannian EEG counterfactuals
+
+Research code for exploring counterfactual explanations of Riemannian classifiers applied to EEG covariance matrices. The scientific scope and method are still being refined.
+
+## Environment setup
+
+This project uses Python 3.13 and [`uv`](https://docs.astral.sh/uv/). The shared dependencies include MOABB, pyRiemann, NumPy, SciPy, scikit-learn, Matplotlib, and JupyterLab. PyTorch and SPD Learn are installed through one of two mutually exclusive extras.
+
+Install `uv` if needed, then clone the repository and choose the extra for the machine:
+
+```bash
+git clone <repository-url>
+cd riemannian-eeg-counterfactuals
+
+# CPU-only machine (e.g. the Intel laptop)
+uv sync --extra cpu
+
+# NVIDIA GPU machine (CUDA 12.6 PyTorch wheels)
+uv sync --extra cuda
+```
+
+Running `uv sync` with the other extra switches the environment to that PyTorch build. Do not enable both extras at once. The CUDA runtime is provided by the PyTorch wheel; the NVIDIA machine still needs a sufficiently recent NVIDIA driver. The CUDA 12.6 extra is selected for the RTX 2060 / driver 550 setup currently available for this project.
+
+Check the active installation with:
+
+```bash
+uv run python -c "import torch; print('PyTorch:', torch.__version__); print('CUDA runtime:', torch.version.cuda); print('CUDA available:', torch.cuda.is_available())"
+```
+
+Start JupyterLab inside the managed environment with:
+
+```bash
+uv run jupyter lab
+```
+
+The dependency lockfile is `uv.lock`. After changing dependencies, run `uv lock`, then commit both `pyproject.toml` and `uv.lock`.
+
+## Dataset
+
+The initial dataset target is **BNCI2014_001** through MOABB, pending confirmation of the experiment protocol. Installing dependencies does not download the dataset; MOABB downloads it when a dataset-fetching notebook or script requests it.
