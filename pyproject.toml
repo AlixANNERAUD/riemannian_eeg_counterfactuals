@@ -13,6 +13,7 @@ dependencies = [
     "pyriemann>=0.12",
     "scikit-learn>=1.9",
     "scipy>=1.14",
+    "seaborn>=0.13.2",
 ]
 
 [project.optional-dependencies]

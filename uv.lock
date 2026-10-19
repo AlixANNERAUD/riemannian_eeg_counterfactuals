@@ -2712,6 +2712,7 @@ dependencies = [
     { name = "pyriemann" },
     { name = "scikit-learn" },
     { name = "scipy" },
+    { name = "seaborn" },
 ]
 
 [package.optional-dependencies]
@@ -2735,6 +2736,7 @@ requires-dist = [
     { name = "pyriemann", specifier = ">=0.12" },
     { name = "scikit-learn", specifier = ">=1.9" },
     { name = "scipy", specifier = ">=1.14" },
+    { name = "seaborn", specifier = ">=0.13.2" },
     { name = "spd-learn", marker = "extra == 'cpu'", specifier = ">=0.2.1" },
     { name = "spd-learn", marker = "extra == 'cuda'", specifier = ">=0.2.1" },
     { name = "torch", marker = "extra == 'cpu'", specifier = ">=2.3,<3", index = "https://download.pytorch.org/whl/cpu", conflict = { package = "riemannian-eeg-counterfactuals", extra = "cpu" } },
