@@ -38,3 +38,11 @@ The dependency lockfile is `uv.lock`. After changing dependencies, run `uv lock`
 ## Dataset
 
 The initial dataset target is **BNCI2014_001** through MOABB, pending confirmation of the experiment protocol. Installing dependencies does not download the dataset; MOABB downloads it when a dataset-fetching notebook or script requests it.
+
+## Notebooks
+
+- `notebooks/01-exploration-bnci2014-001.ipynb` introduces the dataset and its covariance matrices, with an AIRM-distance MDS visualization.
+- `notebooks/02-visualisation-riemannienne.ipynb` compares that MDS view with a Riemannian t-SNE embedding in the space of 2×2 SPD matrices. Its map is exploratory and does not assign the reduced coordinates to EEG sensors.
+- Shared SPD visualization routines live in `utilities/riemannian_visualization.py`.
+
+Both notebooks use the same subject-1, 7–35 Hz motor-imagery setup. Dataset access occurs only when the explicit MOABB loading cell is run.
