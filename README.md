@@ -52,6 +52,6 @@ The initial dataset target is **BNCI2014_001** through MOABB, pending confirmati
 - Shared SPD visualization routines live in `utilities/riemannian_visualization.py`.
 - Shared covariance checks, split builders, MDM/SPDNet helpers, and metrics live in `utilities/classification.py`.
 - Fixed-ray MDM counterfactual helpers live in `utilities/counterfactuals.py`. Synthetic checks (no EEG download) run with `uv run python -m unittest discover -s tests -v`.
-- Notebook 05 also evaluates every initially correct test trial with the model frozen, retaining unsuccessful rays and numerical errors. It reports success rates by initial class, paired distance ratios only when both paths succeed, and descriptive sensor profiles including failed directions.
+- Notebook 05 also evaluates every initially correct test trial with the model frozen, retaining unsuccessful rays and numerical errors. It reports success rates by initial class, paired distance ratios only when both paths succeed, and descriptive sensor profiles including failed directions. Section 14 compares the dominant rank-one direction, under the same protocol and budget, with its opposite sign, random rank-one directions, the closed-form Riemannian gradient of the MDM margin, and that gradient's dominant rank-one component.
 
 The notebooks use a 7–35 Hz motor-imagery filter. Dataset access occurs only when an explicit MOABB loading cell is run; it may download BNCI2014_001 if it is not already cached. The classification notebooks require one of the optional extras shown above for PyTorch/SPDLearn.

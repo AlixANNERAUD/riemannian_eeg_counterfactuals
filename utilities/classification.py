@@ -1,15 +1,37 @@
-"""Shared helpers for the MDM and SPDNet classification notebooks."""
+"""Outils communs aux notebooks de classification (MDM et SPDNet).
+
+Le chemin des données :
+
+    signal EEG d'un essai (22 capteurs × temps)
+      → covariance 22 × 22 (`compute_covariances`)
+      → séparation entraînement / test (`split_by_group`, `split_by_session`)
+      → classifieur MDM (`evaluate_mdm`) ou SPDNet (`build_spdnet`, `train_spdnet`)
+      → scores (`classification_metrics`)
+"""
 
 from __future__ import annotations
 
 import time
 
 import numpy as np
+import pandas as pd
 from sklearn.model_selection import GroupShuffleSplit
 
 
+# ---------------------------------------------------------------------------
+# 1. Covariances
+# ---------------------------------------------------------------------------
+
 def validate_covariances(covariances, expected_channels: int | None = None) -> np.ndarray:
-    """Validate a stack of finite, symmetric, positive-definite matrices."""
+    """Vérifie une pile de covariances et la renvoie en tableau NumPy.
+
+    Une covariance utilisable ici est :
+    - **carrée** (autant de lignes que de colonnes = de capteurs) ;
+    - **symétrique** (la case capteur A / capteur B vaut la case B / A) ;
+    - **définie positive** (SPD) : toutes ses valeurs propres sont > 0, c'est-à-dire
+      qu'aucune combinaison de capteurs n'a une variance nulle ou négative.
+    Lève une erreur claire sinon, au lieu de laisser un calcul échouer plus loin.
+    """
     matrices = np.asarray(covariances, dtype=float)
     if matrices.ndim != 3 or matrices.shape[1] != matrices.shape[2]:
         raise ValueError(
@@ -31,11 +53,13 @@ def validate_covariances(covariances, expected_channels: int | None = None) -> n
 
 
 def compute_covariances(epochs_data, estimator: str = "scm") -> np.ndarray:
-    """Compute per-trial covariance matrices in microvolt-squared units.
+    """Calcule une covariance par essai, en µV².
 
-    MOABB/MNE EEG epochs are expressed in volts. Converting to microvolts
-    before covariance estimation keeps the covariance scale numerically useful
-    for SPDNet's eigenvalue rectification; this is a fixed unit conversion.
+    MNE/MOABB donnent les signaux en volts : les valeurs (~10⁻¹²) sont si petites
+    qu'elles gênent SPDNet. On convertit donc d'abord en microvolts. C'est un
+    simple changement d'unité, identique pour tous les essais.
+
+    ``estimator="scm"`` : covariance empirique classique, sans régularisation.
     """
     epochs = np.asarray(epochs_data, dtype=float)
     if epochs.ndim != 3:
@@ -51,7 +75,12 @@ def compute_covariances(epochs_data, estimator: str = "scm") -> np.ndarray:
     return validate_covariances(matrices, expected_channels=epochs.shape[1])
 
 
+# ---------------------------------------------------------------------------
+# 2. Séparer entraînement et test
+# ---------------------------------------------------------------------------
+
 def _validate_partition_classes(labels, train_idx, test_idx) -> None:
+    """Exige que l'entraînement et le test contiennent chacun toutes les classes."""
     all_classes = set(np.asarray(labels).tolist())
     if len(all_classes) < 2:
         raise ValueError("classification requires both classes in the full dataset")
@@ -61,32 +90,22 @@ def _validate_partition_classes(labels, train_idx, test_idx) -> None:
         raise ValueError("both classes must be present in train and test partitions")
 
 
-def _contains_missing(values: np.ndarray) -> bool:
-    if values.dtype.kind in "fc":
-        return bool(np.isnan(values).any())
-    if values.dtype.kind in "mM":
-        return bool(np.isnat(values).any())
-    if values.dtype.kind == "O":
-        for value in values:
-            if value is None:
-                return True
-            if isinstance(value, (float, np.floating)) and np.isnan(value):
-                return True
-    return False
-
-
 def split_by_group(
     labels,
     groups,
     test_size: float = 1 / 3,
     random_state: int = 42,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Create a reproducible train/test split with no group overlap."""
+    """Sépare les essais par groupe (ex. par sujet), de façon reproductible.
+
+    Tous les essais d'un même groupe vont du même côté : on teste ainsi sur
+    des sujets que le modèle n'a jamais vus. Renvoie les indices (train, test).
+    """
     labels = np.asarray(labels)
     groups = np.asarray(groups)
     if labels.ndim != 1 or groups.ndim != 1 or len(labels) != len(groups):
         raise ValueError("labels and groups must be aligned one-dimensional arrays")
-    if len(labels) == 0 or _contains_missing(labels) or _contains_missing(groups):
+    if len(labels) == 0 or pd.isna(labels).any() or pd.isna(groups).any():
         raise ValueError("labels and groups must be non-empty and contain no missing values")
     if len(np.unique(groups)) < 2:
         raise ValueError("at least two distinct groups are required")
@@ -108,15 +127,20 @@ def split_by_session(
     train_session,
     test_session,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Split a participant's trials by explicitly named acquisition sessions."""
+    """Pour un sujet : apprendre sur une session d'enregistrement, tester sur une autre.
+
+    ``metadata`` doit avoir les colonnes ``subject`` et ``session`` (format MOABB).
+    Les noms de session sont comparés comme du texte (``0`` et ``"0"`` sont égaux).
+    Renvoie les indices (train, test).
+    """
     labels = np.asarray(labels)
     if labels.ndim != 1 or len(labels) != len(metadata):
         raise ValueError("labels and metadata must have the same number of rows")
-    required_columns = {"subject", "session"}
-    missing_columns = required_columns.difference(metadata.columns)
+    missing_columns = {"subject", "session"}.difference(metadata.columns)
     if missing_columns:
         raise ValueError(f"metadata is missing required columns: {sorted(missing_columns)}")
-    if str(train_session) == str(test_session):
+    train_session, test_session = str(train_session), str(test_session)
+    if train_session == test_session:
         raise ValueError("train_session and test_session must be different")
 
     subject_mask = metadata["subject"].to_numpy() == subject_id
@@ -125,27 +149,61 @@ def split_by_session(
     available_sessions = (
         metadata.loc[subject_mask, "session"].dropna().astype(str).unique().tolist()
     )
-    if (
-        str(train_session) not in available_sessions
-        or str(test_session) not in available_sessions
-    ):
+    if train_session not in available_sessions or test_session not in available_sessions:
         raise ValueError(
             f"requested sessions {train_session!r} and {test_session!r}; "
             f"available for subject {subject_id!r}: {available_sessions}"
         )
 
-    subject_sessions = metadata["session"].astype(str).to_numpy()
-    train_idx = np.flatnonzero(subject_mask & (subject_sessions == str(train_session)))
-    test_idx = np.flatnonzero(subject_mask & (subject_sessions == str(test_session)))
+    sessions = metadata["session"].astype(str).to_numpy()
+    train_idx = np.flatnonzero(subject_mask & (sessions == train_session))
+    test_idx = np.flatnonzero(subject_mask & (sessions == test_session))
     if len(train_idx) == 0 or len(test_idx) == 0:
         raise ValueError("training and evaluation sessions must both contain trials")
-    if np.intersect1d(train_idx, test_idx).size:
-        raise RuntimeError("session split unexpectedly contains overlapping trial indices")
     _validate_partition_classes(labels, train_idx, test_idx)
     return train_idx, test_idx
 
 
+# ---------------------------------------------------------------------------
+# 3. MDM : la classe du centre le plus proche
+# ---------------------------------------------------------------------------
+
+def evaluate_mdm(
+    X_train,
+    y_train,
+    X_test,
+    *,
+    metric: str = "riemann",
+) -> tuple[np.ndarray, float]:
+    """Entraîne un MDM puis prédit le test une seule fois.
+
+    Le MDM calcule une covariance moyenne par classe (le « centre »), puis
+    attribue chaque essai à la classe du centre le plus proche, avec la
+    distance AIRM (``metric="riemann"``). Renvoie (prédictions, durée d'entraînement en s).
+    """
+    from pyriemann.classification import MDM
+
+    train = validate_covariances(X_train)
+    test = validate_covariances(X_test, expected_channels=train.shape[1])
+    labels = np.asarray(y_train)
+    if labels.ndim != 1 or len(labels) != len(train):
+        raise ValueError("X_train and y_train must have the same number of samples")
+    if len(np.unique(labels)) < 2:
+        raise ValueError("training data must contain at least two classes")
+
+    model = MDM(metric=metric)
+    start = time.perf_counter()
+    model.fit(train, labels)
+    fit_seconds = time.perf_counter() - start
+    return model.predict(test), fit_seconds
+
+
+# ---------------------------------------------------------------------------
+# 4. SPDNet : un petit réseau de neurones pour covariances
+# ---------------------------------------------------------------------------
+
 def _load_torch_and_spd_layers():
+    """Importe PyTorch et SPDLearn seulement quand on en a besoin (extras optionnels)."""
     try:
         import torch
         from spd_learn.modules import BiMap, LogEig, ReEig
@@ -159,11 +217,19 @@ def _load_torch_and_spd_layers():
 
 
 def build_spdnet(input_dim: int, n_outputs: int = 2):
-    """Build a compact BiMap–ReEig–BiMap–ReEig–LogEig classifier.
+    """Construit un SPDNet compact : BiMap → ReEig → BiMap → ReEig → LogEig → linéaire.
 
-    For the 22-channel EEG input, the learned SPD dimensions are 22→16→8.
-    Smaller dimensions are supported for synthetic tests using decreasing
-    widths that fit the supplied input size.
+    Rôle de chaque couche :
+    - **BiMap** : résume la covariance en une covariance plus petite
+      (22 × 22 → 16 × 16 → 8 × 8), comme si on fabriquait moins de « capteurs
+      virtuels », appris pendant l'entraînement ;
+    - **ReEig** : empêche les valeurs propres de devenir trop petites (garde la
+      matrice bien SPD), l'équivalent d'une activation ReLU ;
+    - **LogEig** : transforme la covariance finale en vecteur de nombres
+      ordinaires (36 pour une 8 × 8) ;
+    - **linéaire** : un score par classe à partir de ce vecteur.
+
+    Pour de petites entrées (tests), les tailles diminuent simplement d'un cran.
     """
     torch, BiMap, ReEig, LogEig = _load_torch_and_spd_layers()
     if input_dim < 3:
@@ -182,7 +248,7 @@ def build_spdnet(input_dim: int, n_outputs: int = 2):
             self.bimap2 = BiMap(in_features=first_dim, out_features=second_dim)
             self.reeig2 = ReEig()
             self.logeig = LogEig(upper=True, flatten=True)
-            tangent_features = second_dim * (second_dim + 1) // 2
+            tangent_features = second_dim * (second_dim + 1) // 2  # triangle supérieur
             self.classifier = torch.nn.Linear(tangent_features, n_outputs)
 
         def forward(self, matrices):
@@ -195,6 +261,7 @@ def build_spdnet(input_dim: int, n_outputs: int = 2):
 
 
 def _resolve_device(torch, device=None):
+    """GPU NVIDIA si disponible, sinon CPU. MPS (Mac) seulement si demandé explicitement."""
     if device is None:
         return torch.device("cuda" if torch.cuda.is_available() else "cpu")
     return torch.device(device)
@@ -211,7 +278,13 @@ def train_spdnet(
     seed: int = 42,
     device=None,
 ) -> tuple[object, list[float], float]:
-    """Train SPDNet on training data only and return losses and fit duration."""
+    """Entraîne SPDNet sur les seules données d'entraînement.
+
+    Boucle classique : à chaque époque, on passe sur tous les essais par
+    paquets mélangés, on mesure l'erreur (entropie croisée) et on ajuste les
+    poids (Adam). Les étiquettes doivent être des entiers (0, 1).
+    Renvoie (modèle, erreur moyenne par époque, durée en s).
+    """
     torch, _, _, _ = _load_torch_and_spd_layers()
     matrices = validate_covariances(X_train)
     labels = np.asarray(y_train)
@@ -224,19 +297,20 @@ def train_spdnet(
     if len(np.unique(labels)) < 2:
         raise ValueError("training data must contain at least two classes")
 
+    # Graines fixées pour que deux exécutions donnent le même résultat.
     torch.manual_seed(seed)
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)
     selected_device = _resolve_device(torch, device)
     model = model.to(selected_device)
-    X_tensor = torch.as_tensor(matrices, dtype=torch.float32)
-    y_tensor = torch.as_tensor(labels, dtype=torch.long)
-    generator = torch.Generator().manual_seed(seed)
     loader = torch.utils.data.DataLoader(
-        torch.utils.data.TensorDataset(X_tensor, y_tensor),
+        torch.utils.data.TensorDataset(
+            torch.as_tensor(matrices, dtype=torch.float32),
+            torch.as_tensor(labels, dtype=torch.long),
+        ),
         batch_size=batch_size,
         shuffle=True,
-        generator=generator,
+        generator=torch.Generator().manual_seed(seed),
     )
     optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
     criterion = torch.nn.CrossEntropyLoss()
@@ -244,25 +318,22 @@ def train_spdnet(
     start = time.perf_counter()
     for _ in range(epochs):
         model.train()
-        total_loss = 0.0
-        n_seen = 0
+        total_loss, n_seen = 0.0, 0
         for batch_matrices, batch_labels in loader:
             batch_matrices = batch_matrices.to(selected_device)
             batch_labels = batch_labels.to(selected_device)
             optimizer.zero_grad()
-            logits = model(batch_matrices)
-            loss = criterion(logits, batch_labels)
+            loss = criterion(model(batch_matrices), batch_labels)
             loss.backward()
             optimizer.step()
             total_loss += loss.item() * len(batch_labels)
             n_seen += len(batch_labels)
         losses.append(total_loss / n_seen)
-    elapsed = time.perf_counter() - start
-    return model, losses, elapsed
+    return model, losses, time.perf_counter() - start
 
 
 def predict_spdnet(model, X, *, device=None) -> np.ndarray:
-    """Predict integer class indices for a stack of SPD matrices."""
+    """Prédit la classe (entier) de chaque covariance, par paquets de 256."""
     torch, _, _, _ = _load_torch_and_spd_layers()
     matrices = validate_covariances(X)
     selected_device = _resolve_device(torch, device)
@@ -278,33 +349,19 @@ def predict_spdnet(model, X, *, device=None) -> np.ndarray:
     return np.asarray(predictions, dtype=int)
 
 
-def evaluate_mdm(
-    X_train,
-    y_train,
-    X_test,
-    *,
-    metric: str = "riemann",
-) -> tuple[np.ndarray, float]:
-    """Fit pyRiemann MDM on training matrices and predict the test matrices once."""
-    from pyriemann.classification import MDM
-
-    train = validate_covariances(X_train)
-    test = validate_covariances(X_test, expected_channels=train.shape[1])
-    labels = np.asarray(y_train)
-    if labels.ndim != 1 or len(labels) != len(train):
-        raise ValueError("X_train and y_train must have the same number of samples")
-    if len(np.unique(labels)) < 2:
-        raise ValueError("training data must contain at least two classes")
-
-    model = MDM(metric=metric)
-    start = time.perf_counter()
-    model.fit(train, labels)
-    fit_seconds = time.perf_counter() - start
-    return model.predict(test), fit_seconds
-
+# ---------------------------------------------------------------------------
+# 5. Scores
+# ---------------------------------------------------------------------------
 
 def classification_metrics(y_true, y_pred) -> dict:
-    """Return common classification metrics with a stable class ordering."""
+    """Accuracy, balanced accuracy, matrice de confusion et rapport par classe.
+
+    - **accuracy** : part d'essais bien classés ;
+    - **balanced accuracy** : moyenne des taux de réussite de chaque classe
+      (utile si une classe est plus réussie que l'autre) ;
+    - **matrice de confusion** : ligne = vraie classe, colonne = classe prédite,
+      dans l'ordre alphabétique des classes.
+    """
     from sklearn.metrics import (
         accuracy_score,
         balanced_accuracy_score,
