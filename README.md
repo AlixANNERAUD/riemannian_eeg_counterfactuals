@@ -4,7 +4,7 @@ Research code for exploring counterfactual explanations of Riemannian classifier
 
 ## Environment setup
 
-This project uses Python 3.13 and [`uv`](https://docs.astral.sh/uv/). The shared dependencies include MOABB, pyRiemann, NumPy, SciPy, scikit-learn, Matplotlib, and JupyterLab. PyTorch and SPD Learn are installed through one of two mutually exclusive extras.
+This project uses Python 3.13 and [`uv`](https://docs.astral.sh/uv/). The shared dependencies include MOABB, pyRiemann, NumPy, SciPy, scikit-learn, Matplotlib, and JupyterLab. PyTorch and SPD Learn are installed through one of three mutually exclusive extras.
 
 Install `uv` if needed, then clone the repository and choose the extra for the machine:
 
@@ -17,9 +17,12 @@ uv sync --extra cpu
 
 # NVIDIA GPU machine (CUDA 12.6 PyTorch wheels)
 uv sync --extra cuda
+
+# Apple Silicon Mac, running natively on macOS (default PyPI wheels with Metal/MPS)
+uv sync --extra mps
 ```
 
-Running `uv sync` with the other extra switches the environment to that PyTorch build. Do not enable both extras at once. The CUDA runtime is provided by the PyTorch wheel; the NVIDIA machine still needs a sufficiently recent NVIDIA driver. The CUDA 12.6 extra is selected for the RTX 2060 / driver 550 setup currently available for this project.
+Running `uv sync` with another extra switches the environment to that PyTorch build. Do not enable several extras at once. The `mps` extra installs PyTorch and SPD Learn only on macOS; on Linux (including a Linux VM on a Mac) it installs neither, so use `cpu` there. The CUDA runtime is provided by the PyTorch wheel; the NVIDIA machine still needs a sufficiently recent NVIDIA driver. The CUDA 12.6 extra is selected for the RTX 2060 / driver 550 setup currently available for this project. The training helpers select CUDA automatically when it is available and otherwise use the CPU; MPS is used only when `device="mps"` is passed explicitly. SPDNet relies on eigenvalue decompositions that PyTorch may not implement on MPS, so start Jupyter with `PYTORCH_ENABLE_MPS_FALLBACK=1` to let those operations fall back to the CPU.
 
 Check the active installation with:
 
@@ -45,10 +48,10 @@ The initial dataset target is **BNCI2014_001** through MOABB, pending confirmati
 - `notebooks/02-visualisation-riemannienne.ipynb` compares that MDS view with a Riemannian t-SNE embedding in the space of 2×2 SPD matrices. Its map is exploratory and does not assign the reduced coordinates to EEG sensors.
 - `notebooks/03-classification-inter-sujets.ipynb` compares pyRiemann MDM with SPDNet on a reproducible subject-group hold-out.
 - `notebooks/04-classification-intra-sujet.ipynb` compares the same models on subject 1, training on MOABB's official training session and testing on its evaluation session.
-- `notebooks/05-contrefactuels-mdm-rang1.ipynb` explores binary MDM counterfactuals on the same subject/session split: a path toward the opposite class centre, its dominant rank-one tangent component, and a fixed-ray search at equal AIRM budget. It reports failures and sensor-coordinate covariance changes, not global minimality or physiological causality. Set `ALLOW_DATA_ACCESS = True` explicitly to enable its MOABB loading cell. This noteMon bilan : le prototype répond bien à une première partie de l’objectif. La prochaine vérification prioritaire serait de répéter exactement cette comparaison sur les 120 essais correctement classés, en conservant les échecs, avant de tirer une conclusion sur l’intérêt général du rang 1.book does not require the PyTorch/SPDLearn extras.
+- `notebooks/05-contrefactuels-mdm-rang1.ipynb` explores binary MDM counterfactuals on the same subject/session split: a path toward the opposite class centre, its dominant rank-one tangent component, and a fixed-ray search at equal AIRM budget. It reports failures and sensor-coordinate covariance changes, not global minimality or physiological causality. Set `ALLOW_DATA_ACCESS = True` explicitly to enable its MOABB loading cell. This notebook does not require the PyTorch/SPDLearn extras.
 - Shared SPD visualization routines live in `utilities/riemannian_visualization.py`.
 - Shared covariance checks, split builders, MDM/SPDNet helpers, and metrics live in `utilities/classification.py`.
 - Fixed-ray MDM counterfactual helpers live in `utilities/counterfactuals.py`. Synthetic checks (no EEG download) run with `uv run python -m unittest discover -s tests -v`.
 - Notebook 05 also evaluates every initially correct test trial with the model frozen, retaining unsuccessful rays and numerical errors. It reports success rates by initial class, paired distance ratios only when both paths succeed, and descriptive sensor profiles including failed directions.
 
-The notebooks use a 7–35 Hz motor-imagery filter. Dataset access occurs only when an explicit MOABB loading cell is run; it may download BNCI2014_001 if it is not already cached. The classification notebooks require the optional CPU or CUDA extra shown above for PyTorch/SPDLearn.
+The notebooks use a 7–35 Hz motor-imagery filter. Dataset access occurs only when an explicit MOABB loading cell is run; it may download BNCI2014_001 if it is not already cached. The classification notebooks require one of the optional extras shown above for PyTorch/SPDLearn.

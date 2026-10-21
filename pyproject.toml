@@ -19,14 +19,17 @@ dependencies = [
 [project.optional-dependencies]
 cpu = ["spd-learn>=0.2.1", "torch>=2.3,<3"]
 cuda = ["spd-learn>=0.2.1", "torch>=2.3,<3"]
+# Apple Metal (MPS): only available when running natively on macOS, not in a Linux VM.
+mps = ["spd-learn>=0.2.1 ; sys_platform == 'darwin'", "torch>=2.3,<3 ; sys_platform == 'darwin'"]
 
 [tool.uv]
-conflicts = [[{ extra = "cpu" }, { extra = "cuda" }]]
+conflicts = [[{ extra = "cpu" }, { extra = "cuda" }, { extra = "mps" }]]
 
 [tool.uv.sources]
 torch = [
     { index = "pytorch-cpu", extra = "cpu" },
     { index = "pytorch-cu126", extra = "cuda" },
+    # mps: default PyPI wheel, whose macOS arm64 build ships with MPS support.
 ]
 
 [[tool.uv.index]]

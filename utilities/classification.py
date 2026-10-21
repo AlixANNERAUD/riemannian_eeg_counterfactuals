@@ -116,16 +116,19 @@ def split_by_session(
     missing_columns = required_columns.difference(metadata.columns)
     if missing_columns:
         raise ValueError(f"metadata is missing required columns: {sorted(missing_columns)}")
-    if train_session == test_session:
+    if str(train_session) == str(test_session):
         raise ValueError("train_session and test_session must be different")
 
     subject_mask = metadata["subject"].to_numpy() == subject_id
+    if not np.any(subject_mask):
+        raise ValueError(f"subject {subject_id!r} is absent from metadata")
     available_sessions = (
         metadata.loc[subject_mask, "session"].dropna().astype(str).unique().tolist()
     )
-    if not np.any(subject_mask):
-        raise ValueError(f"subject {subject_id!r} is absent from metadata")
-    if train_session not in available_sessions or test_session not in available_sessions:
+    if (
+        str(train_session) not in available_sessions
+        or str(test_session) not in available_sessions
+    ):
         raise ValueError(
             f"requested sessions {train_session!r} and {test_session!r}; "
             f"available for subject {subject_id!r}: {available_sessions}"
@@ -149,7 +152,8 @@ def _load_torch_and_spd_layers():
     except ImportError as error:
         raise ImportError(
             "SPDNet requires PyTorch and SPDLearn. Install one project extra with "
-            "`uv sync --extra cpu` or `uv sync --extra cuda`."
+            "`uv sync --extra cpu`, `uv sync --extra cuda`, or (macOS only) "
+            "`uv sync --extra mps`."
         ) from error
     return torch, BiMap, ReEig, LogEig
 
