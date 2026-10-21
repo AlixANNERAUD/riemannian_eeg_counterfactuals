@@ -1,1 +1,1 @@
-"""Reusable utilities for the Riemannian EEG counterfactuals project."""
+"""Outils du projet : classification (`classification`), contrefactuels (`counterfactuals`), visualisation (`riemannian_visualization`)."""
