@@ -1,0 +1,111 @@
+"""Synthetic checks for the shared classification helpers (no EEG data)."""
+
+import unittest
+
+import numpy as np
+import pandas as pd
+
+from utilities.classification import (
+    build_spdnet,
+    classification_metrics,
+    compute_covariances,
+    split_by_group,
+    split_by_session,
+    train_spdnet,
+    validate_covariances,
+)
+
+
+class CovarianceTests(unittest.TestCase):
+    def test_compute_covariances_returns_spd_in_microvolts(self):
+        rng = np.random.default_rng(0)
+        epochs = 1e-6 * rng.standard_normal((4, 3, 200))
+        covariances = compute_covariances(epochs)
+        self.assertEqual(covariances.shape, (4, 3, 3))
+        self.assertTrue(np.all(np.linalg.eigvalsh(covariances) > 0))
+        # Unit-variance signals in microvolts give diagonal entries close to 1.
+        np.testing.assert_allclose(np.diagonal(covariances, axis1=1, axis2=2), 1.0, atol=0.3)
+
+    def test_validate_covariances_rejects_non_spd(self):
+        with self.assertRaises(ValueError):
+            validate_covariances(np.diag([1.0, -1.0])[None])
+        with self.assertRaises(ValueError):
+            validate_covariances(np.array([[[1.0, 2.0], [0.0, 1.0]]]))
+        with self.assertRaises(ValueError):
+            validate_covariances(np.eye(2)[None], expected_channels=3)
+
+    def test_symmetry_check_is_relative_to_scale(self):
+        base = np.array([[2.0, 0.5], [0.5, 1.0]])
+        for scale in (1e-12, 1.0, 1e3):
+            # Arrondi minuscule : accepté et symétrisé.
+            nearly = base * scale
+            nearly[0, 1] *= 1 + 1e-13
+            out = validate_covariances(nearly[None])
+            np.testing.assert_array_equal(out[0], out[0].T)
+            # Vraie asymétrie (signe inversé) : refusée, quelle que soit l'unité.
+            flipped = base * scale
+            flipped[0, 1] *= -1
+            with self.assertRaises(ValueError):
+                validate_covariances(flipped[None])
+
+
+class SplitTests(unittest.TestCase):
+    def setUp(self):
+        self.labels = np.array(['l', 'r'] * 6)
+        self.metadata = pd.DataFrame({
+            'subject': [1] * 8 + [2] * 4,
+            'session': ['0train'] * 4 + ['1test'] * 4 + ['0train'] * 4,
+        })
+
+    def test_split_by_session_selects_requested_subject_and_sessions(self):
+        train_idx, test_idx = split_by_session(
+            self.metadata, self.labels, 1, '0train', '1test',
+        )
+        np.testing.assert_array_equal(train_idx, [0, 1, 2, 3])
+        np.testing.assert_array_equal(test_idx, [4, 5, 6, 7])
+
+    def test_split_by_session_accepts_non_string_session_names(self):
+        metadata = self.metadata.assign(session=[0] * 4 + [1] * 4 + [0] * 4)
+        train_idx, test_idx = split_by_session(metadata, self.labels, 1, 0, 1)
+        np.testing.assert_array_equal(test_idx, [4, 5, 6, 7])
+        with self.assertRaises(ValueError):
+            split_by_session(metadata, self.labels, 1, 0, '0')
+
+    def test_split_by_session_rejects_unknown_subject(self):
+        with self.assertRaises(ValueError):
+            split_by_session(self.metadata, self.labels, 3, '0train', '1test')
+
+    def test_split_by_group_keeps_groups_disjoint(self):
+        labels = np.array(['l', 'r'] * 9)
+        groups = np.repeat([1, 2, 3], 6)
+        train_idx, test_idx = split_by_group(labels, groups, random_state=0)
+        self.assertFalse(set(groups[train_idx]) & set(groups[test_idx]))
+
+
+class SpdnetSeedTests(unittest.TestCase):
+    def test_same_seeds_give_same_training(self):
+        try:
+            import torch  # noqa: F401
+        except ImportError:
+            self.skipTest('PyTorch extra not installed')
+        rng = np.random.default_rng(0)
+        A = rng.standard_normal((20, 5, 40))
+        X = np.einsum('nct,ndt->ncd', A, A) / 40 + 0.1 * np.eye(5)
+        y = np.array([0, 1] * 10)
+        losses = []
+        for _ in range(2):
+            model = build_spdnet(5, seed=7)
+            _, run_losses, _ = train_spdnet(model, X, y, epochs=3, seed=7, device='cpu')
+            losses.append(run_losses)
+        self.assertEqual(losses[0], losses[1])
+
+
+class MetricTests(unittest.TestCase):
+    def test_metrics_use_stable_class_order(self):
+        metrics = classification_metrics(['a', 'a', 'b', 'b'], ['a', 'b', 'b', 'b'])
+        self.assertEqual(metrics['accuracy'], 0.75)
+        np.testing.assert_array_equal(metrics['confusion_matrix'], [[1, 1], [0, 2]])
+
+
+if __name__ == '__main__':
+    unittest.main()

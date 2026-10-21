@@ -22,6 +22,21 @@ from sklearn.model_selection import GroupShuffleSplit
 # 1. Covariances
 # ---------------------------------------------------------------------------
 
+SYMMETRY_TOLERANCE = 1e-10  # écart relatif toléré entre la case A/B et la case B/A
+
+
+def is_symmetric(matrices) -> bool:
+    """Vrai si chaque matrice est symétrique, aux erreurs d'arrondi près.
+
+    L'écart est mesuré **relativement** à la taille des valeurs de la matrice :
+    le test donne le même verdict en V² (valeurs ~10⁻¹²) qu'en µV² (valeurs ~10).
+    """
+    matrices = np.asarray(matrices, dtype=float)
+    asymmetry = np.abs(matrices - np.swapaxes(matrices, -1, -2)).max(axis=(-2, -1))
+    scale = np.abs(matrices).max(axis=(-2, -1))
+    return bool(np.all(asymmetry <= SYMMETRY_TOLERANCE * scale))
+
+
 def validate_covariances(covariances, expected_channels: int | None = None) -> np.ndarray:
     """Vérifie une pile de covariances et la renvoie en tableau NumPy.
 
@@ -31,6 +46,7 @@ def validate_covariances(covariances, expected_channels: int | None = None) -> n
     - **définie positive** (SPD) : toutes ses valeurs propres sont > 0, c'est-à-dire
       qu'aucune combinaison de capteurs n'a une variance nulle ou négative.
     Lève une erreur claire sinon, au lieu de laisser un calcul échouer plus loin.
+    Les minuscules écarts d'arrondi à la symétrie sont gommés dans le résultat.
     """
     matrices = np.asarray(covariances, dtype=float)
     if matrices.ndim != 3 or matrices.shape[1] != matrices.shape[2]:
@@ -45,8 +61,9 @@ def validate_covariances(covariances, expected_channels: int | None = None) -> n
         )
     if not np.all(np.isfinite(matrices)):
         raise ValueError("covariances must contain only finite values")
-    if not np.allclose(matrices, matrices.transpose(0, 2, 1), atol=1e-10):
+    if not is_symmetric(matrices):
         raise ValueError("covariances must be symmetric")
+    matrices = (matrices + matrices.transpose(0, 2, 1)) / 2
     if np.any(np.linalg.eigvalsh(matrices) <= 0):
         raise ValueError("all covariance matrices must be positive definite")
     return matrices
@@ -216,7 +233,7 @@ def _load_torch_and_spd_layers():
     return torch, BiMap, ReEig, LogEig
 
 
-def build_spdnet(input_dim: int, n_outputs: int = 2):
+def build_spdnet(input_dim: int, n_outputs: int = 2, *, seed: int | None = None):
     """Construit un SPDNet compact : BiMap → ReEig → BiMap → ReEig → LogEig → linéaire.
 
     Rôle de chaque couche :
@@ -230,6 +247,7 @@ def build_spdnet(input_dim: int, n_outputs: int = 2):
     - **linéaire** : un score par classe à partir de ce vecteur.
 
     Pour de petites entrées (tests), les tailles diminuent simplement d'un cran.
+    ``seed`` fixe les poids de départ (tirés au hasard) : même graine = même réseau.
     """
     torch, BiMap, ReEig, LogEig = _load_torch_and_spd_layers()
     if input_dim < 3:
@@ -239,6 +257,8 @@ def build_spdnet(input_dim: int, n_outputs: int = 2):
 
     first_dim = min(16, input_dim - 1)
     second_dim = min(8, first_dim - 1)
+    if seed is not None:
+        torch.manual_seed(seed)
 
     class SPDNet(torch.nn.Module):
         def __init__(self):
@@ -284,6 +304,10 @@ def train_spdnet(
     paquets mélangés, on mesure l'erreur (entropie croisée) et on ajuste les
     poids (Adam). Les étiquettes doivent être des entiers (0, 1).
     Renvoie (modèle, erreur moyenne par époque, durée en s).
+
+    ``seed`` fixe l'ordre des paquets et le hasard de l'entraînement. Les poids
+    de départ, eux, sont tirés à la construction : passer aussi ``seed`` à
+    `build_spdnet` pour que deux exécutions donnent le même résultat.
     """
     torch, _, _, _ = _load_torch_and_spd_layers()
     matrices = validate_covariances(X_train)
@@ -297,7 +321,7 @@ def train_spdnet(
     if len(np.unique(labels)) < 2:
         raise ValueError("training data must contain at least two classes")
 
-    # Graines fixées pour que deux exécutions donnent le même résultat.
+    # Hasard de l'entraînement fixé (ordre des paquets, etc.).
     torch.manual_seed(seed)
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)

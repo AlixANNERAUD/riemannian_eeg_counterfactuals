@@ -55,7 +55,8 @@ def trustworthiness_from_distances(
 
     Pour chaque point, on regarde ses ``n_neighbors`` plus proches voisins sur
     la carte. S'ils n'étaient pas parmi ses voisins dans les vraies distances,
-    on pénalise, d'autant plus qu'ils étaient loin au départ.
+    on pénalise, d'autant plus qu'ils étaient loin au départ. Une carte tirée
+    au hasard donne environ 0,5.
     """
     input_distances = np.asarray(input_distances, dtype=float)
     embedding_distances = np.asarray(embedding_distances, dtype=float)
@@ -92,7 +93,8 @@ def trustworthiness_from_distances(
     for i in range(n_samples):
         intruders = np.setdiff1d(embedded_neighbors[i], input_neighbors[i], assume_unique=True)
         penalties += np.sum(ranks[i, intruders] - n_neighbors)
-    normalization = 2 * n_samples * n_neighbors * (2 * n_samples - 3 * n_neighbors - 1)
+    # Formule de Venna & Kaski (la même que sklearn.manifold.trustworthiness).
+    normalization = n_samples * n_neighbors * (2 * n_samples - 3 * n_neighbors - 1)
     return float(1 - 2 * penalties / normalization)
 
 
