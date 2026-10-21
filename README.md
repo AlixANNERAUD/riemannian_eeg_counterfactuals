@@ -45,7 +45,9 @@ The initial dataset target is **BNCI2014_001** through MOABB, pending confirmati
 - `notebooks/02-visualisation-riemannienne.ipynb` compares that MDS view with a Riemannian t-SNE embedding in the space of 2×2 SPD matrices. Its map is exploratory and does not assign the reduced coordinates to EEG sensors.
 - `notebooks/03-classification-inter-sujets.ipynb` compares pyRiemann MDM with SPDNet on a reproducible subject-group hold-out.
 - `notebooks/04-classification-intra-sujet.ipynb` compares the same models on subject 1, training on MOABB's official training session and testing on its evaluation session.
+- `notebooks/05-contrefactuels-mdm-rang1.ipynb` explores binary MDM counterfactuals on the same subject/session split: a path toward the opposite class centre, its dominant rank-one tangent component, and a fixed-ray search at equal AIRM budget. It reports failures and sensor-coordinate covariance changes, not global minimality or physiological causality. Set `ALLOW_DATA_ACCESS = True` explicitly to enable its MOABB loading cell. This notebook does not require the PyTorch/SPDLearn extras.
 - Shared SPD visualization routines live in `utilities/riemannian_visualization.py`.
 - Shared covariance checks, split builders, MDM/SPDNet helpers, and metrics live in `utilities/classification.py`.
+- Fixed-ray MDM counterfactual helpers live in `utilities/counterfactuals.py`. Synthetic checks (no EEG download) run with `uv run python -m unittest discover -s tests -v`.
 
 The notebooks use a 7–35 Hz motor-imagery filter. Dataset access occurs only when an explicit MOABB loading cell is run; it may download BNCI2014_001 if it is not already cached. The classification notebooks require the optional CPU or CUDA extra shown above for PyTorch/SPDLearn.
