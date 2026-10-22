@@ -252,6 +252,10 @@ class MdmSearchTests(unittest.TestCase):
         self.assertEqual(len(records), n_correct)
         self.assertEqual(records[0]['status'], 'error')
         self.assertIn('simulated', records[0]['error'])
+        # Une ligne en erreur a les mêmes colonnes qu'une ligne réussie.
+        self.assertEqual(set(records[0]), set(records[1]))
+        self.assertFalse(records[0]['dominant_success'])
+        self.assertTrue(np.isnan(records[0]['dominant_distance']))
         self.assertTrue(all(row['status'] == 'ok' for row in records[1:]))
 
     def test_random_directions_do_not_depend_on_other_trials(self):
@@ -266,6 +270,11 @@ class MdmSearchTests(unittest.TestCase):
         for row in reduced:
             self.assertEqual(row['random_success_fraction'], by_index[row['trial_index']]['random_success_fraction'])
             np.testing.assert_equal(row['random_median_distance'], by_index[row['trial_index']]['random_median_distance'])
+
+    def test_direction_comparison_rejects_invalid_seed(self):
+        for seed in (-1, 1.5, None):
+            with self.assertRaises(ValueError):
+                compare_rank_one_directions(self.model, self.X, self.y, n_random=1, seed=seed)
 
     def test_batch_evaluation_rejects_misaligned_labels(self):
         with self.assertRaises(ValueError):

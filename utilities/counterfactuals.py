@@ -143,7 +143,7 @@ def dominant_rank_one(S) -> tuple[float, np.ndarray, np.ndarray]:
 
 
 def random_rank_one(rng, n_channels: int) -> np.ndarray:
-    """Tire une direction de rang 1 au hasard (combinaison de capteurs et signe)."""
+    """Tire une direction de rang 1 au hasard : un axe ``u`` (coordonnées blanchies) et un sens."""
     u = rng.standard_normal(n_channels)
     u /= np.linalg.norm(u)
     return rng.choice([-1.0, 1.0]) * np.outer(u, u)
@@ -474,12 +474,20 @@ def compare_rank_one_directions(
     _check_search_settings(grid_size, tolerance)
     if not isinstance(n_random, (int, np.integer)) or n_random < 0:
         raise ValueError('n_random must be a non-negative integer')
+    if not isinstance(seed, (int, np.integer)) or seed < 0:
+        raise ValueError('seed must be a non-negative integer')
     search = dict(grid_size=grid_size, tolerance=tolerance)
+    # Même colonnes pour toutes les lignes, même quand un essai échoue.
+    empty = {f'{name}_{field}': (False if field == 'success' else np.nan)
+             for name in _COMPARED_DIRECTIONS for field in ('success', 'distance')}
+    empty.update(budget=np.nan, dominant_gradient_cosine=np.nan, random_n=n_random,
+                 random_success_fraction=np.nan, random_median_distance=np.nan,
+                 random_min_distance=np.nan)
     records = []
     for index, C, initial, target in _correctly_classified_trials(model, X_test, y_test):
         row = {
             'trial_index': index, 'initial_class': initial, 'target_class': target,
-            'status': 'ok', 'error': '',
+            **empty, 'status': 'ok', 'error': '',
         }
         try:
             row.update(_compare_directions_on_trial(
@@ -490,6 +498,9 @@ def compare_rank_one_directions(
             row['error'] = f'{type(error).__name__}: {error}'
         records.append(row)
     return records
+
+
+_COMPARED_DIRECTIONS = ('reference', 'dominant', 'gradient', 'gradient_rank1', 'dominant_flipped')
 
 
 def _compare_directions_on_trial(model, C, target, rng, n_random, search) -> dict:
