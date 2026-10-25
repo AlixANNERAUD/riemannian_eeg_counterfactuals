@@ -1,4 +1,4 @@
-# Classification EEG MDM et SPDNet — conception
+# Classification EEG MDM et SPDNet - conception
 
 ## Objectif
 

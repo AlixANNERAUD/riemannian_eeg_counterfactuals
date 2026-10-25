@@ -1,4 +1,4 @@
-# Notebook d’exploration initiale — BNCI2014_001
+# Notebook d’exploration initiale - BNCI2014_001
 
 ## Objectif
 
