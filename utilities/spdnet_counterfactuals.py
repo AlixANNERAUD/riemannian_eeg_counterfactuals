@@ -36,7 +36,6 @@ import copy
 import numpy as np
 from pyriemann.geometry.base import sqrtm
 
-from utilities.covariances import validate_covariances
 from utilities.counterfactuals import (
     _check_search_settings,
     _spd,
@@ -46,6 +45,7 @@ from utilities.counterfactuals import (
     tangent_ray,
     whitened_log,
 )
+from utilities.covariances import validate_covariances
 
 
 def _torch():

@@ -46,7 +46,6 @@ from pyriemann.geometry.base import expm, invsqrtm, logm, sqrtm
 
 from utilities.covariances import is_symmetric, validate_covariances
 
-
 # ---------------------------------------------------------------------------
 # 1. Briques géométriques
 # ---------------------------------------------------------------------------
