@@ -16,80 +16,7 @@ import time
 import numpy as np
 import pandas as pd
 from sklearn.model_selection import GroupShuffleSplit
-
-
-# ---------------------------------------------------------------------------
-# 1. Covariances
-# ---------------------------------------------------------------------------
-
-SYMMETRY_TOLERANCE = 1e-10  # écart relatif toléré entre la case A/B et la case B/A
-
-
-def is_symmetric(matrices) -> bool:
-    """Vrai si chaque matrice est symétrique, aux erreurs d'arrondi près.
-
-    L'écart est mesuré **relativement** à la taille des valeurs de la matrice :
-    le test donne le même verdict en V² (valeurs ~10⁻¹²) qu'en µV² (valeurs ~10).
-    """
-    matrices = np.asarray(matrices, dtype=float)
-    asymmetry = np.abs(matrices - np.swapaxes(matrices, -1, -2)).max(axis=(-2, -1))
-    scale = np.abs(matrices).max(axis=(-2, -1))
-    return bool(np.all(asymmetry <= SYMMETRY_TOLERANCE * scale))
-
-
-def validate_covariances(covariances, expected_channels: int | None = None) -> np.ndarray:
-    """Vérifie une pile de covariances et la renvoie en tableau NumPy.
-
-    Une covariance utilisable ici est :
-    - **carrée** (autant de lignes que de colonnes = de capteurs) ;
-    - **symétrique** (la case capteur A / capteur B vaut la case B / A) ;
-    - **définie positive** (SPD) : toutes ses valeurs propres sont > 0, c'est-à-dire
-      qu'aucune combinaison de capteurs n'a une variance nulle ou négative.
-    Lève une erreur claire sinon, au lieu de laisser un calcul échouer plus loin.
-    Les minuscules écarts d'arrondi à la symétrie sont gommés dans le résultat.
-    """
-    matrices = np.asarray(covariances, dtype=float)
-    if matrices.ndim != 3 or matrices.shape[1] != matrices.shape[2]:
-        raise ValueError(
-            "covariances must have shape (n_trials, n_channels, n_channels)"
-        )
-    if matrices.shape[0] == 0 or matrices.shape[1] == 0:
-        raise ValueError("covariances must contain at least one non-empty matrix")
-    if expected_channels is not None and matrices.shape[1] != expected_channels:
-        raise ValueError(
-            f"expected {expected_channels} channels, found {matrices.shape[1]}"
-        )
-    if not np.all(np.isfinite(matrices)):
-        raise ValueError("covariances must contain only finite values")
-    if not is_symmetric(matrices):
-        raise ValueError("covariances must be symmetric")
-    matrices = (matrices + matrices.transpose(0, 2, 1)) / 2
-    if np.any(np.linalg.eigvalsh(matrices) <= 0):
-        raise ValueError("all covariance matrices must be positive definite")
-    return matrices
-
-
-def compute_covariances(epochs_data, estimator: str = "scm") -> np.ndarray:
-    """Calcule une covariance par essai, en µV².
-
-    MNE/MOABB donnent les signaux en volts : les valeurs (~10⁻¹²) sont si petites
-    qu'elles gênent SPDNet. On convertit donc d'abord en microvolts. C'est un
-    simple changement d'unité, identique pour tous les essais.
-
-    ``estimator="scm"`` : covariance empirique classique, sans régularisation.
-    """
-    epochs = np.asarray(epochs_data, dtype=float)
-    if epochs.ndim != 3:
-        raise ValueError("epochs_data must have shape (n_trials, n_channels, n_times)")
-    if epochs.shape[0] == 0 or epochs.shape[1] == 0 or epochs.shape[2] < 2:
-        raise ValueError("epochs_data must contain trials, channels, and at least 2 samples")
-    if not np.all(np.isfinite(epochs)):
-        raise ValueError("epochs_data must contain only finite values")
-
-    from pyriemann.estimation import Covariances
-
-    matrices = Covariances(estimator=estimator).fit_transform(epochs * 1e6)
-    return validate_covariances(matrices, expected_channels=epochs.shape[1])
+from utilities import covariances
 
 
 # ---------------------------------------------------------------------------
@@ -200,8 +127,8 @@ def evaluate_mdm(
     """
     from pyriemann.classification import MDM
 
-    train = validate_covariances(X_train)
-    test = validate_covariances(X_test, expected_channels=train.shape[1])
+    train = covariances.validate_covariances(X_train)
+    test = covariances.validate_covariances(X_test, expected_channels=train.shape[1])
     labels = np.asarray(y_train)
     if labels.ndim != 1 or len(labels) != len(train):
         raise ValueError("X_train and y_train must have the same number of samples")
@@ -310,7 +237,7 @@ def train_spdnet(
     `build_spdnet` pour que deux exécutions donnent le même résultat.
     """
     torch, _, _, _ = _load_torch_and_spd_layers()
-    matrices = validate_covariances(X_train)
+    matrices = covariances.validate_covariances(X_train)
     labels = np.asarray(y_train)
     if labels.ndim != 1 or len(labels) != len(matrices):
         raise ValueError("X_train and y_train must have the same number of samples")
@@ -359,7 +286,7 @@ def train_spdnet(
 def predict_spdnet(model, X, *, device=None) -> np.ndarray:
     """Prédit la classe (entier) de chaque covariance, par paquets de 256."""
     torch, _, _, _ = _load_torch_and_spd_layers()
-    matrices = validate_covariances(X)
+    matrices = covariances.validate_covariances(X)
     selected_device = _resolve_device(torch, device)
     model = model.to(selected_device)
     model.eval()

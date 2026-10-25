@@ -20,7 +20,7 @@ import numpy as np
 from numpy.typing import NDArray
 from pyriemann.geometry.distance import distance_riemann
 
-from utilities.classification import validate_covariances
+from utilities.covariances import validate_covariances
 
 
 FloatArray = NDArray[np.float64]

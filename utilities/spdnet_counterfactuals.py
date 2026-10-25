@@ -36,7 +36,7 @@ import copy
 import numpy as np
 from pyriemann.geometry.base import sqrtm
 
-from utilities.classification import validate_covariances
+from utilities.covariances import validate_covariances
 from utilities.counterfactuals import (
     _check_search_settings,
     _spd,

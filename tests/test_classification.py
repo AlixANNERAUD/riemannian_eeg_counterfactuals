@@ -8,15 +8,30 @@ import pandas as pd
 from utilities.classification import (
     build_spdnet,
     classification_metrics,
-    compute_covariances,
     split_by_group,
     split_by_session,
     train_spdnet,
-    validate_covariances,
 )
+from utilities.covariances import compute_covariances, validate_covariances
+from utilities.covariances import are_symmetric, is_positive_definite, is_symmetric
 
 
 class CovarianceTests(unittest.TestCase):
+    def test_is_symmetric_accepts_a_single_matrix(self):
+        self.assertTrue(is_symmetric(np.array([[2.0, 0.5], [0.5, 1.0]])))
+        self.assertFalse(is_symmetric(np.array([[2.0, 0.5], [0.4, 1.0]])))
+
+    def test_are_symmetric_checks_every_matrix(self):
+        symmetric = np.array([[2.0, 0.5], [0.5, 1.0]])
+        asymmetric = np.array([[2.0, 0.5], [0.4, 1.0]])
+        self.assertTrue(are_symmetric(np.stack([symmetric, symmetric])))
+        self.assertFalse(are_symmetric(np.stack([symmetric, asymmetric])))
+
+    def test_is_positive_definite_checks_symmetry_and_eigenvalues(self):
+        self.assertTrue(is_positive_definite(np.array([[2.0, 0.5], [0.5, 1.0]])))
+        self.assertFalse(is_positive_definite(np.array([[1.0, 2.0], [2.0, 1.0]])))
+        self.assertFalse(is_positive_definite(np.array([[2.0, 0.5], [0.4, 1.0]])))
+
     def test_compute_covariances_returns_spd_in_microvolts(self):
         rng = np.random.default_rng(0)
         epochs = 1e-6 * rng.standard_normal((4, 3, 200))

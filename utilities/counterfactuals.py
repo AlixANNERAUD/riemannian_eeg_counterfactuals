@@ -44,7 +44,7 @@ from __future__ import annotations
 import numpy as np
 from pyriemann.geometry.base import expm, invsqrtm, logm, sqrtm
 
-from utilities.classification import is_symmetric, validate_covariances
+from utilities.covariances import is_symmetric, validate_covariances
 
 
 # ---------------------------------------------------------------------------
