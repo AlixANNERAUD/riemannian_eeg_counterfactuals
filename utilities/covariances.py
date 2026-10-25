@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 
 
-SYMMETRY_TOLERANCE = 1e-10  # écart relatif toléré entre la case A/B et la case B/A
+SYMMETRY_TOLERANCE = 1e-10  # tolérance relative pour comparer les cases A/B et B/A
 
 
 def is_symmetric(matrices) -> bool:
@@ -39,7 +39,7 @@ def is_symmetric(matrices) -> bool:
 
 
 def are_symmetric(matrices) -> bool:
-    """Vrai si toutes les matrices de la pile sont symétriques."""
+    """Vrai si toutes les matrices d'une pile sont symétriques."""
     matrices = np.asarray(matrices, dtype=float)
     if matrices.ndim != 3 or matrices.shape[1] != matrices.shape[2]:
         raise ValueError(
@@ -63,8 +63,8 @@ def is_positive_definite(matrix) -> bool:
     if matrix.size == 0 or not np.all(np.isfinite(matrix)):
         return False
 
-    # Cette condition pourrait etre facultative si on étendait la définition de la matrice définie positive aux matrices quelconques
-    # Mais on ne le fait pas ici pour rester cohérent avec la définition classique (x^T A x > 0 pour tout vecteur non nul x).
+    # On exige explicitement la symétrie : c'est la définition classique d'une
+    # matrice définie positive (x^T A x > 0 pour tout vecteur non nul x).
     if not is_symmetric(matrix):
         return False
 
@@ -116,11 +116,13 @@ def validate_covariances(
     if not np.all(np.isfinite(matrices)):
         raise ValueError("covariances must contain only finite values")
 
-    # Vérifie que toutes les matrices sont symétriques et définies positives (une matrice de covariance doit l'être par définition).
+    # Vérifie que toutes les matrices sont strictement définies positives.
+    # Une covariance peut être seulement semi-définie positive, mais les matrices
+    # utilisées ici doivent être inversibles pour satisfaire cette validation SPD.
     if not are_positive_definite(matrices):
         raise ValueError("all covariance matrices must be positive definite")
 
-    # On symétrise exactement les matrices pour gommer les minuscules écarts d'arrondi (voir la tolérance SYMMETRY_TOLERANCE).
+    # On symétrise exactement les matrices pour gommer les minuscules écarts d'arrondi (voir la tolérance `SYMMETRY_TOLERANCE`).
     matrices = (matrices + matrices.transpose(0, 2, 1)) / 2
 
     return matrices
@@ -130,20 +132,35 @@ def compute_covariances(epochs_data, estimator: str = "scm") -> np.ndarray:
     """Calcule une covariance par essai, en µV², et vérifie qu'elle est SPD.
 
     MNE/MOABB donnent les signaux en volts : on convertit en microvolts avant
-    le calcul. ``estimator="scm"`` utilise la covariance empirique classique,
+    le calcul.
+
+
+    Par défaut : ``estimator="scm"`` utilise la covariance empirique classique,
     sans régularisation.
+    Même avec beaucoup plus d'échantillons que de canaux, la covariance empirique peut être
+    singulière si les données sont de rang insuffisant, et elle est sensible aux
+    valeurs aberrantes. Des estimateurs régularisés ou robustes pourraient être
+    évalués selon le jeu de données ; leur choix et leurs paramètres sont à
+    explorer séparément.
     """
     epochs = np.asarray(epochs_data, dtype=float)
+
     if epochs.ndim != 3:
         raise ValueError("epochs_data must have shape (n_trials, n_channels, n_times)")
+
     if epochs.shape[0] == 0 or epochs.shape[1] == 0 or epochs.shape[2] < 2:
         raise ValueError(
             "epochs_data must contain trials, channels, and at least 2 samples"
         )
+
+    # Vérifie que toutes les valeurs sont finies (pas de NaN ou d'infini)
     if not np.all(np.isfinite(epochs)):
         raise ValueError("epochs_data must contain only finite values")
 
     from pyriemann.estimation import Covariances
 
+    # On convertit les signaux de volts en microvolts avant le calcul : la covariance
+    # obtenue est ainsi exprimée en µV².
     matrices = Covariances(estimator=estimator).fit_transform(epochs * 1e6)
+
     return validate_covariances(matrices, expected_channels=epochs.shape[1])

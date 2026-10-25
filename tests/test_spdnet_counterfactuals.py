@@ -22,7 +22,7 @@ def random_spd(rng, n_channels):
 class SpdnetCounterfactualTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        from utilities.classification import build_spdnet
+        from utilities.classification.spdnet import build_spdnet
         from utilities.spdnet_counterfactuals import freeze_spdnet_float64
 
         cls.model32 = build_spdnet(6, seed=3)

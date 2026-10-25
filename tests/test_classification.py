@@ -5,13 +5,9 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from utilities.classification import (
-    build_spdnet,
-    classification_metrics,
-    split_by_group,
-    split_by_session,
-    train_spdnet,
-)
+from utilities.classification.metrics import classification_metrics
+from utilities.classification.spdnet import build_spdnet, train_spdnet
+from utilities.preprocessing import split_by_group, split_by_session
 from utilities.covariances import compute_covariances, validate_covariances
 from utilities.covariances import are_symmetric, is_positive_definite, is_symmetric
 
