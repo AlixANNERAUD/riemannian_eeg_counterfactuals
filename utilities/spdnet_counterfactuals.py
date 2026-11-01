@@ -14,7 +14,7 @@ Différences avec le MDM, sans formules :
   le MDM : on écrit C(S) = C^1/2 · exp(S) · C^1/2 et on dérive la marge par
   rapport à S en S = 0. Le résultat est une matrice symétrique, comparable au
   gradient du MDM ; on peut donc lui appliquer `dominant_rank_one`.
-- **Précision** : le réseau est entraîné en float32 (comme au notebook 04),
+- **Précision** : le réseau est entraîné en float32 (comme au notebook 06),
   puis copié en float64 pour les gradients et les recherches. Attention :
   la couche ReEig de spd-learn choisit son seuil (le plancher des valeurs
   propres) **selon la précision** (~1,2·10⁻³ en float32, ~2·10⁻¹² en
