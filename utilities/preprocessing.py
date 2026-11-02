@@ -2,7 +2,7 @@
 
 import numpy as np
 import pandas as pd
-from sklearn.model_selection import GroupShuffleSplit
+from sklearn.model_selection import GroupShuffleSplit, train_test_split
 
 
 def load_motor_imagery_epochs(dataset, subjects, filters, events):
@@ -31,6 +31,33 @@ def _validate_partition_classes(labels, train_idx, test_idx) -> None:
     test_classes = set(np.asarray(labels)[test_idx].tolist())
     if train_classes != all_classes or test_classes != all_classes:
         raise ValueError("both classes must be present in train and test partitions")
+
+
+def split_stratified(
+    labels,
+    test_size: float = 0.2,
+    random_state: int = 0,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Tirage aléatoire stratifié des essais d'un sujet (protocole d'Océane).
+
+    Même partition que ``train_test_split(X, y, stratify=y, test_size=0.2,
+    random_state=i)`` dans Counterfactual_SPD : les deux sessions sont mélangées
+    et chaque classe garde la même proportion des deux côtés. Répéter avec
+    ``random_state = 0, 1, 2, …`` pour plusieurs tirages. Renvoie les indices
+    (train, test), triés.
+    """
+    labels = np.asarray(labels)
+    if labels.ndim != 1:
+        raise ValueError("labels must be one-dimensional")
+    if not 0 < test_size < 1:
+        raise ValueError("test_size must be strictly between 0 and 1")
+
+    train_idx, test_idx = train_test_split(
+        np.arange(len(labels)), test_size=test_size, stratify=labels, random_state=random_state
+    )
+    train_idx, test_idx = np.sort(train_idx), np.sort(test_idx)
+    _validate_partition_classes(labels, train_idx, test_idx)
+    return train_idx, test_idx
 
 
 def split_by_group(

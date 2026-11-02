@@ -13,59 +13,57 @@ def _load_torch_and_spd_layers():
     """Importe PyTorch et SPDLearn seulement quand on en a besoin (extras optionnels)."""
     try:
         import torch
-        from spd_learn.modules import BiMap, LogEig, ReEig
+        from spd_learn.modules import BiMap, LogEig, ReEig, SPDBatchNormMean
     except ImportError as error:
         raise ImportError(
             "SPDNet requires PyTorch and SPDLearn. Install one project extra with "
             "`uv sync --extra cpu`, `uv sync --extra cuda`, or (macOS only) "
             "`uv sync --extra mps`."
         ) from error
-    return torch, BiMap, ReEig, LogEig
+    return torch, BiMap, ReEig, LogEig, SPDBatchNormMean
 
 
 def build_spdnet(input_dim: int, n_outputs: int = 2, *, seed: int | None = None):
-    """Construit un SPDNet compact : BiMap → ReEig → BiMap → ReEig → LogEig → linéaire.
+    """Construit le SPDNet de Dimitri (intra-sujet) : BiMap → BatchNorm SPD → ReEig → LogEig → linéaire.
 
-    Rôle de chaque couche :
-    - **BiMap** : résume la covariance en une covariance plus petite
-      (22 × 22 → 16 × 16 → 8 × 8), comme si on fabriquait moins de « capteurs
-      virtuels », appris pendant l'entraînement ;
-    - **ReEig** : empêche les valeurs propres de devenir trop petites (garde la
-      matrice bien SPD), l'équivalent d'une activation ReLU ;
-    - **LogEig** : transforme la covariance finale en vecteur de nombres
-      ordinaires (36 pour une 8 × 8) ;
-    - **linéaire** : un score par classe à partir de ce vecteur.
+    Même architecture que `SPDNetModel(bimap_dims=[22, 16], channels=[1, 1])` du
+    dépôt spdnet-adversarial-attacks :
+    - **BiMap** : W^T C W avec W orthogonale, 22 × 22 → 16 × 16 (16 « électrodes
+      virtuelles » apprises) ;
+    - **BatchNorm SPD** (Brooks et al., 2019) : recentre chaque paquet sur sa
+      moyenne riemannienne puis applique un biais SPD appris ; en évaluation, la
+      moyenne courante apprise remplace celle du paquet ;
+    - **ReEig** : seuil sur les valeurs propres (l'équivalent d'une ReLU) ;
+    - **LogEig** : logarithme matriciel, aplati en 16 × 16 = 256 nombres ;
+    - **linéaire** sans biais (initialisation de Xavier) : un score par classe.
 
-    Pour de petites entrées (tests), les tailles diminuent simplement d'un cran.
+    La softmax du dépôt d'origine n'est pas reprise : `CrossEntropyLoss` l'applique
+    déjà. Pour de petites entrées (tests), la taille cachée devient ``input_dim - 1``.
     ``seed`` fixe les poids de départ (tirés au hasard) : même graine = même réseau.
     """
-    torch, BiMap, ReEig, LogEig = _load_torch_and_spd_layers()
-    if input_dim < 3:
-        raise ValueError("input_dim must be at least 3 for two reducing BiMap layers")
+    torch, BiMap, ReEig, LogEig, SPDBatchNormMean = _load_torch_and_spd_layers()
+    if input_dim < 2:
+        raise ValueError("input_dim must be at least 2 for a reducing BiMap layer")
     if n_outputs < 2:
         raise ValueError("n_outputs must be at least 2 for classification")
 
-    first_dim = min(16, input_dim - 1)
-    second_dim = min(8, first_dim - 1)
+    hidden_dim = min(16, input_dim - 1)
     if seed is not None:
         torch.manual_seed(seed)
 
     class SPDNet(torch.nn.Module):
         def __init__(self):
             super().__init__()
-            self.bimap1 = BiMap(in_features=input_dim, out_features=first_dim)
-            self.reeig1 = ReEig()
-            self.bimap2 = BiMap(in_features=first_dim, out_features=second_dim)
-            self.reeig2 = ReEig()
-            self.logeig = LogEig(upper=True, flatten=True)
-            tangent_features = second_dim * (second_dim + 1) // 2  # triangle supérieur
-            self.classifier = torch.nn.Linear(tangent_features, n_outputs)
+            self.bimap = BiMap(in_features=input_dim, out_features=hidden_dim)
+            self.batchnorm = SPDBatchNormMean(num_features=hidden_dim)
+            self.reeig = ReEig()
+            self.logeig = LogEig(upper=False, flatten=True)
+            self.classifier = torch.nn.Linear(hidden_dim * hidden_dim, n_outputs, bias=False)
+            torch.nn.init.xavier_uniform_(self.classifier.weight)
 
         def forward(self, matrices):
-            matrices = self.reeig1(self.bimap1(matrices))
-            matrices = self.reeig2(self.bimap2(matrices))
-            tangent_vectors = self.logeig(matrices)
-            return self.classifier(tangent_vectors)
+            matrices = self.reeig(self.batchnorm(self.bimap(matrices)))
+            return self.classifier(self.logeig(matrices))
 
     return SPDNet()
 
@@ -82,9 +80,11 @@ def train_spdnet(
     X_train,
     y_train,
     *,
-    epochs: int = 100,
+    epochs: int = 90,
     learning_rate: float = 1e-3,
-    batch_size: int = 128,
+    batch_size: int = 8,
+    lr_step: int = 20,
+    lr_gamma: float = 0.9,
     seed: int = 42,
     device=None,
 ) -> tuple[object, list[float], float]:
@@ -92,22 +92,26 @@ def train_spdnet(
 
     Boucle classique : à chaque époque, on passe sur tous les essais par
     paquets mélangés, on mesure l'erreur (entropie croisée) et on ajuste les
-    poids (Adam). Les étiquettes doivent être des entiers (0, 1).
+    poids (Adam ; les BiMap restent orthogonales par construction). Le pas
+    d'apprentissage est multiplié par ``lr_gamma`` toutes les ``lr_step``
+    époques. Réglages par défaut = ceux de Dimitri en intra-sujet (90 époques,
+    pas 1e-3, paquets de 8, StepLR(20, 0.9)), sans arrêt anticipé : il choisirait
+    l'époque sur les données de test. Les étiquettes doivent être des entiers (0, 1).
     Renvoie (modèle, erreur moyenne par époque, durée en s).
 
     ``seed`` fixe l'ordre des paquets et le hasard de l'entraînement. Les poids
     de départ, eux, sont tirés à la construction : passer aussi ``seed`` à
     `build_spdnet` pour que deux exécutions donnent le même résultat.
     """
-    torch, _, _, _ = _load_torch_and_spd_layers()
+    torch = _load_torch_and_spd_layers()[0]
     matrices = covariances.validate_covariances(X_train)
     labels = np.asarray(y_train)
     if labels.ndim != 1 or len(labels) != len(matrices):
         raise ValueError("X_train and y_train must have the same number of samples")
     if not np.issubdtype(labels.dtype, np.integer):
         raise ValueError("y_train must contain integer-encoded class labels")
-    if epochs < 1 or batch_size < 1 or learning_rate <= 0:
-        raise ValueError("epochs, batch_size, and learning_rate must be positive")
+    if epochs < 1 or batch_size < 1 or learning_rate <= 0 or lr_step < 1 or lr_gamma <= 0:
+        raise ValueError("epochs, batch_size, learning_rate, lr_step and lr_gamma must be positive")
     if len(np.unique(labels)) < 2:
         raise ValueError("training data must contain at least two classes")
 
@@ -127,6 +131,7 @@ def train_spdnet(
         generator=torch.Generator().manual_seed(seed),
     )
     optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
+    scheduler = torch.optim.lr_scheduler.StepLR(optimizer, step_size=lr_step, gamma=lr_gamma)
     criterion = torch.nn.CrossEntropyLoss()
     losses: list[float] = []
     start = time.perf_counter()
@@ -143,12 +148,13 @@ def train_spdnet(
             total_loss += loss.item() * len(batch_labels)
             n_seen += len(batch_labels)
         losses.append(total_loss / n_seen)
+        scheduler.step()
     return model, losses, time.perf_counter() - start
 
 
 def predict_spdnet(model, X, *, device=None) -> np.ndarray:
     """Prédit la classe (entier) de chaque covariance, par paquets de 256."""
-    torch, _, _, _ = _load_torch_and_spd_layers()
+    torch = _load_torch_and_spd_layers()[0]
     matrices = covariances.validate_covariances(X)
     selected_device = _resolve_device(torch, device)
     model = model.to(selected_device)

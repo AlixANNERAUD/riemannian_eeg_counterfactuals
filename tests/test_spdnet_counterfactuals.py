@@ -25,7 +25,7 @@ class SpdnetCounterfactualTests(unittest.TestCase):
         from utilities.classification.spdnet import build_spdnet
         from utilities.spdnet_counterfactuals import freeze_spdnet_float64
 
-        cls.model32 = build_spdnet(6, seed=3)
+        cls.model32 = build_spdnet(6, seed=3).eval()  # BatchNorm SPD : comparer en mode évaluation
         cls.model = freeze_spdnet_float64(cls.model32)
         rng = np.random.default_rng(0)
         cls.C = random_spd(rng, 6)

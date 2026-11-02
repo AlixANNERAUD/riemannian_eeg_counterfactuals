@@ -7,7 +7,7 @@ import pandas as pd
 
 from utilities.classification.metrics import classification_metrics
 from utilities.classification.spdnet import build_spdnet, train_spdnet
-from utilities.preprocessing import split_by_group, split_by_session
+from utilities.preprocessing import split_by_group, split_by_session, split_stratified
 from utilities.covariances import compute_covariances, validate_covariances
 from utilities.covariances import are_symmetric, is_positive_definite, is_symmetric
 
@@ -91,6 +91,39 @@ class SplitTests(unittest.TestCase):
         groups = np.repeat([1, 2, 3], 6)
         train_idx, test_idx = split_by_group(labels, groups, random_state=0)
         self.assertFalse(set(groups[train_idx]) & set(groups[test_idx]))
+
+
+class StratifiedSplitTests(unittest.TestCase):
+    def test_split_is_stratified_reproducible_and_disjoint(self):
+        labels = np.array(['l', 'r'] * 50)
+        train_idx, test_idx = split_stratified(labels, test_size=0.2, random_state=3)
+        self.assertEqual(len(test_idx), 20)
+        self.assertFalse(set(train_idx) & set(test_idx))
+        self.assertEqual(sorted((labels[test_idx] == 'l').tolist()).count(True), 10)
+        again = split_stratified(labels, test_size=0.2, random_state=3)
+        np.testing.assert_array_equal(train_idx, again[0])
+        other = split_stratified(labels, test_size=0.2, random_state=4)
+        self.assertFalse(np.array_equal(test_idx, other[1]))
+
+    def test_rejects_invalid_test_size(self):
+        with self.assertRaises(ValueError):
+            split_stratified(np.array(['l', 'r'] * 5), test_size=1.0)
+
+
+class SpdnetArchitectureTests(unittest.TestCase):
+    def test_dimitri_architecture_for_22_channels(self):
+        try:
+            import torch
+        except ImportError:
+            self.skipTest('PyTorch extra not installed')
+        model = build_spdnet(22, seed=0)
+        self.assertEqual(model.bimap.weight.shape[-2:], (22, 16))
+        self.assertEqual(model.classifier.in_features, 256)
+        self.assertIsNone(model.classifier.bias)
+        model.eval()
+        with torch.no_grad():
+            logits = model(torch.eye(22).repeat(3, 1, 1))
+        self.assertEqual(tuple(logits.shape), (3, 2))
 
 
 class SpdnetSeedTests(unittest.TestCase):
