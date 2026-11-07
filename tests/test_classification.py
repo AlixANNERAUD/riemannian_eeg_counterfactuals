@@ -7,7 +7,12 @@ import pandas as pd
 
 from utilities.classification.metrics import classification_metrics
 from utilities.classification.spdnet import build_spdnet, train_spdnet
-from utilities.preprocessing import split_by_group, split_by_session, split_stratified
+from utilities.preprocessing import (
+    split_by_group,
+    split_by_session,
+    split_stratified,
+    split_stratified_folds,
+)
 from utilities.covariances import compute_covariances, validate_covariances
 from utilities.covariances import are_symmetric, is_positive_definite, is_symmetric
 
@@ -108,6 +113,34 @@ class StratifiedSplitTests(unittest.TestCase):
     def test_rejects_invalid_test_size(self):
         with self.assertRaises(ValueError):
             split_stratified(np.array(['l', 'r'] * 5), test_size=1.0)
+
+
+class StratifiedFoldsTests(unittest.TestCase):
+    def test_each_trial_is_tested_exactly_once(self):
+        labels = np.array(['l', 'r'] * 15)
+        folds = split_stratified_folds(labels, n_splits=3, random_state=42)
+        self.assertEqual(len(folds), 3)
+        all_test = np.concatenate([test_idx for _, test_idx in folds])
+        np.testing.assert_array_equal(np.sort(all_test), np.arange(30))
+        for train_idx, test_idx in folds:
+            self.assertFalse(set(train_idx) & set(test_idx))
+            self.assertEqual(len(train_idx) + len(test_idx), 30)
+            self.assertEqual((labels[test_idx] == 'l').sum(), 5)
+
+    def test_matches_dimitri_stratified_kfold(self):
+        from sklearn.model_selection import StratifiedKFold
+
+        labels = np.array(['l'] * 12 + ['r'] * 12)
+        folds = split_stratified_folds(labels, n_splits=3, random_state=42)
+        splitter = StratifiedKFold(n_splits=3, shuffle=True, random_state=42)
+        expected = list(splitter.split(np.zeros(len(labels)), labels))
+        for (train_idx, test_idx), (expected_train, expected_test) in zip(folds, expected):
+            np.testing.assert_array_equal(train_idx, np.sort(expected_train))
+            np.testing.assert_array_equal(test_idx, np.sort(expected_test))
+
+    def test_rejects_too_few_folds(self):
+        with self.assertRaises(ValueError):
+            split_stratified_folds(np.array(['l', 'r'] * 5), n_splits=1)
 
 
 class SpdnetArchitectureTests(unittest.TestCase):

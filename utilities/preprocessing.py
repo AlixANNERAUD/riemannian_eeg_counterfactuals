@@ -60,6 +60,36 @@ def split_stratified(
     return train_idx, test_idx
 
 
+def split_stratified_folds(
+    labels,
+    n_splits: int = 3,
+    random_state: int = 42,
+) -> list[tuple[np.ndarray, np.ndarray]]:
+    """Validation croisée stratifiée d'un sujet (protocole de Dimitri).
+
+    Mêmes plis que ``StratifiedKFold(n_splits=3, shuffle=True, random_state=42)``
+    dans spdnet-adversarial-attacks (``SPDNet/model.py``, fonction ``train``) :
+    les deux sessions sont mélangées, chaque essai est testé exactement une
+    fois et chaque classe garde la même proportion dans chaque pli. Renvoie
+    une liste de couples d'indices (train, test), triés.
+    """
+    from sklearn.model_selection import StratifiedKFold
+
+    labels = np.asarray(labels)
+    if labels.ndim != 1:
+        raise ValueError("labels must be one-dimensional")
+    if n_splits < 2:
+        raise ValueError("n_splits must be at least 2")
+
+    splitter = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=random_state)
+    folds = []
+    for train_idx, test_idx in splitter.split(np.zeros(len(labels)), labels):
+        train_idx, test_idx = np.sort(train_idx), np.sort(test_idx)
+        _validate_partition_classes(labels, train_idx, test_idx)
+        folds.append((train_idx, test_idx))
+    return folds
+
+
 def split_by_group(
     labels,
     groups,
