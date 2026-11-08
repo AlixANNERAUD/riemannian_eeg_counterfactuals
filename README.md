@@ -36,6 +36,15 @@ Start JupyterLab inside the managed environment with:
 uv run jupyter lab
 ```
 
+To run the notebooks on a more powerful machine (for example the GPU desktop) while editing them elsewhere, start a Jupyter server on that machine, reachable only through the NetBird network:
+
+```bash
+scripts/start-jupyter-netbird.sh            # CUDA build, port 8888
+scripts/start-jupyter-netbird.sh --extra cpu --port 8899
+```
+
+The server listens on the machine's NetBird IP only (never on `0.0.0.0`) and keeps Jupyter's token authentication. From another NetBird peer, connect the notebook to the printed URL (VS Code: *Select Kernel → Existing Jupyter Server*). The kernel then reads the files of the remote machine: run `git pull` there after changing `utilities/`. Restrict access to this port with a NetBird access policy if other peers share the network.
+
 The dependency lockfile is `uv.lock`. After changing dependencies, run `uv lock`, then commit both `pyproject.toml` and `uv.lock`.
 
 ## Dataset
