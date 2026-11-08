@@ -72,9 +72,13 @@ uv run --extra "$extra" python -c '
 import torch
 if torch.cuda.is_available():
     name = torch.cuda.get_device_name(0)
-    print(f"  {torch.__version__}, CUDA available: {name}")
+    major, minor = torch.cuda.get_device_capability(0)
+    architecture = f"sm_{major}{minor}"
+    print(f"  {torch.__version__}, CUDA available: {name} ({architecture})")
+    if architecture not in torch.cuda.get_arch_list():
+        print(f"  WARNING: this PyTorch build has no kernels for {architecture}; GPU training may fail.")
 else:
-    print(f"  {torch.__version__}, CPU only")
+    print(f"  {torch.__version__}, CPU only (no NVIDIA driver or GPU visible)")
 '
 
 echo
