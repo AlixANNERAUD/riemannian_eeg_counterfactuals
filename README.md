@@ -75,4 +75,8 @@ Deliberate differences: no extra softmax before the cross-entropy loss, no early
 - MOABB loading and the stratified, cross-validation, session and subject-group splits live in `utilities/preprocessing.py`; covariance estimation and SPD checks in `utilities/covariances.py`; MDM, SPDNet and metric helpers in the `utilities/classification/` package (`mdm.py`, `spdnet.py`, `metrics.py`). Shared SPD visualization routines live in `utilities/riemannian_visualization.py`.
 - Fixed-ray MDM counterfactual helpers live in `utilities/counterfactuals.py`. Synthetic checks (no EEG download) run with `uv run python -m unittest discover -s tests -v`.
 
+## Sweeps on a cluster
+
+The notebooks report one subject and one split. `scripts/sweeps/` runs the same protocols on all 9 subjects, several splits and several network seeds on a Slurm cluster (the CRIANN cluster used for `results/sweeps/`): the MDM direction comparison of notebook 05 with the `|margin| / 2` floor, the SPDNet 3-fold cross-validation of notebook 06 with 5 network seeds, the SPDNet rank-one counterfactuals of notebook 07, and a leave-one-subject-out SPDNet. Each entry point computes one task and writes one CSV file; `scripts/sweeps/merge_results.py` merges them into the tables of `results/sweeps/`. `results/sweeps/README.md` gives the commands, the settings and the key numbers.
+
 The notebooks use a 7–35 Hz motor-imagery filter. Dataset access occurs only when an explicit MOABB loading cell is run; it may download BNCI2014_001 if it is not already cached. Notebooks 06 and 07 require one of the optional extras shown above for PyTorch/SPDLearn.
