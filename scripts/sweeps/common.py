@@ -1,0 +1,102 @@
+"""Shared settings and helpers of the sweep entry points."""
+
+from __future__ import annotations
+
+import argparse
+import os
+import time
+from pathlib import Path
+
+import numpy as np
+
+from scripts.sweeps import tasks
+
+# Settings of the notebooks (05, 06 and 07).
+FILTER_BAND = (7, 35)
+EVENTS = {"left_hand": 1, "right_hand": 2}
+TEST_SIZE = 0.2
+GRID_SIZE = 65
+DISTANCE_TOLERANCE = 1e-6
+RANDOM_DIRECTIONS = 20
+RANDOM_DIRECTION_SEED = 0
+FOLDS = 3
+FOLD_SEED = 42
+EPOCHS = 90
+LEARNING_RATE = 1e-3
+BATCH_SIZE = 8
+LR_STEP, LR_GAMMA = 20, 0.9
+
+DEFAULT_COVARIANCES = "sweep-data/covariances.npz"
+DEFAULT_RESULTS = "sweep-results"
+
+
+def parse_task_arguments(job: str, description: str, arguments=None) -> tuple[argparse.Namespace, dict]:
+    """Parse the common command line of an entry point and resolve the task parameters."""
+    parser = argparse.ArgumentParser(description=description)
+    parser.add_argument("--task-index", type=int, default=None,
+                        help="task to compute (default: SLURM_ARRAY_TASK_ID)")
+    parser.add_argument("--covariances", default=os.environ.get("SWEEP_COVARIANCES", DEFAULT_COVARIANCES),
+                        help="file written by scripts.sweeps.prepare_covariances")
+    parser.add_argument("--results-directory", default=os.environ.get("SWEEP_RESULTS", DEFAULT_RESULTS))
+    parser.add_argument("--threads", type=int, default=None,
+                        help="CPU threads (default: SLURM_CPUS_PER_TASK, then OMP_NUM_THREADS, then 1)")
+    parser.add_argument("--force", action="store_true", help="recompute a task that already has a result")
+    options = parser.parse_args(arguments)
+    options.task_index = tasks.resolve_task_index(options.task_index)
+    if options.threads is None:
+        options.threads = int(os.environ.get("SLURM_CPUS_PER_TASK") or os.environ.get("OMP_NUM_THREADS") or 1)
+    options.output = tasks.result_path(options.results_directory, job, options.task_index)
+    return options, tasks.task_parameters(job, options.task_index)
+
+
+def limit_threads(threads: int) -> None:
+    """Use at most ``threads`` CPU threads in PyTorch (BLAS reads OMP_NUM_THREADS at start-up)."""
+    if threads < 1:
+        raise ValueError("threads must be at least 1")
+    try:
+        import torch
+    except ImportError:
+        return
+    torch.set_num_threads(threads)
+    torch.set_num_interop_threads(1)
+
+
+def load_covariances(path) -> dict:
+    """Read the covariances of all subjects written by `prepare_covariances`."""
+    with np.load(path, allow_pickle=False) as archive:
+        return {name: archive[name] for name in archive.files}
+
+
+def subject_trials(data: dict, subject: int) -> tuple[np.ndarray, np.ndarray]:
+    """Covariances and labels of one subject, in the order of MOABB."""
+    mask = data["subjects"] == subject
+    if not mask.any():
+        raise ValueError(f"subject {subject} is absent from the covariance file")
+    return data["covariances"][mask], data["labels"][mask]
+
+
+def write_rows(rows: list[dict], path: Path) -> None:
+    """Write the rows of one task as CSV. The file appears only when it is complete."""
+    import pandas as pd
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_name(path.name + ".partial")
+    pd.DataFrame(rows).to_csv(partial, index=False)
+    partial.replace(path)
+
+
+def run_task(job: str, description: str, compute, arguments=None) -> None:
+    """Common main function: parse, skip a finished task, compute, add the parameters, write."""
+    options, parameters = parse_task_arguments(job, description, arguments)
+    if options.output.exists() and not options.force:
+        print(f"{options.output} already exists, nothing to do")
+        return
+    limit_threads(options.threads)
+    start = time.perf_counter()
+    rows = compute(load_covariances(options.covariances), **parameters)
+    seconds = time.perf_counter() - start
+    for row in rows:
+        row["task_seconds"] = seconds
+        row["threads"] = options.threads
+    write_rows([{**parameters, **row} for row in rows], options.output)
+    print(f"{job} task {options.task_index} {parameters}: {len(rows)} rows in {seconds:.0f} s -> {options.output}")

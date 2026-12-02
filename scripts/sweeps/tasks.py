@@ -1,0 +1,137 @@
+"""Task grids of the sweep jobs and the mapping from a task index to its parameters.
+
+A task index is a position in the Cartesian product of the parameter values of
+a job, in the order of `JOBS[job]["parameters"]` (the last parameter changes
+fastest). The result file of a task has a name built from its parameters, so a
+runner can skip the tasks that already have a result.
+
+Command-line use (inside the repository root)::
+
+    python -m scripts.sweeps.tasks count mdm-directions
+    python -m scripts.sweeps.tasks pending mdm-directions --results-directory RESULTS
+    python -m scripts.sweeps.tasks describe mdm-directions
+    python -m scripts.sweeps.tasks module mdm-directions
+"""
+
+from __future__ import annotations
+
+import argparse
+import itertools
+import os
+from pathlib import Path
+
+SUBJECTS = tuple(range(1, 10))
+
+# The notebooks use the network seed 42 (`SEED` in notebooks 06 and 07). Each
+# list starts with it, so the first seed reproduces the notebooks.
+JOBS = {
+    "mdm-directions": {
+        "module": "scripts.sweeps.mdm_directions",
+        "parameters": {"subject": SUBJECTS, "split_seed": tuple(range(10))},
+    },
+    "spdnet-cross-validation": {
+        "module": "scripts.sweeps.spdnet_cross_validation",
+        "parameters": {"subject": SUBJECTS, "fold": (0, 1, 2), "network_seed": (42, 0, 1, 2, 3)},
+    },
+    "spdnet-directions": {
+        "module": "scripts.sweeps.spdnet_directions",
+        "parameters": {"subject": SUBJECTS, "split_seed": tuple(range(5)), "network_seed": (42, 0, 1)},
+    },
+    "leave-one-subject-out": {
+        "module": "scripts.sweeps.leave_one_subject_out",
+        "parameters": {"test_subject": SUBJECTS, "network_seed": (42, 0, 1)},
+    },
+}
+
+_FILE_NAME_LABELS = {
+    "subject": "subject",
+    "test_subject": "test-subject",
+    "split_seed": "split",
+    "fold": "fold",
+    "network_seed": "network-seed",
+}
+
+
+def _job(job: str) -> dict:
+    if job not in JOBS:
+        raise ValueError(f"unknown job {job!r}; expected one of {sorted(JOBS)}")
+    return JOBS[job]
+
+
+def task_count(job: str) -> int:
+    """Number of tasks of a job."""
+    count = 1
+    for values in _job(job)["parameters"].values():
+        count *= len(values)
+    return count
+
+
+def all_tasks(job: str) -> list[dict]:
+    """Parameters of every task of a job, in task-index order."""
+    parameters = _job(job)["parameters"]
+    names = list(parameters)
+    return [dict(zip(names, values)) for values in itertools.product(*parameters.values())]
+
+
+def task_parameters(job: str, index: int) -> dict:
+    """Parameters of the task at position ``index`` (0-based)."""
+    if not isinstance(index, int) or isinstance(index, bool):
+        raise ValueError("task index must be an integer")
+    count = task_count(job)
+    if not 0 <= index < count:
+        raise ValueError(f"task index {index} is out of range for job {job!r} ({count} tasks)")
+    return all_tasks(job)[index]
+
+
+def result_file_name(job: str, parameters: dict) -> str:
+    """File name of the result of one task, for example ``subject-01_split-03.csv``."""
+    expected = list(_job(job)["parameters"])
+    if list(parameters) != expected:
+        raise ValueError(f"expected parameters {expected}, got {list(parameters)}")
+    parts = [f"{_FILE_NAME_LABELS[name]}-{value:02d}" for name, value in parameters.items()]
+    return "_".join(parts) + ".csv"
+
+
+def result_path(results_directory, job: str, index: int) -> Path:
+    """Path of the result file of one task: ``<results_directory>/<job>/<file name>``."""
+    return Path(results_directory) / job / result_file_name(job, task_parameters(job, index))
+
+
+def pending_tasks(results_directory, job: str) -> list[int]:
+    """Indices of the tasks that have no result file yet."""
+    return [
+        index for index in range(task_count(job))
+        if not result_path(results_directory, job, index).exists()
+    ]
+
+
+def resolve_task_index(argument: int | None) -> int:
+    """Task index from the command line, or else from ``SLURM_ARRAY_TASK_ID``."""
+    if argument is not None:
+        return argument
+    value = os.environ.get("SLURM_ARRAY_TASK_ID")
+    if value is None:
+        raise ValueError("give --task-index or set SLURM_ARRAY_TASK_ID")
+    return int(value)
+
+
+def main(arguments=None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("action", choices=("count", "pending", "describe", "module"))
+    parser.add_argument("job", choices=sorted(JOBS))
+    parser.add_argument("--results-directory", default="sweep-results")
+    options = parser.parse_args(arguments)
+    if options.action == "count":
+        print(task_count(options.job))
+    elif options.action == "pending":
+        for index in pending_tasks(options.results_directory, options.job):
+            print(index)
+    elif options.action == "module":
+        print(_job(options.job)["module"])
+    else:
+        for index, parameters in enumerate(all_tasks(options.job)):
+            print(index, parameters)
+
+
+if __name__ == "__main__":
+    main()

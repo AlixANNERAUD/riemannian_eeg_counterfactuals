@@ -2,3 +2,8 @@ __pycache__/
 *.py[cod]
 .venv/
 .ipynb_checkpoints/
+
+# Cluster sweeps: raw data, raw results and logs stay outside git
+sweep-data/
+sweep-results/
+sweep-logs/
