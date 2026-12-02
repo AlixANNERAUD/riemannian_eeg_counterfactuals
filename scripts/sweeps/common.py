@@ -80,7 +80,7 @@ def write_rows(rows: list[dict], path: Path) -> None:
     import pandas as pd
 
     path.parent.mkdir(parents=True, exist_ok=True)
-    partial = path.with_name(path.name + ".partial")
+    partial = path.with_name(f"{path.name}.{os.getpid()}.partial")
     pd.DataFrame(rows).to_csv(partial, index=False)
     partial.replace(path)
 

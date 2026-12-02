@@ -48,8 +48,11 @@ def compute(data, subject: int, split_seed: int) -> list[dict]:
     )
     for row in rows:
         margin = mdm_margin(model, X_test[row["trial_index"]], row["target_class"])
+        # `mdm_margin` is negative for a correctly classified trial. A margin of exactly 0 is a
+        # tie between the two centres: the protocol has no counterfactual to search for it.
         if not margin < 0:
-            raise RuntimeError(f"a correctly classified trial has a non-negative margin {margin}")
+            raise RuntimeError(
+                f"trial {row['trial_index']}: margin {margin} is not negative (tie or wrong class)")
         row["initial_margin"] = margin
         row["margin_floor"] = abs(margin) / 2
         gradient = mdm_margin_gradient(model, X_test[row["trial_index"]], row["target_class"])

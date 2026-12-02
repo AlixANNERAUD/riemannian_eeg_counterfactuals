@@ -43,10 +43,14 @@ def read_job(results_directory, job: str) -> tuple[pd.DataFrame | None, int]:
     missing = 0
     for index in range(tasks.task_count(job)):
         path = tasks.result_path(results_directory, job, index)
-        if path.exists():
-            frames.append(pd.read_csv(path))
-        else:
+        if not path.exists():
             missing += 1
+            continue
+        try:
+            frames.append(pd.read_csv(path))
+        except pd.errors.EmptyDataError:
+            # A task without any row (for example no correctly classified trial).
+            continue
     if not frames:
         return None, missing
     return pd.concat(frames, ignore_index=True), missing
@@ -66,6 +70,13 @@ def direction_distance(table: pd.DataFrame, direction: str) -> pd.Series:
     if direction != "random":
         distance[~table[f"{direction}_success"].astype(bool)] = np.nan
     return distance.fillna(np.inf)
+
+
+def failure_aware_ratio(distance: pd.Series, denominator: pd.Series) -> pd.Series:
+    """``distance / denominator``, with ``inf`` wherever the distance is ``inf`` (a failure)."""
+    ratio = distance / denominator
+    ratio[np.isinf(distance)] = np.inf
+    return ratio
 
 
 def quantile(values, fraction: float) -> float:
@@ -122,8 +133,8 @@ def summarise_mdm_directions(trials: pd.DataFrame) -> list[dict]:
             "flip_rate": success.mean(),
             "flip_rate_split_mean": split_rates.mean(),
             "flip_rate_split_std": split_rates.std(),
-            **quantiles(distance / trials["reference_distance"], "ratio_to_reference"),
-            **quantiles(distance / trials["margin_floor"], "ratio_to_floor"),
+            **quantiles(failure_aware_ratio(distance, trials["reference_distance"]), "ratio_to_reference"),
+            **quantiles(failure_aware_ratio(distance, trials["margin_floor"]), "ratio_to_floor"),
         })
     return rows
 
@@ -196,7 +207,7 @@ def summarise_spdnet_directions(trials: pd.DataFrame) -> list[dict]:
             "flip_rate": success.mean(),
             "flip_rate_task_mean": task_rates.mean(),
             "flip_rate_task_std": task_rates.std(),
-            **quantiles(direction_distance(trials, direction) / trials["budget"], "budget_fraction"),
+            **quantiles(failure_aware_ratio(direction_distance(trials, direction), trials["budget"]), "budget_fraction"),
             "cosine_trials": len(cosine),
             **quantiles(cosine, "cosine_first_axis"),
         })
@@ -215,7 +226,7 @@ def summarise_spdnet_tasks(trials: pd.DataFrame) -> pd.DataFrame:
             "trials": len(group),
             "gradient_rank1_flip_rate": direction_success(group, "gradient_rank1").mean(),
             "gradient_rank1_budget_fraction_median": quantile(
-                direction_distance(group, "gradient_rank1") / group["budget"], 0.5),
+                failure_aware_ratio(direction_distance(group, "gradient_rank1"), group["budget"]), 0.5),
             "cosine_trials": len(cosine),
             "cosine_first_axis_median": quantile(cosine, 0.5),
         })
@@ -227,7 +238,7 @@ def mdm_gradient_axis_on_same_splits(mdm_trials: pd.DataFrame, split_seeds) -> p
     selected = mdm_trials[mdm_trials["split_seed"].isin(list(split_seeds))]
 
     def summarise(group):
-        fraction = direction_distance(group, "gradient_rank1") / group["budget"]
+        fraction = failure_aware_ratio(direction_distance(group, "gradient_rank1"), group["budget"])
         return [{"model": "mdm", "direction": "gradient_rank1", "trials": len(group),
                  "flip_rate": direction_success(group, "gradient_rank1").mean(),
                  **quantiles(fraction, "budget_fraction")}]

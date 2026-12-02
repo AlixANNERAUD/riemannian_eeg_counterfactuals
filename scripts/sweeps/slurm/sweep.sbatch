@@ -34,7 +34,12 @@ module="$("$SWEEP_PYTHON" -m scripts.sweeps.tasks module "$job")"
 if [ "$#" -gt 0 ]; then
     indices=("$@")
 else
-    mapfile -t indices < <("$SWEEP_PYTHON" -m scripts.sweeps.tasks pending "$job" --results-directory "$SWEEP_RESULTS")
+    # Capture first, so that `set -e` stops the job if the Python call fails.
+    pending="$("$SWEEP_PYTHON" -m scripts.sweeps.tasks pending "$job" --results-directory "$SWEEP_RESULTS")"
+    mapfile -t indices <<< "$pending"
+    if [ -z "$pending" ]; then
+        indices=()
+    fi
 fi
 mkdir -p "$SWEEP_LOGS/$job"
 echo "$(date '+%F %T') $job: ${#indices[@]} tasks, $SLURM_NTASKS at a time, $SLURM_CPUS_PER_TASK cores each"
@@ -45,6 +50,7 @@ printf '%s\n' "${indices[@]}" | xargs -r -P "$SLURM_NTASKS" -I '{}' \
     --output="$SWEEP_LOGS/$job/task-{}.log" \
     "$SWEEP_PYTHON" -m "$module" --task-index '{}' || status=$?
 
-remaining="$("$SWEEP_PYTHON" -m scripts.sweeps.tasks pending "$job" --results-directory "$SWEEP_RESULTS" | wc -l)"
+remaining_tasks="$("$SWEEP_PYTHON" -m scripts.sweeps.tasks pending "$job" --results-directory "$SWEEP_RESULTS")"
+remaining="$(printf '%s' "$remaining_tasks" | grep -c . || true)"
 echo "$(date '+%F %T') $job: finished with status $status, $remaining tasks without result"
 exit "$status"

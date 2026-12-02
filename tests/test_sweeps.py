@@ -3,7 +3,6 @@
 import os
 import tempfile
 import unittest
-from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
@@ -184,7 +183,28 @@ class ReadJobTests(unittest.TestCase):
             table, missing = merge_results.read_job(directory, "leave-one-subject-out")
             self.assertEqual(missing, 25)
             self.assertEqual(sorted(table["value"]), [0, 3])
-            self.assertIsInstance(Path(directory), Path)
+
+    def test_empty_result_files_are_skipped(self):
+        with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as directory:
+            full = tasks.result_path(directory, "leave-one-subject-out", 0)
+            full.parent.mkdir(parents=True, exist_ok=True)
+            pd.DataFrame([{"value": 1}]).to_csv(full, index=False)
+            empty = tasks.result_path(directory, "leave-one-subject-out", 1)
+            pd.DataFrame([]).to_csv(empty, index=False)
+            table, missing = merge_results.read_job(directory, "leave-one-subject-out")
+            self.assertEqual(missing, 25)
+            self.assertEqual(list(table["value"]), [1])
+
+
+class FailureAwareRatioTests(unittest.TestCase):
+    def test_failures_stay_infinite_with_a_missing_denominator(self):
+        distance = pd.Series([1.0, np.inf, np.inf, 2.0])
+        denominator = pd.Series([2.0, 4.0, np.nan, np.nan])
+        ratio = merge_results.failure_aware_ratio(distance, denominator)
+        self.assertEqual(ratio[0], 0.5)
+        self.assertTrue(np.isinf(ratio[1]))
+        self.assertTrue(np.isinf(ratio[2]))
+        self.assertTrue(np.isnan(ratio[3]))
 
 
 if __name__ == "__main__":
