@@ -62,6 +62,8 @@ Deliberate differences: no extra softmax before the cross-entropy loss, no early
 
 ## Notebooks
 
+`RESULTS.md` summarizes the results of all notebooks (in French).
+
 - `notebooks/01-exploration-bnci2014-001.ipynb` introduces the dataset: how MOABB stores the recordings, the 22 electrodes, the left/right-hand motor-imagery trials returned by `load_motor_imagery_epochs`, and the stratified 80/20 split used by the other notebooks.
 - `notebooks/02-covariances-estimateur.ipynb` summarizes each trial by its sample covariance matrix, justifies this estimator (the choice of both reference works, which leaves the measured matrix unchanged) with an SPD and conditioning check, and shows that the covariances shift from one recording day to the other.
 - `notebooks/03-visualisation-riemannienne.ipynb` compares an AIRM-distance MDS view with a Riemannian t-SNE embedding in the space of 2×2 SPD matrices. Its map is exploratory and does not assign the reduced coordinates to EEG sensors.
