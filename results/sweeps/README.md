@@ -66,14 +66,14 @@ All subjects and splits (3830 trials):
 | reference | 100 % | 100 % | 1 | 17.2 |
 | dominant | 61.8 % | 57.8 ± 23.4 % | 1.43 (1.03-inf) | 51.0 |
 | dominant flipped | 3.3 % | 3.8 ± 4.9 % | inf | inf |
-| gradient (full rank) | 100 % | 100 % | 0.352 (0.229-0.501) | 6.48 |
+| gradient (full rank) | 99.97 % (1 failure) | 99.97 % | 0.352 (0.229-0.501) | 6.48 |
 | gradient rank 1 | 97.7 % | 97.5 ± 7.0 % | 0.596 (0.405-0.829) | 11.0 (7.5-19.2) |
 | random rank 1 | 8.6 % | 9.2 ± 6.5 % | inf | inf |
 
 - The gradient axis flips 97.7 % of the trials (89 failures, 45 of them for subject 9) and it has the highest flip rate and the shortest median distance of the rank-one directions on every subject. The dominant axis of the reference path flips only 61.8 % of the trials, from 26.5 % (subject 5) to 92.3 % (subject 8). For subject 1, its 10 splits give 79.9 ± 3.5 %, as in notebook 05.
 - The median `|cos|` between the dominant axis and the gradient axis is 0.15 over all trials (0.64 for subject 1, split 0).
 
-Floor `|margin| / 2`. The gradient rank-one counterfactual is never closer than 5.5 times the floor (median 11.0). The full-rank gradient is never closer than 3.2 times the floor (median 6.5). So the floor cannot show that the gradient axis is nearly optimal. The reason is the slope of the margin. The floor assumes that the margin can increase by 2 per unit of distance, which needs the two class centres in opposite directions from the trial. The measured slope along the gradient, `gradient_norm`, has a median of 0.31 (5 %-95 %: 0.12-0.50), because the two centres are seen in similar directions. Along the gradient ray, the margin is almost linear: the flip distance is `|margin| / gradient_norm` within 0.2 % (median, 5 %-95 %: 0 to 1.4 %). The same holds for the gradient axis with its own slope (median ratio 0.99). The floor ratio therefore depends mostly on `2 / gradient_norm`: about 7.5 for subjects 1, 3, 8 and 9, 14 to 38 for subjects 2, 4, 5, 6 and 7, whose class centres are closer together. To first order, no direction has a larger slope than the gradient, and no rank-one direction has a larger slope than the gradient axis. This first-order argument is not a lower bound on the distance.
+Floor `|margin| / 2`. In the table, a failure counts as an infinite distance, also for the ratio to the floor. The gradient rank-one counterfactual is never closer than 5.5 times the floor (median 11.0, or 10.1 on the successful trials only). The full-rank gradient is never closer than 3.2 times the floor (median 6.5). So the floor cannot show that the gradient axis is nearly optimal. The reason is the slope of the margin. The floor assumes that the margin can increase by 2 per unit of distance, which needs the two class centres in opposite directions from the trial. The measured slope along the gradient, `gradient_norm`, has a median of 0.31 (5 %-95 %: 0.12-0.50), because the two centres are seen in similar directions. Along the gradient ray, the margin is almost linear: the flip distance is `|margin| / gradient_norm` within 0.2 % (median, 5 %-95 %: 0 to 1.4 %). The same holds for the gradient axis with its own slope (median ratio 0.99). The floor ratio therefore depends mostly on `2 / gradient_norm`: about 7.5 for subjects 1, 3, 8 and 9, 14 to 38 for subjects 2, 4, 5, 6 and 7, whose class centres are closer together. To first order, no direction has a larger slope than the gradient, and no rank-one direction has a larger slope than the gradient axis. This first-order argument is not a lower bound on the distance.
 
 ## 2. SPDNet cross-validation (`spdnet_cross_validation_*.csv`)
 
@@ -112,6 +112,8 @@ Protocol of notebook 07, sections 1, 3 and 5: SPDNet trained on the CPU, frozen 
 | Flips | 100 % | 97.8 % |
 | Median distance / budget (q1-q3) | 0.204 (0.112-0.317) | 0.319 (0.172-0.507) |
 
+The two columns use different trials: the trials that each model classifies correctly. For both models the budget is the AIRM distance to the opposite MDM centre. On the 4894 trials that both models classify correctly, the SPDNet median is 0.226, so the paired comparison is 0.226 against 0.319. On the 1138 trials where only the SPDNet is correct, the median is 0.131, because the budget is then the distance to the closer MDM centre.
+
 The SPDNet gradient axis flips every trial of every task, at a median of 20 % of the budget (per-subject medians 14-32 %). The median per network seed is 0.21 (seed 42), 0.20 (seed 0) and 0.21 (seed 1). The flipped axis never flips, and the random directions flip 9.8 % of the time. Mean test accuracy over the 135 tasks: SPDNet 77.0 %, MDM 72.3 %.
 
 `|cos|` with the MDM axis (4894 trials):
@@ -122,7 +124,22 @@ The SPDNet gradient axis flips every trial of every task, at a median of 20 % of
 | second axis | 0.462 (0.034-0.823) |
 | plane of the two axes | 0.839 (0.712-0.899) |
 
-The median `|cos|` of 0.78 of notebook 07 does not hold for the strongest axis: the distribution has two modes, near 0.8 and near 0.03. The SPDNet gradient has two strong axes of opposite signs (median relative gap 0.10 between their magnitudes, below 0.05 on 24 % of the trials). The MDM axis is close to the plane of these two axes (`|cos|` with the plane above 0.5 on 94 % of the trials), but it matches either the first or the second axis. Which one comes first changes between networks and between trials: in 90 of the 135 tasks, at least 90 % of the trials match the same axis (always the first or always the second), and in the other tasks the order changes from trial to trial. For subject 1, split 0, the MDM axis matches the first axis with seed 42 (0.78, the notebook case) and the second axis with seeds 0 and 1 (`|cos|` with the second axis 0.75 and 0.79). This supports a rank-two description of the SPDNet gradient (roadmap issue, point 2).
+The median `|cos|` of 0.78 of notebook 07 does not hold for the strongest axis. The distribution is bimodal, with modes near 0.8 and near 0.03, and its median (0.068, pooled over trials) is a poor summary: 55 % of the trials are below 0.5 and 45 % above, so a small shift of trials would move the median a lot. A robust summary is:
+
+- the MDM axis is close to the plane of the two strongest SPDNet axes: `|cos|` with the plane 0.839 in median, above 0.5 on 93.5 % of the trials;
+- the better of the two SPDNet axes matches the MDM axis well: median of `max(cosine_first_axis, cosine_second_axis)` 0.835, above 0.5 on 93.5 % of the trials;
+- the strongest SPDNet axis is the better match on 46 % of the trials only.
+
+Which axis matches depends partly on the subject and partly on the network:
+
+- subjects 3, 5, 6 and 8: the strongest axis does not match (per-seed medians 0.03-0.07) for all three seeds;
+- subjects 7 and 9: the strongest axis matches for all three seeds;
+- subjects 1, 2 and 4: the result changes with the seed. For subject 1, split 0, the MDM axis matches the strongest axis with seed 42 (0.78, the notebook case) and the second axis with seeds 0 and 1 (0.75 and 0.79);
+- in 90 of the 135 tasks, at least 90 % of the trials match the same axis (in 68 tasks, all the trials).
+
+The order of the two axes is not a near tie. The median `|cos|` of the strongest axis stays between 0.06 and 0.07 for relative gaps between the two eigenvalue magnitudes of 0-0.05, 0.05-0.1, 0.1-0.2 and 0.2-0.5. A systematic cause, for example the sign of the eigenvalue, is plausible, but the tables do not keep the signed eigenvalues, so it is not tested. Notebook 07 found that the two strongest axes have opposite signs; the sweep does not check it.
+
+This supports a rank-two description of the SPDNet gradient (roadmap issue, point 2), and it shows that the axis comparison of notebook 07 (one split, one seed) does not generalise.
 
 ## 4. Leave one subject out (`leave_one_subject_out*.csv`)
 
