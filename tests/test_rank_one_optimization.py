@@ -179,6 +179,7 @@ class RankOneOptimizationTests(unittest.TestCase):
         self.assertGreater(improved, 0)
 
     def test_minimum_margin_is_reached(self):
+        checked = 0
         for C, target, budget in self.cases[:3]:
             kappa = 0.05
             result = optimize_rank_one_direction(
@@ -191,6 +192,71 @@ class RankOneOptimizationTests(unittest.TestCase):
             self.assertGreaterEqual(
                 result['distance'], margin_floor(self.model, C, target, minimum_margin=kappa),
             )
+            checked += 1
+        self.assertGreater(checked, 0)
+
+    def test_opposite_vector_gives_the_same_ray(self):
+        # The ray depends on u only through u uᵀ: u and -u give the same margin and the
+        # same flip distance, and the Riemannian gradient of r* changes sign.
+        checked = 0
+        for C, target, budget in self.cases:
+            problem = prepare_rank_one_problem(self.model, C, target)
+            u, sign = gradient_axis(self.model, C, target)
+            for r in (0.0, 0.3, 0.9):
+                self.assertAlmostEqual(
+                    rank_one_ray_margin(problem, u, sign, r),
+                    rank_one_ray_margin(problem, -u, sign, r), places=12,
+                )
+            found = rank_one_flip_distance(problem, u, sign, budget)
+            found_opposite = rank_one_flip_distance(problem, -u, sign, budget)
+            self.assertEqual(found['success'], found_opposite['success'])
+            if not found['success']:
+                continue
+            self.assertEqual(found['distance'], found_opposite['distance'])
+            gradient, _ = flip_distance_gradient(problem, u, sign, found['distance'])
+            gradient_opposite, _ = flip_distance_gradient(problem, -u, sign, found['distance'])
+            np.testing.assert_allclose(gradient_opposite, -gradient, atol=1e-12)
+            checked += 1
+        self.assertGreater(checked, 0)
+
+    def test_negative_sign_flip_distance_and_optimisation(self):
+        # The gradient axis fixes the sign; here both signs are forced on random axes,
+        # with a larger budget so that some rays flip.
+        rng = np.random.default_rng(6)
+        h = 1e-4
+        settings = dict(tolerance=1e-13)
+        checked_signs = set()
+        for C, target, budget in self.cases:
+            problem = prepare_rank_one_problem(self.model, C, target)
+            for _ in range(4):
+                u = rng.standard_normal(len(C))
+                u /= np.linalg.norm(u)
+                for sign in (1, -1):
+                    found = rank_one_flip_distance(problem, u, sign, 3 * budget, **settings)
+                    if not found['success']:
+                        continue
+                    gradient, derivative_r = flip_distance_gradient(problem, u, sign, found['distance'])
+                    if gradient is None:
+                        continue
+                    xi = unit_tangent(rng, u)
+                    forward = rank_one_flip_distance(
+                        problem, retract_on_sphere(u, h * xi), sign, 3 * budget, **settings)
+                    backward = rank_one_flip_distance(
+                        problem, retract_on_sphere(u, -h * xi), sign, 3 * budget, **settings)
+                    if not (forward['success'] and backward['success']):
+                        continue
+                    numeric = (forward['distance'] - backward['distance']) / (2 * h)
+                    self.assertAlmostEqual(float(gradient @ xi), numeric, delta=1e-5 + 1e-3 * abs(numeric))
+                    result = optimize_rank_one_direction(
+                        self.model, C, target, 3 * budget, initial_u=u, initial_sign=sign, max_iterations=5,
+                    )
+                    self.assertTrue(result['success'])
+                    self.assertEqual(result['sign'], sign)
+                    self.assertLessEqual(result['distance'], result['initial_distance'])
+                    matrix = rank_one_counterfactual(C, result['u'], result['sign'], result['distance'])
+                    self.assertEqual(self.model.predict(matrix[None])[0], target)
+                    checked_signs.add(sign)
+        self.assertEqual(checked_signs, {1, -1})
 
     def test_initial_failure_is_reported_without_optimisation(self):
         C, target, _ = self.cases[0]
