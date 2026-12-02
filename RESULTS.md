@@ -1,8 +1,8 @@
 # Résultats
 
-Ce document résume les résultats des notebooks 01 à 07, pour la rédaction du rapport et des comptes rendus. Chaque chiffre vient de la version commitée du notebook indiqué (exécution sur CPU). Les notebooks donnent le détail, les figures et le code.
+Ce document résume les résultats des notebooks 01 à 08, pour la rédaction du rapport et des comptes rendus. Chaque chiffre vient de la version commitée du notebook indiqué (exécution sur CPU). Les notebooks donnent le détail, les figures et le code.
 
-État au 2 décembre 2026. Les travaux en cours sont listés en section 8 et dans l'issue [#1](https://github.com/AlixANNERAUD/riemannian_eeg_counterfactuals/issues/1).
+État au 2 décembre 2026. Les travaux en cours sont listés en section 9 et dans l'issue [#1](https://github.com/AlixANNERAUD/riemannian_eeg_counterfactuals/issues/1).
 
 ## 1. Question
 
@@ -109,28 +109,51 @@ Le protocole reprend deux travaux antérieurs :
 - **Variante itérative** (inspirée de PGD : petit pas, recalcul du gradient) : elle n'apporte presque rien (distance médiane 0,9997 fois celle du pas unique), et le changement total reste de rang 1 (rang effectif médian 1).
 - **Ressemblance avec le MDM** : |cos| médian 0,78 entre l'axe du SPDNet et celui du MDM sur 47 essais (environ 0,15 au hasard). Le deuxième axe du SPDNet est presque perpendiculaire à l'axe du MDM (|cos| médian 0,02). Sur l'essai 0, les 4 électrodes principales des motifs sont les mêmes pour les deux modèles (FC1, FCz, FC3, Fz).
 
-## 7. Ce qui est montré et ce qui ne l'est pas
+## 7. Axe de rang 1 optimisé pour le MDM (notebook 08)
+
+Même modèle, mêmes 49 essais et même budget qu'au notebook 05.
+
+### 7.1 Écart au plancher
+
+- Pour le MDM, chaque distance AIRM varie d'au plus une unité par unité de déplacement. La marge varie donc d'au plus 2, et aucun contrefactuel, de n'importe quel rang, n'est plus court que |marge| / 2. C'est le **plancher**.
+- L'axe du gradient bascule à **7,9 fois** ce plancher en médiane (Q1 7,4, Q3 8,9). Même le gradient complet en reste à 5,3 fois.
+- Le plancher est donc très optimiste pour ce modèle. La pente réelle de la marge au départ vaut 0,38 en médiane pour le gradient complet, et 0,24 pour la meilleure direction de rang 1, contre 2 dans le pire cas supposé par le plancher.
+- La marge monte presque en ligne droite le long de l'axe du gradient : la distance mesurée vaut 0,96 fois l'estimation |marge| / 0,24 en médiane.
+- Conclusion : une borne vraie mais lâche ne dit pas si l'axe du gradient est presque optimal.
+
+### 7.2 Optimisation de l'axe sur la sphère
+
+- **Méthode** : on cherche le vecteur u de norme 1 (un point de la sphère unité, la variété de Stiefel St(22, 1)) qui minimise la distance de basculement r*(u). Le gradient de r* vient du théorème des fonctions implicites. La descente est riemannienne : projection sur le plan tangent, puis normalisation. Le départ est l'axe du gradient, et un pas n'est accepté que s'il réduit r*.
+- **Vérification** : chaque contrefactuel est reconstruit et vérifié indépendamment (matrice SPD, MDM de pyRiemann qui prédit l'autre classe, changement de rang 1, distance AIRM dans le budget). Les dérivées sont vérifiées par différences finies.
+- **Résultat** : 49 essais sur 49 basculent, aucun n'est moins bon que l'axe du gradient, mais le **gain est petit** : distance optimisée 0,986 fois celle de l'axe du gradient en médiane, soit environ 1,4 %. Le gain dépasse 5 % sur 7 essais (14 % au plus).
+- Les 7 essais qui gagnent plus de 5 % sont des essais « main gauche » à grande distance (1,7 à 2,4), où la marge accélère le long du rayon. Sur un seul tirage, cette différence entre classes reste à confirmer.
+- L'axe optimisé reste proche de l'axe du gradient (|cos| médian 0,993, minimum 0,944, soit au plus 19° de rotation). L'axe du gradient n'est pas un point stationnaire, mais la descente depuis cet axe gagne peu.
+- Dans le tableau de la section 5.3, l'axe optimisé donne 0,685 fois la référence (axe du gradient : 0,696 ; gradient complet de rang 22 : 0,465).
+- Le problème n'est pas convexe : en partant de l'axe dominant au lieu de l'axe du gradient, un essai (n°26) trouve un axe de sens opposé nettement meilleur (1,45 au lieu de 2,14).
+- Avec une marge minimale κ = 0,1, 48 essais sur 49 basculent encore. La distance augmente de 43 % en médiane et le gain de l'optimisation reste petit.
+
+## 8. Ce qui est montré et ce qui ne l'est pas
 
 **Montré** (sujet 1, tirage 0, un SPDNet) :
 
 - une modification de rang 1 bien choisie suffit à faire changer la décision des deux modèles ;
-- l'axe le plus fort du gradient de la marge est la meilleure direction de rang 1 testée, pour le MDM comme pour le SPDNet ;
+- l'axe le plus fort du gradient de la marge est une très bonne direction de rang 1, pour le MDM comme pour le SPDNet. Pour le MDM, l'optimiser directement sur la sphère ne la raccourcit que d'environ 1,4 % en médiane ;
 - les deux modèles s'appuient sur des directions spatiales proches ;
 - le SPDNet classe au moins aussi bien que le MDM sur chacun des 9 sujets (une graine).
 
 **Pas montré** :
 
-- la plus courte modification de rang 1 possible (le gradient est calculé au point de départ) ;
+- la plus courte modification de rang 1 possible : l'optimisation trouve un minimum local, et le plancher |marge| / 2 est trop loin pour borner ce qui reste à gagner ;
 - la plausibilité physiologique des covariances modifiées : les basculements sont pile sur la frontière (marge de l'ordre de 10⁻⁷), donc fragiles ;
 - la stabilité des filtres et des motifs d'un tirage, d'une graine ou d'un sujet à l'autre ;
 - la généralisation des contrefactuels aux autres sujets ;
 - un budget justifié pour le SPDNet, qui n'a pas de centres de classe.
 
-## 8. Travaux en cours
+## 9. Travaux en cours
 
 Le détail et l'ordre de priorité sont dans l'issue [#1](https://github.com/AlixANNERAUD/riemannian_eeg_counterfactuals/issues/1).
 
-- **Notebook 08** (MDM) : mesurer l'écart entre l'axe du gradient et le plancher |marge| / 2, sous lequel aucun contrefactuel ne peut descendre, puis optimiser directement la direction de rang 1 sur la sphère unité, en partant de l'axe du gradient.
+- **Optimisation de l'axe pour le SPDNet** : même méthode qu'au notebook 08, avec la dérivée de la marge par différentiation automatique.
 - **Calculs sur le cluster Arctic (CRIANN)** :
   - comparaison des directions du MDM sur 9 sujets × 10 tirages ;
   - validation croisée du SPDNet avec 5 graines ;
@@ -139,7 +162,7 @@ Le détail et l'ordre de priorité sont dans l'issue [#1](https://github.com/Ali
 
 Cette section sera mise à jour avec les résultats.
 
-## 9. Reproduire
+## 10. Reproduire
 
 ```bash
 uv sync --extra cpu                                   # ou --extra cuda sur une machine NVIDIA
