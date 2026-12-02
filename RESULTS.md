@@ -1,8 +1,8 @@
 # Résultats
 
-Ce document résume les résultats des notebooks 01 à 08, pour la rédaction du rapport et des comptes rendus. Chaque chiffre vient de la version commitée du notebook indiqué (exécution sur CPU). Les notebooks donnent le détail, les figures et le code.
+Ce document résume les résultats des notebooks 01 à 08 et des calculs sur le cluster, pour la rédaction du rapport et des comptes rendus. Chaque chiffre vient de la version commitée du notebook indiqué (exécution sur CPU). Les notebooks donnent le détail, les figures et le code.
 
-État au 2 décembre 2026. Les travaux en cours sont listés en section 9 et dans l'issue [#1](https://github.com/AlixANNERAUD/riemannian_eeg_counterfactuals/issues/1).
+État au 2 décembre 2026. Les travaux en cours sont listés en section 10 et dans l'issue [#1](https://github.com/AlixANNERAUD/riemannian_eeg_counterfactuals/issues/1).
 
 ## 1. Question
 
@@ -108,6 +108,7 @@ Le protocole reprend deux travaux antérieurs :
 - Le gradient du SPDNet a deux axes presque aussi forts et de signes opposés, sur tous les essais. Garder le plus fort revient à choisir l'un des deux pour 2 % d'écart.
 - **Variante itérative** (inspirée de PGD : petit pas, recalcul du gradient) : elle n'apporte presque rien (distance médiane 0,9997 fois celle du pas unique), et le changement total reste de rang 1 (rang effectif médian 1).
 - **Ressemblance avec le MDM** : |cos| médian 0,78 entre l'axe du SPDNet et celui du MDM sur 47 essais (environ 0,15 au hasard). Le deuxième axe du SPDNet est presque perpendiculaire à l'axe du MDM (|cos| médian 0,02). Sur l'essai 0, les 4 électrodes principales des motifs sont les mêmes pour les deux modèles (FC1, FCz, FC3, Fz).
+- **Attention** : cette ressemblance ne se généralise pas telle quelle à d'autres tirages et graines (section 8.3).
 
 ## 7. Axe de rang 1 optimisé pour le MDM (notebook 08)
 
@@ -132,37 +133,83 @@ Même modèle, mêmes 49 essais et même budget qu'au notebook 05.
 - Le problème n'est pas convexe : en partant de l'axe dominant au lieu de l'axe du gradient, un essai (n°26) trouve un axe de sens opposé nettement meilleur (1,45 au lieu de 2,14).
 - Avec une marge minimale κ = 0,1, 48 essais sur 49 basculent encore. La distance augmente de 43 % en médiane et le gain de l'optimisation reste petit.
 
-## 8. Ce qui est montré et ce qui ne l'est pas
+## 8. Généralisation sur 9 sujets (calculs sur le cluster Arctic)
 
-**Montré** (sujet 1, tirage 0, un SPDNet) :
+Les protocoles des notebooks 05, 06 et 07 ont été relancés sur le cluster Arctic du CRIANN, sur CPU. Le code est dans `scripts/sweeps/`, les tableaux et le détail dans `results/sweeps/` (en anglais). Pour chaque calcul, la première tâche (sujet 1, tirage 0, graine 42) retrouve exactement les chiffres des notebooks.
 
-- une modification de rang 1 bien choisie suffit à faire changer la décision des deux modèles ;
-- l'axe le plus fort du gradient de la marge est une très bonne direction de rang 1, pour le MDM comme pour le SPDNet. Pour le MDM, l'optimiser directement sur la sphère ne la raccourcit que d'environ 1,4 % en médiane ;
-- les deux modèles s'appuient sur des directions spatiales proches ;
-- le SPDNet classe au moins aussi bien que le MDM sur chacun des 9 sujets (une graine).
+### 8.1 Contrefactuels du MDM (9 sujets × 10 tirages, 3830 essais bien classés)
+
+| Direction | Rang | Bascule | Distance médiane / référence |
+|---|---|---:|---:|
+| Gradient de la marge | 22 | 99,97 % | 0,35 |
+| **Axe le plus fort du gradient** | 1 | **97,7 %** | **0,60** |
+| Axe dominant du chemin de référence | 1 | 61,8 % (57,8 % ± 23,4 sur les tirages) | 1,43 |
+| Même axe, sens inverse | 1 | 3,3 % | échec |
+| Au hasard | 1 | 8,6 % des tirages | échec |
+
+- L'axe du gradient est la meilleure direction de rang 1 sur **chacun** des 9 sujets, en taux de basculement comme en distance. La moitié de ses 89 échecs viennent du sujet 9.
+- L'axe dominant varie beaucoup d'un sujet à l'autre : de 26,5 % (sujet 5) à 92,3 % (sujet 8). Le sujet 1 (80 %) était un cas favorable.
+- Le plancher |marge| / 2 reste très lâche : l'axe du gradient bascule à 11 fois ce plancher en médiane (10,1 sur les seuls succès). La raison est la même qu'au notebook 08 : la pente réelle de la marge le long du gradient vaut 0,31 en médiane, contre 2 supposé par le plancher, et la marge monte presque en ligne droite.
+
+### 8.2 SPDNet contre MDM (validation croisée à 3 plis, 5 graines du réseau)
+
+| Sujet | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | Moyenne |
+|---|---|---|---|---|---|---|---|---|---|---|
+| MDM | 83,0 % | 53,8 % | 93,4 % | 72,6 % | 55,6 % | 66,0 % | 68,8 % | 95,1 % | 77,4 % | 74,0 % |
+| SPDNet (moyenne sur 5 graines) | 86,1 % | 60,4 % | 96,9 % | 76,0 % | 63,1 % | 72,7 % | 82,1 % | 96,4 % | 83,1 % | 79,7 % |
+
+- En moyenne sur les graines, le SPDNet fait au moins aussi bien que le MDM sur les **9 sujets**. Graine par graine, c'est vrai pour 4 graines sur 5 : la graine 0 perd sur le sujet 4 (71,2 % contre 72,6 %).
+- La moyenne des 9 sujets va de 77,7 % (graine 42, celle du notebook 06) à 81,2 % selon la graine : la graine du notebook 06 est la moins favorable des cinq.
+
+### 8.3 Contrefactuels du SPDNet (9 sujets × 5 tirages × 3 graines, 6032 essais bien classés)
+
+- L'axe le plus fort du gradient fait basculer le SPDNet sur **100 %** des essais. Sur les 4894 essais bien classés par les deux modèles, il bascule à 22,6 % du budget en médiane, contre 31,9 % pour l'axe du gradient du MDM sur les mêmes tirages. Le budget est le même pour les deux modèles : la distance au centre opposé du MDM.
+- **La ressemblance avec l'axe du MDM ne se généralise pas telle quelle.** Le |cos| entre l'axe le plus fort du SPDNet et l'axe du MDM a deux modes, vers 0,8 et vers 0,03 (médiane 0,07, peu représentative). Ce qui tient :
+  - l'axe du MDM est presque dans le **plan** des deux axes les plus forts du SPDNet (|cos| avec ce plan 0,84 en médiane, au-dessus de 0,5 pour 93,5 % des essais) ;
+  - le meilleur des deux axes du SPDNet ressemble à l'axe du MDM (|cos| médian 0,835) ;
+  - mais l'axe le plus fort n'est le bon que pour 46 % des essais.
+- Lequel des deux axes ressemble au MDM dépend du sujet (le plus fort pour les sujets 7 et 9, le second pour les sujets 3, 5, 6 et 8, quelle que soit la graine) et parfois du réseau (sujets 1, 2 et 4). Pour le sujet 1, tirage 0, c'est le plus fort avec la graine 42 (le cas du notebook 07) et le second avec les graines 0 et 1.
+- Ce n'est pas un quasi-ex aequo entre les deux axes : le résultat ne dépend pas de l'écart entre leurs valeurs propres. Une cause systématique, par exemple le signe de la valeur propre, reste à tester.
+- Conclusion : le gradient du SPDNet se décrit mieux en **rang 2** (deux directions spatiales, une puissance qui monte et une qui baisse) qu'en rang 1. Et un résultat obtenu sur un seul tirage et une seule graine peut ne pas se généraliser.
+
+### 8.4 Entre sujets (*leave-one-subject-out*, 3 graines)
+
+Chaque modèle apprend sur les 8 autres sujets et est testé sur le sujet laissé de côté, jamais vu.
+
+| Sujet testé | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | Moyenne |
+|---|---|---|---|---|---|---|---|---|---|---|
+| SPDNet | 77,9 % | 53,4 % | 73,7 % | 58,9 % | 52,2 % | 60,3 % | 59,0 % | 82,2 % | 64,9 % | 64,7 % |
+| MDM | 57,3 % | 49,3 % | 69,4 % | 67,7 % | 50,0 % | 50,0 % | 60,8 % | 61,5 % | 51,0 % | 57,4 % |
+
+- Les deux modèles penchent souvent vers une seule classe sur un nouveau sujet : par exemple, le MDM répond « main droite » pour 100 % des essais du sujet 6.
+- Ces scores restent loin de l'intra-sujet (79,7 % pour le SPDNet), ce qui confirme le choix de travailler par sujet.
+
+## 9. Ce qui est montré et ce qui ne l'est pas
+
+**Montré** :
+
+- une modification de rang 1 bien choisie suffit à faire changer la décision des deux modèles ; sur 9 sujets, l'axe du gradient y arrive pour 97,7 % des essais (MDM) et 100 % (SPDNet) ;
+- l'axe le plus fort du gradient de la marge est la meilleure direction de rang 1 testée pour le MDM, sur chacun des 9 sujets. L'optimiser directement sur la sphère ne le raccourcit que d'environ 1,4 % en médiane (sujet 1) ;
+- le SPDNet classe au moins aussi bien que le MDM sur chacun des 9 sujets, en moyenne sur 5 graines ;
+- l'axe du MDM est presque dans le plan des deux axes les plus forts du gradient du SPDNet.
 
 **Pas montré** :
 
+- que l'axe **le plus fort** du SPDNet ressemble à celui du MDM : c'est vrai sur le cas du notebook 07, faux sur la moitié des essais en général ;
 - la plus courte modification de rang 1 possible : l'optimisation trouve un minimum local, et le plancher |marge| / 2 est trop loin pour borner ce qui reste à gagner ;
 - la plausibilité physiologique des covariances modifiées : les basculements sont pile sur la frontière (marge de l'ordre de 10⁻⁷), donc fragiles ;
 - la stabilité des filtres et des motifs d'un tirage, d'une graine ou d'un sujet à l'autre ;
-- la généralisation des contrefactuels aux autres sujets ;
 - un budget justifié pour le SPDNet, qui n'a pas de centres de classe.
 
-## 9. Travaux en cours
+## 10. Travaux en cours
 
 Le détail et l'ordre de priorité sont dans l'issue [#1](https://github.com/AlixANNERAUD/riemannian_eeg_counterfactuals/issues/1).
 
+- **Rang 2 pour le SPDNet** : décrire le gradient par ses deux axes les plus forts, et tester si le signe des valeurs propres explique lequel ressemble à l'axe du MDM (il faut enregistrer les valeurs propres signées dans les calculs sur le cluster).
 - **Optimisation de l'axe pour le SPDNet** : même méthode qu'au notebook 08, avec la dérivée de la marge par différentiation automatique.
-- **Calculs sur le cluster Arctic (CRIANN)** :
-  - comparaison des directions du MDM sur 9 sujets × 10 tirages ;
-  - validation croisée du SPDNet avec 5 graines ;
-  - contrefactuels du SPDNet sur 9 sujets, plusieurs tirages et plusieurs graines ;
-  - en option, SPDNet entre sujets en *leave-one-subject-out*.
+- **Marge minimale κ et budget** : à choisir avec l'encadrant.
 
-Cette section sera mise à jour avec les résultats.
-
-## 10. Reproduire
+## 11. Reproduire
 
 ```bash
 uv sync --extra cpu                                   # ou --extra cuda sur une machine NVIDIA
@@ -171,3 +218,5 @@ uv run jupyter lab                                    # puis exécuter les noteb
 ```
 
 Le script `scripts/start-jupyter-netbird.sh` lance un serveur Jupyter sur une machine distante (par exemple avec GPU), accessible seulement par le réseau NetBird.
+
+Les calculs sur le cluster se relancent avec les scripts de `scripts/sweeps/slurm/` ; `results/sweeps/README.md` donne les commandes.
