@@ -54,6 +54,15 @@ sbatch --dependency=afterany:<first job> --job-name=sweeps-batch-3-resume --time
 
 Run on 3 December 2026 with commit `2b9fce6`, Slurm job 3418074. All 1170 tasks completed without errors in 8 minutes 20 seconds of wall-clock time. The chained job 3418075 found no pending task. Job 13 (`cross-subject-axes-spdnet`) was then computed again with commit `e347295`, which also writes the patterns of the positive and negative axes (Slurm job 3418114, one node, 27 tasks, 2 minutes 41 seconds). The first results of job 13 are kept on the cluster in `sweep-results-superseded-cross-subject-axes-spdnet-2b9fce6`. The merged tables use the second run only.
 
+Control job of the review of batch 3 (section 10), one more job in the same allocation:
+
+```bash
+sbatch --job-name=sweeps-batch-3-control --time=03:00:00 scripts/sweeps/slurm/sweep_jobs.sbatch \
+    within-subject-recentred
+```
+
+Run on 3 December 2026 with commit `eb26163`, Slurm job 3418157. All 27 tasks completed without errors in 36 seconds of wall-clock time. The merge of all jobs gives the same files as before for every earlier table, except `unbalanced_recentring_summary.csv` (the standard deviation of the MDM, section 9), `manifest.json` (the new job) and `mdm_minimum_margin_summary.csv` (kept with its committed digits, see above).
+
 Provenance: each result row of batch 2 has the columns `job` and `commit`. The code on the cluster is a copy without the git history, so the commit comes from the file `sweep-commit` at the repository root (see `code_commit` in `scripts/sweeps/common.py`). `merge_results` writes `manifest.json`: for each job, the tasks with a result, the number of rows, the commits found in the rows (`not recorded` for batch 1) and the merged tables. Large trial tables of batch 2 are gzip files (`*.csv.gz`); pandas reads them directly.
 
 Reproducibility: the re-merge of batch 1 gives the same files. The merge with batch 3 gives the same files for batches 1 and 2, except `mdm_minimum_margin_summary.csv`: its committed version has 17 significant digits instead of the 8 of `merge_results` (same values to 1e-7 relative), and it was kept. The batch 2 jobs train the networks of batch 1 again with the same seeds and threads, and they give the same results: the `raw_all` rows of section 5 are equal to job 4, and the first-axis distance of section 6 is equal to job 3 on all 6032 trials (the `|cos|` on the 4894 trials where job 3 defines it).
@@ -75,6 +84,7 @@ Seeds and splits (`scripts/sweeps/tasks.py`):
 | `mdm-minimum-margin-budget` | 9 subjects x 80/20 splits 0-9 x kappa 0.1, 0.25, 0.5 x budget multipliers 1, 2, 3, 5 | 1080 |
 | `cross-subject-axes-mdm` | 9 left-out subjects | 9 |
 | `cross-subject-axes-spdnet` | 9 left-out subjects x network seeds 42, 0, 1 | 27 |
+| `within-subject-recentred` | 9 left-out subjects x network seeds 42, 0, 1 | 27 |
 
 The network seed goes to both `build_spdnet` and `train_spdnet`, as in notebooks 06 and 07. Seed 42 is the seed of the notebooks. The random rank-one directions use seed 0 in every task, as in the notebooks.
 
