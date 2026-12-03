@@ -639,6 +639,91 @@ def merge_procrustes(rows: pd.DataFrame, recentred: pd.DataFrame | None) -> dict
 
 
 # ---------------------------------------------------------------------------
+# Job 11: MDM minimum margin with larger budgets
+# ---------------------------------------------------------------------------
+
+BUDGET_KEYS = ["subject", "split_seed", "subject_trial_index", "minimum_margin"]
+
+
+def add_one_budget_distance(trials: pd.DataFrame) -> pd.DataFrame:
+    """Add ``<axis>_distance_at_one``: the distance of the same trial and kappa with the 1x budget."""
+    one = trials.loc[trials["budget_multiplier"] == 1, BUDGET_KEYS + ["gradient_distance", "optimised_distance"]]
+    one = one.rename(columns={"gradient_distance": "gradient_distance_at_one",
+                              "optimised_distance": "optimised_distance_at_one"})
+    return trials.merge(one, on=BUDGET_KEYS, how="left")
+
+
+def summarise_budget(trials: pd.DataFrame) -> list[dict]:
+    """One row per kappa and budget multiplier: flip rates, distances, gain, floor and probabilities."""
+    rows = []
+    for (kappa, multiplier), group in trials.groupby(["minimum_margin", "budget_multiplier"]):
+        gradient = group["gradient_distance"].astype(float)
+        optimised = group["optimised_distance"].astype(float)
+        flipped = np.isfinite(optimised)
+        at_one = group["gradient_distance_at_one"].astype(float)
+        new = flipped & ~np.isfinite(at_one)
+        row = {
+            "minimum_margin": kappa,
+            "budget_multiplier": multiplier,
+            "trials": len(group),
+            "gradient_flip_rate": np.isfinite(gradient).mean(),
+            "optimised_flip_rate": flipped.mean(),
+            "gradient_verified_rate": group["gradient_verified"].astype(bool).mean(),
+            "optimised_verified_rate": group["optimised_verified"].astype(bool).mean(),
+            **quantiles(failure_aware_ratio(gradient, group["budget"]), "gradient_budget_fraction"),
+            **quantiles(failure_aware_ratio(optimised, group["budget"]), "optimised_budget_fraction"),
+            "flipped_trials": int(flipped.sum()),
+            **quantiles((optimised / group["budget"])[flipped], "optimised_budget_fraction_flipped"),
+            "both_success_trials": int((np.isfinite(gradient) & flipped).sum()),
+            **quantiles(both_success_ratio(optimised, gradient), "optimised_to_gradient"),
+            "optimised_gain_over_five_percent_share": (both_success_ratio(optimised, gradient) < 0.95).mean(),
+            **quantiles(failure_aware_ratio(optimised, group["margin_floor"]), "optimised_to_floor"),
+            **quantiles((optimised / group["margin_floor"])[flipped], "optimised_to_floor_flipped"),
+            "new_flips": int(new.sum()),
+            **quantiles((optimised / group["budget"])[new], "new_flips_budget_fraction"),
+            "gradient_same_as_one_budget_trials": int((np.isfinite(gradient) & np.isfinite(at_one)).sum()),
+            "gradient_largest_difference_with_one_budget": float(
+                (gradient - at_one)[np.isfinite(gradient) & np.isfinite(at_one)].abs().max())
+            if (np.isfinite(gradient) & np.isfinite(at_one)).any() else np.nan,
+        }
+        probability = group.loc[flipped, "optimised_probability"]
+        row.update({**quantiles(probability, "optimised_probability"),
+                    "optimised_probability_p05": quantile(probability, 0.05),
+                    "optimised_probability_p95": quantile(probability, 0.95)})
+        rows.append(row)
+    return rows
+
+
+def compare_budget_with_job_eight(trials: pd.DataFrame, minimum_margin: pd.DataFrame | None) -> dict:
+    """Paired check: the 1x budget rows of job 11 repeat job 8."""
+    if minimum_margin is None:
+        return {}
+    keys = ["subject", "split_seed", "subject_trial_index", "minimum_margin"]
+    one = trials[trials["budget_multiplier"] == 1]
+    joined = one.merge(minimum_margin[keys + ["gradient_distance", "optimised_distance"]], on=keys,
+                       suffixes=("", "_job_eight"))
+    check = {"paired_trials": len(joined), "rows_with_one_budget": len(one)}
+    for axis in ("gradient", "optimised"):
+        first, second = joined[f"{axis}_distance"].astype(float), joined[f"{axis}_distance_job_eight"].astype(float)
+        check[f"{axis}_same_failures"] = bool((np.isfinite(first) == np.isfinite(second)).all())
+        finite = np.isfinite(first) & np.isfinite(second)
+        check[f"{axis}_largest_difference"] = float((first - second)[finite].abs().max()) if finite.any() else np.nan
+    return check
+
+
+def merge_budget(trials: pd.DataFrame, minimum_margin: pd.DataFrame | None) -> dict[str, pd.DataFrame]:
+    require_ok_status(trials, "mdm-minimum-margin-budget")
+    check = compare_budget_with_job_eight(trials, minimum_margin)
+    if check:
+        print("mdm-minimum-margin-budget: comparison with mdm-minimum-margin:", check)
+    trials = add_one_budget_distance(trials)
+    return {
+        "mdm_minimum_margin_budget_trials.csv.gz": trials,
+        "mdm_minimum_margin_budget_summary.csv": with_scopes(trials, summarise_budget),
+    }
+
+
+# ---------------------------------------------------------------------------
 # Provenance
 # ---------------------------------------------------------------------------
 
@@ -695,6 +780,8 @@ def merge_all(results_directory) -> tuple[dict[str, pd.DataFrame], dict]:
         tables.update(merge_unbalanced(loaded["unbalanced-recentring"], recentred))
     if loaded["procrustes-alignment"] is not None:
         tables.update(merge_procrustes(loaded["procrustes-alignment"], recentred))
+    if loaded["mdm-minimum-margin-budget"] is not None:
+        tables.update(merge_budget(loaded["mdm-minimum-margin-budget"], loaded["mdm-minimum-margin"]))
     for job, entry in manifest.items():
         entry["outputs"] = sorted(name for name in tables if _output_job(name) == job)
     return tables, manifest
@@ -711,6 +798,8 @@ _OUTPUT_PREFIXES = {
     "spdnet_axis_optimisation_": "spdnet-axis-optimisation",
     "unbalanced_recentring_": "unbalanced-recentring",
     "procrustes_alignment_": "procrustes-alignment",
+    # Before "mdm_minimum_margin_": the first matching prefix wins.
+    "mdm_minimum_margin_budget_": "mdm-minimum-margin-budget",
     "mdm_minimum_margin_": "mdm-minimum-margin",
 }
 

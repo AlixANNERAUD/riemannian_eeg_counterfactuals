@@ -219,5 +219,63 @@ class ProcrustesSummaryTests(unittest.TestCase):
         self.assertAlmostEqual(overall["mdm_bias"], 0.0)
 
 
+# ---------------------------------------------------------------------------
+# Job 11: larger budgets
+# ---------------------------------------------------------------------------
+
+class BudgetJobTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from scripts.sweeps import mdm_minimum_margin as job
+        from tests.test_counterfactuals import two_class_dataset
+
+        X, y = two_class_dataset(seed=2, n_per_class=20, n_channels=4)
+        data = {"covariances": X, "labels": y, "subjects": np.ones(len(y), dtype=int)}
+        cls.rows = {}
+        with patch.object(job, "MAX_ITERATIONS", 5):
+            for multiplier in (1, 3):
+                cls.rows[multiplier] = pd.DataFrame(job.compute(data, subject=1, split_seed=0, minimum_margin=0.5,
+                                                                budget_multiplier=multiplier))
+
+    def test_grid_keeps_the_step_of_the_one_budget(self):
+        self.assertTrue((self.rows[1]["grid_size"] == 65).all())
+        self.assertTrue((self.rows[3]["grid_size"] == 193).all())
+        np.testing.assert_allclose(self.rows[3]["search_budget"], 3 * self.rows[3]["budget"])
+        np.testing.assert_allclose(self.rows[3]["budget"], self.rows[1]["budget"])
+
+    def test_a_larger_budget_keeps_the_flips_and_finds_more(self):
+        one, three = self.rows[1], self.rows[3]
+        flipped = np.isfinite(one["gradient_distance"])
+        self.assertTrue(np.isfinite(three.loc[flipped, "gradient_distance"]).all())
+        np.testing.assert_allclose(three.loc[flipped, "gradient_distance"], one.loc[flipped, "gradient_distance"],
+                                   atol=1e-8)
+        self.assertGreater(np.isfinite(three["gradient_distance"]).sum(), flipped.sum())
+        found = np.isfinite(three["optimised_distance"])
+        self.assertTrue(three.loc[found, "optimised_verified"].all())
+        self.assertTrue((three.loc[found, "optimised_distance"] <= three.loc[found, "search_budget"]).all())
+
+    def test_a_multiplier_below_one_is_rejected(self):
+        from scripts.sweeps import mdm_minimum_margin as job
+        from tests.test_counterfactuals import two_class_dataset
+        X, y = two_class_dataset(seed=2, n_per_class=5, n_channels=3)
+        data = {"covariances": X, "labels": y, "subjects": np.ones(len(y), dtype=int)}
+        with self.assertRaises(ValueError):
+            job.compute(data, subject=1, split_seed=0, minimum_margin=0.1, budget_multiplier=0)
+
+    def test_summary_and_comparison_with_job_eight(self):
+        merged = pd.concat([rows.assign(subject=1, split_seed=0, minimum_margin=0.5, budget_multiplier=multiplier)
+                            for multiplier, rows in self.rows.items()], ignore_index=True)
+        check = merge_results.compare_budget_with_job_eight(merged, self.rows[1].assign(
+            subject=1, split_seed=0, minimum_margin=0.5))
+        self.assertTrue(check["gradient_same_failures"])
+        self.assertEqual(check["gradient_largest_difference"], 0.0)
+        merged = merge_results.add_one_budget_distance(merged)
+        summary = pd.DataFrame(merge_results.summarise_budget(merged)).set_index("budget_multiplier")
+        self.assertEqual(summary.loc[1, "new_flips"], 0)
+        self.assertGreater(summary.loc[3, "new_flips"], 0)
+        self.assertGreaterEqual(summary.loc[3, "optimised_flip_rate"], summary.loc[1, "optimised_flip_rate"])
+        self.assertLess(summary.loc[3, "gradient_largest_difference_with_one_budget"], 1e-8)
+
+
 if __name__ == "__main__":
     unittest.main()
