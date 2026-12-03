@@ -463,7 +463,7 @@ Conclusion of the control: the data do not show that a model trained on other su
 
 Same MDM, splits, trials (3830), axes, checks and probabilities as section 8, for kappa 0.1, 0.25 and 0.5, with the search budget multiplied by 1, 2, 3 or 5. The `budget` column stays the 1x budget (AIRM distance to the opposite centre), so `distance / budget` above 1 means a counterfactual further than the opposite centre. The search grid keeps the step of the 1x budget (64 x multiplier + 1 points), so the 1x grid is a subset of every larger grid. The 1x rows are equal to section 8 on all 11490 trials and kappa values (same failures, distance difference 0). For every larger budget, the gradient-axis distance of a trial that flips with the 1x budget is the same as with the 1x budget (difference 0).
 
-- `mdm_minimum_margin_budget_trials.csv.gz`: one row per trial, kappa and multiplier (34470 rows), with the columns of section 8, `search_budget`, `grid_size`, and `<axis>_distance_at_one` (distance with the 1x budget).
+- `mdm_minimum_margin_budget_trials.csv.gz`: one row per trial, kappa and multiplier (45960 rows: 3830 trials x 3 values of kappa x 4 multipliers), with the columns of section 8, `search_budget`, `grid_size`, and `<axis>_distance_at_one` (distance with the 1x budget).
 - `mdm_minimum_margin_budget_summary.csv`: one row per scope, kappa and multiplier. `*_flipped` quantiles use only the counterfactuals that reach kappa; `new_flips` counts those that do not reach kappa with the 1x budget.
 
 Optimised axis (the gradient axis has the same flip rate):
@@ -471,17 +471,17 @@ Optimised axis (the gradient axis has the same flip rate):
 | kappa | Budget | Reach kappa | Median distance / 1x budget, trials that reach kappa (q1-q3) | Optimised / gradient axis, median (trials) | `predict_proba`, median (5 %-95 %) |
 |---|---|---|---|---|---|
 | 0.1 | 1x | 81.7 % | 0.538 (0.408-0.673) | 0.969 (3128) | 0.644 (0.612-0.693) |
-| 0.1 | 2x | 96.5 % | 0.583 (0.434-0.771) | 0.961 (3695) | 0.649 (0.614-0.715) |
+| 0.1 | 2x | 96.5 % | 0.582 (0.434-0.771) | 0.961 (3695) | 0.649 (0.614-0.715) |
 | 0.1 | 3x | 98.6 % | 0.589 (0.436-0.789) | 0.960 (3775) | 0.650 (0.614-0.725) |
 | 0.1 | 5x | 99.4 % | 0.591 (0.438-0.796) | 0.959 (3807) | 0.650 (0.614-0.730) |
 | 0.25 | 1x | 36.5 % | 0.666 (0.535-0.766) | 0.949 (1398) | 0.830 (0.763-0.892) |
 | 0.25 | 2x | 64.9 % | 0.827 (0.638-1.085) | 0.912 (2486) | 0.851 (0.774-0.929) |
-| 0.25 | 3x | 72.3 % | 0.870 (0.664-1.191) | 0.900 (2767) | 0.858 (0.776-0.941) |
+| 0.25 | 3x | 72.2 % | 0.870 (0.664-1.191) | 0.900 (2767) | 0.858 (0.776-0.941) |
 | 0.25 | 5x | 77.0 % | 0.906 (0.675-1.272) | 0.893 (2949) | 0.862 (0.777-0.954) |
 | 0.5 | 1x | 4.5 % | 0.789 (0.717-0.861) | 0.921 (174) | 0.974 (0.953-0.987) |
 | 0.5 | 2x | 29.7 % | 1.132 (0.958-1.308) | 0.842 (1138) | 0.982 (0.957-0.997) |
 | 0.5 | 3x | 40.6 % | 1.250 (1.021-1.447) | 0.797 (1554) | 0.986 (0.960-0.998) |
-| 0.5 | 5x | 46.5 % | 1.296 (1.054-1.562) | 0.772 (1779) | 0.988 (0.961-0.999) |
+| 0.5 | 5x | 46.4 % | 1.296 (1.054-1.562) | 0.772 (1779) | 0.988 (0.961-0.999) |
 
 Reach kappa with the 5x budget, per subject:
 
@@ -490,11 +490,11 @@ Reach kappa with the 5x budget, per subject:
 | kappa 0.25 | 99.8 % | 0 % | 100 % | 47.9 % | 0 % | 88.9 % | 98.8 % | 100 % | 100 % |
 | kappa 0.5 | 75.3 % | 0 % | 94.5 % | 0 % | 0 % | 0 % | 0 % | 88.0 % | 96.7 % |
 
-- kappa 0.25 is reachable for 77.0 % of the trials with a 5x budget, at a median of 0.91 times the distance to the opposite centre. The trials that need more than the 1x budget (1551 at 5x) reach it at a median of 1.25 times this distance. kappa 0.5 is reachable for 46.5 % of the trials, at a median of 1.30 times this distance: further than the opposite class centre.
-- The gain from 3x to 5x is small (+4.8 points for kappa 0.25, +5.9 points for kappa 0.5), and subjects 2 and 5 never reach kappa 0.25. A probable reason (derivation, not measured by the job): along a rank-one ray, only one eigenvalue of M^-1/2 C(r) M^-1/2 tends to infinity (or to 0 for a negative sign), so each AIRM distance to a centre grows like r plus a bounded term, and the margin tends to a finite limit. A kappa above the largest margin of the ray is not reachable with any budget. The subjects that never reach kappa 0.5 (2, 4, 5, 6, 7) are the subjects with the closest class centres in section 1 (association).
+- kappa 0.25 is reachable for 77.0 % of the trials with a 5x budget, at a median of 0.91 times the distance to the opposite centre. The trials that need more than the 1x budget (1551 at 5x) reach it at a median of 1.25 times this distance. kappa 0.5 is reachable for 46.4 % of the trials, at a median of 1.30 times this distance: further than the opposite class centre.
+- The gain from 3x to 5x is small (+4.8 points for kappa 0.25, +5.9 points for kappa 0.5), and subjects 2 and 5 never reach kappa 0.25 within a 5x budget. A probable reason (derivation, not measured by the job): along a rank-one ray, only one eigenvalue of M^-1/2 C(r) M^-1/2 tends to infinity (or to 0 for a negative sign), so each AIRM distance to a centre grows like r plus a bounded term, and the margin tends to a finite limit. A kappa above the largest margin of the ray is not reachable with any budget. The subjects that never reach kappa 0.5 (2, 4, 5, 6, 7) are the subjects with the smallest initial margin (association): their median `initial_margin` is -0.046 to -0.079, against -0.225 to -0.541 for subjects 1, 3, 8 and 9. The margin of a trial starts close to 0, and the budget (distance to the opposite centre) is short for these subjects.
 - The optimisation gain grows with kappa and with the budget: the optimised axis is 22.8 % shorter than the gradient axis in median for kappa 0.5 with the 5x budget (1779 trials where both axes reach kappa; both axes always fail on the same trials).
 - The counterfactuals stay far from the floor (kappa - initial margin) / 2: 7.5 to 9.6 times in median.
-- Precision: with larger budgets, more counterfactuals fail the check of pyRiemann (`optimised_verified`: 45.7 % against 46.5 % found for kappa 0.5 at 5x; 785 gradient-axis and 136 optimised-axis counterfactuals in total). Each of them is predicted as the target class, with a pyRiemann margin at most 4.5e-6 below kappa. 72 % of the gradient-axis cases have a negative sign: the matrix C(r) approaches a singular matrix, and the two margin computations differ by more than the search tolerance. The flip rates of the table count the counterfactuals found by the search.
+- Precision: with larger budgets, more counterfactuals fail the check of pyRiemann (`optimised_verified`: 45.7 % against 46.4 % found for kappa 0.5 at 5x; 785 gradient-axis and 136 optimised-axis counterfactuals in total). 737 of the 785 gradient-axis cases and all 136 optimised-axis cases have a pyRiemann margin equal to kappa at the stored precision (8 significant digits): the search places the counterfactual on the threshold, and the strict test `margin > kappa` fails by a tie. The 48 other gradient-axis cases have a margin 1e-9 to 4.5e-6 below kappa. Each of them is predicted as the target class. 72 % of the 785 gradient-axis cases have a negative sign (50 % of all rows): a probable reason is that the matrix C(r) approaches a singular matrix, and the two margin computations then differ at the level of the search tolerance. The flip rates of the table count the counterfactuals found by the search.
 
 ## 12. Rank-one axes of the cross-subject and within-subject MDM (`cross_subject_axes_mdm_*`)
 
