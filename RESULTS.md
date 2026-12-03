@@ -169,7 +169,7 @@ Les protocoles des notebooks 05, 06 et 07 ont été relancés sur le cluster Arc
   - le meilleur des deux axes du SPDNet ressemble à l'axe du MDM (|cos| médian 0,835) ;
   - mais l'axe le plus fort n'est le bon que pour 46 % des essais.
 - Lequel des deux axes ressemble au MDM dépend du sujet (le plus fort pour les sujets 7 et 9, le second pour les sujets 3, 5, 6 et 8, quelle que soit la graine) et parfois du réseau (sujets 1, 2 et 4). Pour le sujet 1, tirage 0, c'est le plus fort avec la graine 42 (le cas du notebook 07) et le second avec les graines 0 et 1.
-- Ce n'est pas un quasi-ex aequo entre les deux axes : le résultat ne dépend pas de l'écart entre leurs valeurs propres. Une cause systématique, par exemple le signe de la valeur propre, reste à tester.
+- Ce n'est pas un quasi-ex aequo entre les deux axes : le résultat ne dépend pas de l'écart entre leurs valeurs propres. Le signe de la valeur propre prédit lequel des deux axes ressemble au MDM (section 8.5).
 - Conclusion : le gradient du SPDNet se décrit mieux en **rang 2** (deux directions spatiales, une puissance qui monte et une qui baisse) qu'en rang 1. Et un résultat obtenu sur un seul tirage et une seule graine peut ne pas se généraliser.
 
 ### 8.4 Entre sujets (*leave-one-subject-out*, 3 graines)
@@ -184,6 +184,53 @@ Chaque modèle apprend sur les 8 autres sujets et est testé sur le sujet laiss�
 - Les deux modèles penchent souvent vers une seule classe sur un nouveau sujet : par exemple, le MDM répond « main droite » pour 100 % des essais du sujet 6.
 - Ces scores restent loin de l'intra-sujet (79,7 % pour le SPDNet), ce qui confirme le choix de travailler par sujet.
 
+**Avec recentrage riemannien par sujet** (deuxième lot de calculs). Chaque sujet est « blanchi » par sa propre moyenne riemannienne M : C devient M^(-1/2) C M^(-1/2). Pour le sujet de test, deux variantes :
+- *sans étiquettes* : M est la moyenne de tous ses essais de test, sans utiliser leurs classes ;
+- *calibration* : M est la moyenne de sa première session, et le test porte sur la seconde session seule.
+
+| Sujet testé | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | Moyenne |
+|---|---|---|---|---|---|---|---|---|---|---|
+| SPDNet, sans recentrage | 77,9 % | 53,4 % | 73,7 % | 58,9 % | 52,2 % | 60,3 % | 59,0 % | 82,2 % | 64,9 % | 64,7 % |
+| SPDNet, recentré sans étiquettes | 79,7 % | 50,0 % | 89,0 % | 72,8 % | 62,0 % | 65,2 % | 61,9 % | 86,8 % | 71,3 % | **71,0 %** |
+| MDM, sans recentrage | 57,3 % | 49,3 % | 69,4 % | 67,7 % | 50,0 % | 50,0 % | 60,8 % | 61,5 % | 51,0 % | 57,4 % |
+| MDM, recentré sans étiquettes | 69,1 % | 52,1 % | 78,5 % | 71,2 % | 64,6 % | 70,1 % | 62,5 % | 84,0 % | 76,7 % | **69,9 %** |
+
+- Le recentrage sans étiquettes améliore le SPDNet sur 8 sujets sur 9 et le MDM sur les 9. L'écart entre les deux modèles passe de 7,3 à 1,1 point.
+- Le biais vers une seule classe disparaît : la part de réponses « main droite » reste entre 0,43 et 0,58 pour chaque exécution. L'écart moyen de cette part à 0,5 passe de 0,236 à 0,032 (SPDNet) et de 0,398 à 0,019 (MDM).
+- La calibration sur la première session aide moins : sur la seconde session, de 66,0 % à 68,1 % (SPDNet) et de 59,8 % à 65,9 % (MDM). Le biais reste à 0,18-0,19.
+- Interprétation : le biais vient surtout d'un décalage des covariances propre à chaque sujet. La distance AIRM est invariante quand on transforme à la fois les essais et les centres, mais les centres appris restent fixes. **Limite** : chaque sujet de test a exactement 50 % de chaque classe, et la moyenne sans étiquettes en profite. Un test avec des classes déséquilibrées séparerait les deux effets.
+
+### 8.5 Signe des axes du SPDNet et rang 2 (mêmes 6032 essais qu'en 8.3)
+
+- Les deux axes les plus forts du gradient du SPDNet ont des signes opposés pour 98,5 % des essais : l'un fait monter la puissance d'un signal, l'autre fait baisser celle d'un autre.
+- L'axe du SPDNet qui ressemble à l'axe du MDM a le **même signe** que la valeur propre du MDM pour 99,75 % des 4894 essais bien classés par les deux modèles (100 % des 4574 essais où la ressemblance est nette, |cos| > 0,5). Les 12 exceptions n'ont aucun axe ressemblant (|cos| ≈ 0,05).
+- L'ordre des deux axes, lui, est presque aléatoire : l'axe le plus fort a le signe du MDM pour 46 % des essais seulement. C'est une association, pas un test de cause : comme les deux axes ont presque toujours des signes opposés, le signe et l'axe ressemblant sont liés.
+- Le contrefactuel de **rang 2** (dans le plan des deux axes, avec les signes donnés par le gradient) bascule sur 100 % des essais, à 0,744 fois la distance de l'axe le plus fort en médiane (de 0,70 à 0,82 selon les essais), soit 15,2 % du budget contre 20,4 %.
+
+### 8.6 Optimisation de l'axe de rang 1 du SPDNet
+
+Même méthode qu'au notebook 08 (descente sur la sphère, dérivée de la distance de basculement par le théorème des fonctions implicites), avec la marge du SPDNet par différentiation automatique.
+
+- Partir de l'axe du gradient ne laisse presque rien à gagner : distance optimisée 0,9996 fois celle de l'axe du gradient en médiane, gain maximal 2 %, l'axe tourne de moins de 9 degrés. Pour le MDM (notebook 08, sujet 1), le gain était de 1,4 %.
+- Partir du deuxième axe mène à un autre minimum local, 11 % plus loin en médiane (meilleur sur 5 essais sur 6032 seulement, de 0,04 % au plus).
+- L'optimisation ne rapproche pas l'axe de celui du MDM (|cos| médian 0,068 avant, 0,073 après).
+- Le rang 2 de la section 8.5 est à 0,745 fois la distance du rang 1 optimisé : un changement de rang 2 est nettement plus proche que tout changement de rang 1 trouvé.
+
+### 8.7 Marge minimale κ pour le MDM (9 sujets × 10 tirages, 3830 essais)
+
+Un contrefactuel doit maintenant dépasser la frontière d'au moins κ : d(centre actuel) − d(centre visé) > κ. Le budget reste la distance au centre opposé.
+
+| κ | 0 | 0,05 | 0,1 | 0,25 | 0,5 |
+|---|---|---|---|---|---|
+| Essais qui atteignent κ dans le budget (axe du gradient) | 97,7 % | 93,4 % | 81,7 % | 36,5 % | 4,5 % |
+| Axe optimisé / axe du gradient, médiane (essais où les deux basculent) | 0,990 | 0,980 | 0,969 | 0,949 | 0,921 |
+| Probabilité `predict_proba` de pyRiemann au contrefactuel (axe optimisé), médiane | 0,50 | 0,57 | 0,64 | 0,83 | 0,97 |
+
+- La marge de départ médiane des essais bien classés vaut 0,136 sur les 9 sujets (0,225 pour le sujet 1). Avec κ = 0,25 ou 0,5, le budget est trop court pour la plupart des essais : le taux mesure surtout le budget.
+- κ = 0,05 allonge déjà la distance de 41 % en médiane (essais qui basculent aux deux valeurs de κ).
+- Le gain de l'optimisation de l'axe augmente avec κ : 1 % à κ = 0, 5 % à κ = 0,25, 8 % à κ = 0,5.
+- Un seuil sur la marge n'est pas un seuil sur la probabilité : à κ = 0,25, la probabilité du contrefactuel va de 0,76 à 0,89 (5 % à 95 % des essais). `predict_proba` utilise les distances au carré, donc la même marge donne une probabilité qui dépend de la somme des deux distances.
+
 ## 9. Ce qui est montré et ce qui ne l'est pas
 
 **Montré** :
@@ -191,7 +238,9 @@ Chaque modèle apprend sur les 8 autres sujets et est testé sur le sujet laiss�
 - une modification de rang 1 bien choisie suffit à faire changer la décision des deux modèles ; sur 9 sujets, l'axe du gradient y arrive pour 97,7 % des essais (MDM) et 100 % (SPDNet) ;
 - l'axe le plus fort du gradient de la marge est la meilleure direction de rang 1 testée pour le MDM, sur chacun des 9 sujets. L'optimiser directement sur la sphère ne le raccourcit que d'environ 1,4 % en médiane (sujet 1) ;
 - le SPDNet classe au moins aussi bien que le MDM sur chacun des 9 sujets, en moyenne sur 5 graines ;
-- l'axe du MDM est presque dans le plan des deux axes les plus forts du gradient du SPDNet.
+- l'axe du MDM est presque dans le plan des deux axes les plus forts du gradient du SPDNet, et c'est l'axe de même signe qui lui ressemble (99,75 %) ;
+- un contrefactuel de rang 2 fait basculer le SPDNet à environ 0,74 fois la distance du meilleur rang 1 trouvé ;
+- entre sujets, le biais vers une seule classe vient surtout d'un décalage propre au sujet : un recentrage sans étiquettes le supprime et gagne 6,3 points (SPDNet) et 12,5 points (MDM) (sur des sujets de test équilibrés).
 
 **Pas montré** :
 
@@ -205,9 +254,9 @@ Chaque modèle apprend sur les 8 autres sujets et est testé sur le sujet laiss�
 
 Le détail et l'ordre de priorité sont dans l'issue [#1](https://github.com/AlixANNERAUD/riemannian_eeg_counterfactuals/issues/1).
 
-- **Rang 2 pour le SPDNet** : décrire le gradient par ses deux axes les plus forts, et tester si le signe des valeurs propres explique lequel ressemble à l'axe du MDM (il faut enregistrer les valeurs propres signées dans les calculs sur le cluster).
-- **Optimisation de l'axe pour le SPDNet** : même méthode qu'au notebook 08, avec la dérivée de la marge par différentiation automatique.
-- **Marge minimale κ et budget** : à choisir avec l'encadrant.
+- **Marge minimale κ et budget** : à choisir avec l'encadrant. Un calcul avec un budget plus grand dira si κ = 0,25 et 0,5 sont atteignables.
+- **Recentrage avec des sujets de test déséquilibrés** (par exemple 90 / 10), pour séparer l'effet du décalage entre sujets de celui de l'équilibre des classes.
+- **Rang 2 dans les notebooks** : le rang 2 n'existe pour l'instant que dans les calculs sur le cluster.
 
 ## 11. Reproduire
 
