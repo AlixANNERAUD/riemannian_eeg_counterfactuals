@@ -133,6 +133,20 @@ Même modèle, mêmes 49 essais et même budget qu'au notebook 05.
 - Le problème n'est pas convexe : en partant de l'axe dominant au lieu de l'axe du gradient, un essai (n°26) trouve un axe de sens opposé nettement meilleur (1,45 au lieu de 2,14).
 - Avec une marge minimale κ = 0,1, 48 essais sur 49 basculent encore. La distance augmente de 43 % en médiane et le gain de l'optimisation reste petit.
 
+## 7 bis. Contrefactuels de rang 2 (notebook 09)
+
+Même cas de référence que les notebooks 05, 07 et 08 (sujet 1, tirage 0, graine 42). La direction de rang 2 garde les deux axes les plus forts du gradient, avec leurs signes : une puissance monte, une autre baisse. C'est la direction de rang au plus 2 qui fait monter la marge le plus vite au premier ordre.
+
+| | SPDNet (52 essais) | MDM (49 essais) |
+|---|---|---|
+| Rang 2 / rang 1, distance médiane | 0,713 | 0,828 |
+| Essais où le rang 2 bascule plus près | 52 / 52 | 49 / 49 |
+| Écart relatif médian entre les deux valeurs propres | 0,017 | 0,284 |
+
+- Le notebook retrouve exactement la même tâche des calculs sur le cluster (0,7131). La médiane sur toutes les tâches est 0,744 : le rapport suit l'écart entre les deux valeurs propres (corrélation 0,9995 sur 6032 essais), et ce cas a des axes presque égaux.
+- L'axe du SPDNet qui ressemble au MDM a le signe du MDM pour 47 essais sur 47.
+- **Fragilité** : les contrefactuels sont sur la frontière (marge finale de l'ordre de 10⁻⁶ pour le SPDNet, 10⁻⁷ pour le MDM). Le réseau d'origine en float32, seul contrôle de prédiction indépendant, ne confirme la classe visée que pour 26 à 27 essais sur 52, quelle que soit la direction. Sans marge minimale κ, un contrefactuel ne tient qu'à l'arrondi.
+
 ## 8. Généralisation sur 9 sujets (calculs sur le cluster Arctic)
 
 Les protocoles des notebooks 05, 06 et 07 ont été relancés sur le cluster Arctic du CRIANN, sur CPU. Le code est dans `scripts/sweeps/`, les tableaux et le détail dans `results/sweeps/` (en anglais). Pour chaque calcul, la première tâche (sujet 1, tirage 0, graine 42) retrouve exactement les chiffres des notebooks.
@@ -346,7 +360,6 @@ L(u, s) = log( uᵀ Q_actuel u / uᵀ Q_visé u )
 Le détail et l'ordre de priorité sont dans l'issue [#1](https://github.com/AlixANNERAUD/riemannian_eeg_counterfactuals/issues/1).
 
 - **Marge minimale κ et budget** : à choisir avec l'encadrant. En rang 1, le MDM a un plafond par essai (8.12) : κ = 0,25 est atteignable pour 80,5 % des essais avec l'axe du gradient, κ = 0,5 pour 50,7 %, quel que soit le budget.
-- **Rang 2 dans les notebooks** : le rang 2 n'existe pour l'instant que dans les calculs sur le cluster.
 
 ## 11. Reproduire
 
