@@ -904,6 +904,224 @@ def merge_spdnet_axes(trials: pd.DataFrame) -> dict[str, pd.DataFrame]:
 
 
 # ---------------------------------------------------------------------------
+# Job 15: limit and supremum of the MDM margin along rank-one rays
+# ---------------------------------------------------------------------------
+
+LIMIT_AXES = ("gradient", "optimised")
+LIMIT_MARGINS = (0.1, 0.25, 0.5)
+LIMIT_KEYS = ["subject", "split_seed", "subject_trial_index"]
+
+
+def summarise_margin_limit(trials: pd.DataFrame) -> list[dict]:
+    """One row: limits, suprema, numerical checks and best rank-one suprema."""
+    row = {"trials": len(trials)}
+    for axis in LIMIT_AXES:
+        limit, supremum = trials[f"{axis}_limit"], trials[f"{axis}_supremum"]
+        far = (trials[f"{axis}_margin_at_1000"] - limit).abs()
+        corrected = ((trials[f"{axis}_margin_at_100"] - limit) * 100 - trials[f"{axis}_limit_correction"]).abs()
+        row.update({
+            **quantiles(limit, f"{axis}_limit"),
+            **quantiles(supremum, f"{axis}_supremum"),
+            f"{axis}_supremum_above_limit_share": float(np.isfinite(trials[f"{axis}_supremum_distance"]).mean()),
+            **quantiles((supremum - limit)[np.isfinite(trials[f"{axis}_supremum_distance"])],
+                        f"{axis}_supremum_minus_limit_finite"),
+            f"{axis}_positive_limit_share": float((limit > 0).mean()),
+            f"{axis}_margin_at_1000_minus_limit_max": float(far.max()),
+            f"{axis}_correction_error_at_100_median": quantile(corrected, 0.5),
+            f"{axis}_pyriemann_difference_max": float(
+                (trials[f"{axis}_margin_at_20"] - trials[f"{axis}_margin_at_20_pyriemann"]).abs().max()),
+            f"{axis}_pyriemann_missing": int(trials[f"{axis}_margin_at_20_pyriemann"].isna().sum()),
+        })
+        for kappa in LIMIT_MARGINS:
+            row[f"{axis}_reach_{kappa:g}_any_budget"] = float((supremum > kappa).mean())
+    best = trials["best_supremum"]
+    row.update({
+        **quantiles(best, "best_supremum"),
+        "best_supremum_p05": quantile(best, 0.05),
+        "best_supremum_p95": quantile(best, 0.95),
+        **quantiles(trials[["best_limit_positive", "best_limit_negative"]].max(axis=1), "best_limit"),
+        **quantiles(trials["centre_distance"], "centre_distance"),
+        **quantiles(trials["centre_thompson_distance"], "centre_thompson_distance"),
+        "best_supremum_above_thompson_share": float((best > trials["centre_thompson_distance"] + 1e-9).mean()),
+        "best_supremum_above_centre_distance": int((best > trials["centre_distance"] + 1e-9).sum()),
+        **quantiles(best - trials["gradient_supremum"], "best_minus_gradient_supremum"),
+        **{f"best_reach_{kappa:g}_any_budget": float((best > kappa).mean()) for kappa in LIMIT_MARGINS},
+        **{f"centre_distance_above_{kappa:g}_share": float((trials["centre_distance"] > kappa).mean())
+           for kappa in LIMIT_MARGINS},
+        **quantiles(trials["initial_margin"], "initial_margin"),
+    })
+    for source, count in trials["best_supremum_source"].value_counts().items():
+        row[f"best_source_{source}"] = int(count)
+    return [row]
+
+
+def margin_limit_agreement(trials: pd.DataFrame, budget: pd.DataFrame) -> pd.DataFrame:
+    """Predicted and measured reach of kappa along the gradient axis, per kappa and budget multiplier.
+
+    Prediction: the first crossing of kappa (any budget, job 15) is at most
+    ``multiplier x budget``. Measure: the gradient-axis search of job 11
+    reaches kappa inside this budget. ``any_budget`` uses the supremum.
+    """
+    rows = []
+    for (kappa, multiplier), group in budget.groupby(["minimum_margin", "budget_multiplier"]):
+        joined = group[LIMIT_KEYS + ["gradient_distance", "budget"]].merge(
+            trials, on=LIMIT_KEYS, suffixes=("_measured", ""))
+        crossing = joined[f"gradient_crossing_{kappa:g}"].astype(float)
+        measured = joined["gradient_distance"].astype(float)
+        predicted = crossing <= multiplier * joined["budget"] * (1 + 1e-12)
+        reached = np.isfinite(measured)
+        both = predicted & reached
+        rows.append({
+            "minimum_margin": kappa, "budget_multiplier": multiplier, "trials": len(joined),
+            "predicted_any_budget": int((joined["gradient_supremum"] > kappa).sum()),
+            "predicted": int(predicted.sum()), "measured": int(reached.sum()),
+            "both": int(both.sum()), "predicted_only": int((predicted & ~reached).sum()),
+            "measured_only": int((~predicted & reached).sum()), "neither": int((~predicted & ~reached).sum()),
+            "agreement_share": float((predicted == reached).mean()),
+            "distance_largest_difference": float((crossing - measured)[both].abs().max()) if both.any() else np.nan,
+            "budget_largest_difference": float((joined["budget"] - joined["budget_measured"]).abs().max()),
+        })
+    return pd.DataFrame(rows)
+
+
+def margin_limit_centres(trials: pd.DataFrame) -> pd.DataFrame:
+    """Distances between the class centres and best limits, per subject, split and target class."""
+    columns = ["centre_distance", "centre_thompson_distance", "best_limit_positive", "best_limit_negative"]
+    table = trials.groupby(["subject", "split_seed", "target_class"])[columns].first().reset_index()
+    counts = trials.groupby(["subject", "split_seed", "target_class"]).size().rename("trials").reset_index()
+    return table.merge(counts, on=["subject", "split_seed", "target_class"])
+
+
+def compare_limit_with_job_eight(trials: pd.DataFrame, minimum_margin: pd.DataFrame | None) -> dict:
+    """Paired check: the gradient and optimised flip distances of job 15 repeat job 8 for kappa = 0."""
+    if minimum_margin is None:
+        return {}
+    zero = minimum_margin[minimum_margin["minimum_margin"] == 0]
+    joined = trials.merge(zero[LIMIT_KEYS + ["gradient_distance", "optimised_distance"]], on=LIMIT_KEYS)
+    check = {"paired_trials": len(joined), "trials": len(trials)}
+    for axis in LIMIT_AXES:
+        first, second = joined[f"{axis}_flip_distance"].astype(float), joined[f"{axis}_distance"].astype(float)
+        finite = np.isfinite(first) & np.isfinite(second)
+        check[f"{axis}_same_failures"] = bool((np.isfinite(first) == np.isfinite(second)).all())
+        check[f"{axis}_largest_difference"] = float((first - second)[finite].abs().max()) if finite.any() else np.nan
+    return check
+
+
+def merge_margin_limit(trials: pd.DataFrame, minimum_margin: pd.DataFrame | None,
+                       budget: pd.DataFrame | None) -> dict[str, pd.DataFrame]:
+    require_ok_status(trials, "mdm-margin-limit")
+    check = compare_limit_with_job_eight(trials, minimum_margin)
+    if check:
+        print("mdm-margin-limit: comparison with mdm-minimum-margin (kappa 0):", check)
+    tables = {
+        "mdm_margin_limit_trials.csv.gz": trials,
+        "mdm_margin_limit_summary.csv": with_scopes(trials, summarise_margin_limit),
+        "mdm_margin_limit_centres.csv": margin_limit_centres(trials),
+    }
+    if budget is not None:
+        tables["mdm_margin_limit_agreement.csv"] = margin_limit_agreement(trials, budget)
+    return tables
+
+
+# ---------------------------------------------------------------------------
+# Job 16: Procrustes rotation with the AIRM distance
+# ---------------------------------------------------------------------------
+
+RIEMANN_VARIANTS = ("rotated_riemann_calibration", "rotated_riemann_unsupervised")
+
+
+def merge_procrustes_riemann(rows: pd.DataFrame, procrustes: pd.DataFrame | None,
+                             control: pd.DataFrame | None) -> dict[str, pd.DataFrame]:
+    from scripts.sweeps import subject_comparison
+
+    tables = {
+        "procrustes_alignment_riemann_runs.csv": rows,
+        "procrustes_alignment_riemann_summary.csv": summarise_procrustes(rows, RIEMANN_VARIANTS),
+    }
+    if procrustes is not None and control is not None:
+        runs = subject_comparison.combine_runs(procrustes, control, rows)
+        comparisons = []
+        for variant_a, variant_b in subject_comparison.RIEMANN_COMPARISONS:
+            for model in MODELS:
+                result = subject_comparison.compare(runs, model, variant_a, variant_b)
+                result["differences"] = " ".join(f"{subject}:{value:.4f}"
+                                                 for subject, value in result["differences"].items())
+                comparisons.append(result)
+        tables["procrustes_alignment_riemann_comparisons.csv"] = pd.DataFrame(comparisons)
+    return tables
+
+
+# ---------------------------------------------------------------------------
+# Job 17: SPDNet margin at large distances
+# ---------------------------------------------------------------------------
+
+SPDNET_LIMIT_DIRECTIONS = ("first_axis", "second_axis", "rank_two")
+
+
+def summarise_spdnet_limit(trials: pd.DataFrame) -> list[dict]:
+    """One row per direction: growing or converging margin, slopes, limits and suprema."""
+    rows = []
+    for direction in SPDNET_LIMIT_DIRECTIONS:
+        growing = trials[f"{direction}_growing"].astype(bool)
+        slope = trials.loc[growing, f"{direction}_slope"]
+        previous = trials.loc[growing, f"{direction}_slope_previous"]
+        limit = trials.loc[~growing, f"{direction}_limit"]
+        supremum = trials[f"{direction}_supremum"].astype(float)
+        bounded = np.isfinite(supremum)
+        row = {
+            "direction": direction, "trials": len(trials),
+            "growing_trials": int(growing.sum()),
+            "positive_slope_trials": int((slope > 0).sum()),
+            **quantiles(slope, "slope"),
+            "slope_change_max": float((slope - previous).abs().max()) if growing.any() else np.nan,
+            "converging_trials": int((~growing).sum()),
+            **quantiles(limit, "limit"),
+            "limit_error_at_100_max": float((trials.loc[~growing, f"{direction}_margin_at_100"] - limit).abs().max())
+            if (~growing).any() else np.nan,
+            "unbounded_trials": int((~bounded).sum()),
+            "unbounded_share": float((~bounded).mean()),
+            **quantiles(supremum[bounded], "bounded_supremum"),
+            "bounded_supremum_positive_trials": int((supremum[bounded] > 0).sum()),
+            **quantiles(trials[f"{direction}_margin_at_budget_1"], "margin_at_budget_1"),
+        }
+        rows.append(row)
+    opposite = trials["opposite_signs"].astype(bool) & trials["rank_two_growing"].astype(bool)
+    ratio = (trials.loc[opposite, "rank_two_slope"] / trials.loc[opposite, "rank_two_predicted_slope"])
+    rows[-1].update({"predicted_slope_trials": int(opposite.sum()), **quantiles(ratio, "slope_to_predicted"),
+                     "slope_to_predicted_min": float(ratio.min()) if len(ratio) else np.nan,
+                     "slope_to_predicted_max": float(ratio.max()) if len(ratio) else np.nan})
+    any_unbounded = ~np.isfinite(trials[[f"{direction}_supremum" for direction in SPDNET_LIMIT_DIRECTIONS]]
+                                 .astype(float)).all(axis=1)
+    for row in rows:
+        row["any_direction_unbounded_share"] = float(any_unbounded.mean())
+    return rows
+
+
+def compare_spdnet_limit_with_job_six(trials: pd.DataFrame, rank_two: pd.DataFrame | None) -> dict:
+    """Paired check: the networks and axes of job 17 are those of job 6 (initial margin, first eigenvalue)."""
+    if rank_two is None:
+        return {}
+    keys = ["subject", "split_seed", "network_seed", "subject_trial_index"]
+    joined = trials.merge(rank_two[keys + ["initial_margin", "first_eigenvalue", "budget"]], on=keys,
+                          suffixes=("", "_job_six"))
+    check = {"paired_trials": len(joined), "trials": len(trials)}
+    for column in ("initial_margin", "first_eigenvalue", "budget"):
+        check[f"{column}_largest_difference"] = float((joined[column] - joined[f"{column}_job_six"]).abs().max())
+    return check
+
+
+def merge_spdnet_limit(trials: pd.DataFrame, rank_two: pd.DataFrame | None) -> dict[str, pd.DataFrame]:
+    require_ok_status(trials, "spdnet-margin-limit")
+    check = compare_spdnet_limit_with_job_six(trials, rank_two)
+    if check:
+        print("spdnet-margin-limit: comparison with spdnet-rank-two:", check)
+    return {
+        "spdnet_margin_limit_trials.csv.gz": trials,
+        "spdnet_margin_limit_summary.csv": with_scopes(trials, summarise_spdnet_limit),
+    }
+
+
+# ---------------------------------------------------------------------------
 # Provenance
 # ---------------------------------------------------------------------------
 
@@ -968,6 +1186,14 @@ def merge_all(results_directory) -> tuple[dict[str, pd.DataFrame], dict]:
         tables.update(merge_mdm_axes(loaded["cross-subject-axes-mdm"]))
     if loaded["cross-subject-axes-spdnet"] is not None:
         tables.update(merge_spdnet_axes(loaded["cross-subject-axes-spdnet"]))
+    if loaded["mdm-margin-limit"] is not None:
+        tables.update(merge_margin_limit(loaded["mdm-margin-limit"], loaded["mdm-minimum-margin"],
+                                         loaded["mdm-minimum-margin-budget"]))
+    if loaded["procrustes-alignment-riemann"] is not None:
+        tables.update(merge_procrustes_riemann(loaded["procrustes-alignment-riemann"],
+                                               loaded["procrustes-alignment"], loaded["within-subject-recentred"]))
+    if loaded["spdnet-margin-limit"] is not None:
+        tables.update(merge_spdnet_limit(loaded["spdnet-margin-limit"], loaded["spdnet-rank-two"]))
     for job, entry in manifest.items():
         entry["outputs"] = sorted(name for name in tables if _output_job(name) == job)
     return tables, manifest
@@ -983,6 +1209,8 @@ _OUTPUT_PREFIXES = {
     "spdnet_rank_two_": "spdnet-rank-two",
     "spdnet_axis_optimisation_": "spdnet-axis-optimisation",
     "unbalanced_recentring_": "unbalanced-recentring",
+    # Before "procrustes_alignment_": the first matching prefix wins.
+    "procrustes_alignment_riemann_": "procrustes-alignment-riemann",
     "procrustes_alignment_": "procrustes-alignment",
     "within_subject_recentred_": "within-subject-recentred",
     # Before "mdm_minimum_margin_": the first matching prefix wins.
@@ -990,6 +1218,8 @@ _OUTPUT_PREFIXES = {
     "mdm_minimum_margin_": "mdm-minimum-margin",
     "cross_subject_axes_mdm_": "cross-subject-axes-mdm",
     "cross_subject_axes_spdnet_": "cross-subject-axes-spdnet",
+    "mdm_margin_limit_": "mdm-margin-limit",
+    "spdnet_margin_limit_": "spdnet-margin-limit",
 }
 
 

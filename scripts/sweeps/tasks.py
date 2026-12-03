@@ -86,6 +86,19 @@ JOBS = {
         "module": "scripts.sweeps.within_subject_recentred",
         "parameters": {"test_subject": SUBJECTS, "network_seed": (42, 0, 1)},
     },
+    # Batch 4.
+    "mdm-margin-limit": {
+        "module": "scripts.sweeps.mdm_margin_limit",
+        "parameters": {"subject": SUBJECTS, "split_seed": tuple(range(10))},
+    },
+    "procrustes-alignment-riemann": {
+        "module": "scripts.sweeps.procrustes_alignment_riemann",
+        "parameters": {"test_subject": SUBJECTS, "network_seed": (42, 0, 1)},
+    },
+    "spdnet-margin-limit": {
+        "module": "scripts.sweeps.spdnet_margin_limit",
+        "parameters": {"subject": SUBJECTS, "split_seed": tuple(range(5)), "network_seed": (42, 0, 1)},
+    },
 }
 
 _FILE_NAME_LABELS = {
