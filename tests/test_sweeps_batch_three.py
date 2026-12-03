@@ -622,3 +622,45 @@ class SpdnetAxesJobTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SubjectComparisonTests(unittest.TestCase):
+    def runs(self):
+        rows = []
+        gains = {1: 0.10, 2: 0.04, 3: -0.02, 4: 0.08}
+        for subject, gain in gains.items():
+            for seed, noise in ((42, -0.01), (0, 0.0), (1, 0.01)):
+                for variant, offset in (("variant_a", gain), ("variant_b", 0.0)):
+                    rows.append({"variant": variant, "test_subject": subject, "network_seed": seed,
+                                 "spdnet_balanced_accuracy": 0.6 + offset + noise,
+                                 "mdm_balanced_accuracy": 0.5 + offset})
+        return pd.DataFrame(rows)
+
+    def test_subjects_are_the_unit_of_the_comparison(self):
+        from scripts.sweeps import subject_comparison
+        result = subject_comparison.compare(self.runs(), "spdnet", "variant_a", "variant_b", excluded_subject=1)
+        self.assertEqual(result["subjects"], 4)
+        self.assertEqual(result["subjects_better"], 3)
+        self.assertEqual(result["subjects_worse"], 1)
+        self.assertAlmostEqual(result["mean_difference"], 5.0)
+        self.assertAlmostEqual(result["mean_difference_without_subject"], 10.0 / 3)
+        self.assertEqual(result["runs"], 12)
+        self.assertLess(result["interval_low"], result["mean_difference"])
+        self.assertGreater(result["interval_high"], result["mean_difference"])
+
+    def test_the_mdm_counts_each_subject_once(self):
+        from scripts.sweeps import subject_comparison
+        result = subject_comparison.compare(self.runs(), "mdm", "variant_a", "variant_b")
+        self.assertEqual(result["runs"], 4)
+        self.assertAlmostEqual(result["mean_difference"], 5.0)
+
+    def test_the_bootstrap_interval_is_reproducible_and_collapses_for_equal_values(self):
+        from scripts.sweeps import subject_comparison
+        self.assertEqual(subject_comparison.bootstrap_interval([1.0, 2.0, 5.0]),
+                         subject_comparison.bootstrap_interval([1.0, 2.0, 5.0]))
+        self.assertEqual(subject_comparison.bootstrap_interval([2.0, 2.0, 2.0]), (2.0, 2.0))
+
+    def test_an_unknown_variant_is_rejected(self):
+        from scripts.sweeps import subject_comparison
+        with self.assertRaises(ValueError):
+            subject_comparison.compare(self.runs(), "mdm", "variant_a", "missing")
