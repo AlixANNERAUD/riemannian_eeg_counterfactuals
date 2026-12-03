@@ -63,6 +63,20 @@
     "tasks": 90,
     "tasks_with_result": 90
   },
+  "mdm-margin-limit": {
+    "commits": {
+      "889376960db9c472286608ef7eb0ff7823066e70": 3830
+    },
+    "outputs": [
+      "mdm_margin_limit_agreement.csv",
+      "mdm_margin_limit_centres.csv",
+      "mdm_margin_limit_summary.csv",
+      "mdm_margin_limit_trials.csv.gz"
+    ],
+    "rows": 3830,
+    "tasks": 90,
+    "tasks_with_result": 90
+  },
   "mdm-minimum-margin": {
     "commits": {
       "a3b8d55bed11b738a2a70248cee84aa7db059559": 19150
@@ -99,6 +113,19 @@
     "tasks": 27,
     "tasks_with_result": 27
   },
+  "procrustes-alignment-riemann": {
+    "commits": {
+      "889376960db9c472286608ef7eb0ff7823066e70": 54
+    },
+    "outputs": [
+      "procrustes_alignment_riemann_comparisons.csv",
+      "procrustes_alignment_riemann_runs.csv",
+      "procrustes_alignment_riemann_summary.csv"
+    ],
+    "rows": 54,
+    "tasks": 27,
+    "tasks_with_result": 27
+  },
   "spdnet-axis-optimisation": {
     "commits": {
       "a3b8d55bed11b738a2a70248cee84aa7db059559": 6032
@@ -132,6 +159,18 @@
       "spdnet_directions_summary.csv",
       "spdnet_directions_tasks.csv",
       "spdnet_directions_trials.csv"
+    ],
+    "rows": 6032,
+    "tasks": 135,
+    "tasks_with_result": 135
+  },
+  "spdnet-margin-limit": {
+    "commits": {
+      "889376960db9c472286608ef7eb0ff7823066e70": 6032
+    },
+    "outputs": [
+      "spdnet_margin_limit_summary.csv",
+      "spdnet_margin_limit_trials.csv.gz"
     ],
     "rows": 6032,
     "tasks": 135,
