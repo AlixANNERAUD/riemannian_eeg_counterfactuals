@@ -59,6 +59,33 @@ JOBS = {
         "parameters": {"subject": SUBJECTS, "split_seed": tuple(range(10)),
                        "minimum_margin": (0.0, 0.05, 0.1, 0.25, 0.5)},
     },
+    # Batch 3.
+    "unbalanced-recentring": {
+        "module": "scripts.sweeps.unbalanced_recentring",
+        "parameters": {"test_subject": SUBJECTS, "network_seed": (42, 0, 1)},
+    },
+    "procrustes-alignment": {
+        "module": "scripts.sweeps.procrustes_alignment",
+        "parameters": {"test_subject": SUBJECTS, "network_seed": (42, 0, 1)},
+    },
+    "cross-subject-axes-spdnet": {
+        "module": "scripts.sweeps.cross_subject_axes_spdnet",
+        "parameters": {"test_subject": SUBJECTS, "network_seed": (42, 0, 1)},
+    },
+    "cross-subject-axes-mdm": {
+        "module": "scripts.sweeps.cross_subject_axes_mdm",
+        "parameters": {"test_subject": SUBJECTS},
+    },
+    "mdm-minimum-margin-budget": {
+        "module": "scripts.sweeps.mdm_minimum_margin_budget",
+        "parameters": {"subject": SUBJECTS, "split_seed": tuple(range(10)),
+                       "minimum_margin": (0.1, 0.25, 0.5), "budget_multiplier": (1, 2, 3, 5)},
+    },
+    # Control of the batch 3 review.
+    "within-subject-recentred": {
+        "module": "scripts.sweeps.within_subject_recentred",
+        "parameters": {"test_subject": SUBJECTS, "network_seed": (42, 0, 1)},
+    },
 }
 
 _FILE_NAME_LABELS = {
@@ -68,6 +95,7 @@ _FILE_NAME_LABELS = {
     "fold": "fold",
     "network_seed": "network-seed",
     "minimum_margin": "minimum-margin",
+    "budget_multiplier": "budget-multiplier",
 }
 
 

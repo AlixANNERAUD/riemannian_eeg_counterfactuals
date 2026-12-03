@@ -518,6 +518,392 @@ def merge_minimum_margin(trials: pd.DataFrame) -> dict[str, pd.DataFrame]:
 
 
 # ---------------------------------------------------------------------------
+# Job 9: recentring with unbalanced test classes
+# ---------------------------------------------------------------------------
+
+UNBALANCED_VARIANTS = ("raw_all_trials", "unsupervised_all_trials", "calibration_full_second_session",
+                       "raw_all_sessions", "unsupervised_all_sessions", "raw_second_session",
+                       "unsupervised_second_session", "calibration_second_session")
+# Rows of job 9 on the complete test sets, and the rows of job 5 that they repeat.
+UNBALANCED_REPEATS = {"raw_all_trials": "raw_all", "unsupervised_all_trials": "recentred_unsupervised",
+                      "calibration_full_second_session": "recentred_calibration"}
+MODELS = ("spdnet", "mdm")
+
+
+def share_label(value) -> str:
+    """``all`` for the complete test sets (no requested share), else the share (``0.25``)."""
+    return "all" if pd.isna(value) else f"{float(value):g}"
+
+
+def summarise_unbalanced(rows: pd.DataFrame) -> list[dict]:
+    """One row per variant and requested share: means over subjects, seeds and draws."""
+    summary = []
+    for (variant, share), group in rows.groupby(["variant", rows["requested_share"].map(share_label)], sort=False):
+        row = {"variant": variant, "requested_share": share, "runs": len(group),
+               "test_trials": int(group["test_trials"].iloc[0]),
+               "test_right_hand_share_mean": group["test_right_hand_share"].mean(),
+               "recentring_mean_distance_mean": group["recentring_mean_distance"].mean()}
+        # The MDM does not depend on the network seed: the rows of the 3 seeds repeat the same result.
+        # Its standard deviation uses each (test subject, draw) once.
+        distinct_mdm = group.drop_duplicates(["test_subject", "draw"])
+        row["mdm_distinct_runs"] = len(distinct_mdm)
+        for model in MODELS:
+            predicted = group[f"{model}_right_hand_share"]
+            bias = predicted - group["test_right_hand_share"]
+            spread = distinct_mdm if model == "mdm" else group
+            row.update({
+                f"{model}_accuracy": group[f"{model}_accuracy"].mean(),
+                f"{model}_balanced_accuracy": group[f"{model}_balanced_accuracy"].mean(),
+                f"{model}_balanced_accuracy_std": spread[f"{model}_balanced_accuracy"].std(),
+                f"{model}_right_hand_share": predicted.mean(),
+                f"{model}_share_error": bias.mean(),
+                f"{model}_absolute_share_error": bias.abs().mean(),
+            })
+        summary.append(row)
+    order = {variant: position for position, variant in enumerate(UNBALANCED_VARIANTS)}
+    return sorted(summary, key=lambda row: (order.get(row["variant"], len(order)), row["requested_share"]))
+
+
+def compare_unbalanced_with_job_five(rows: pd.DataFrame, recentred: pd.DataFrame | None) -> float:
+    """Largest difference between the complete-set rows of job 9 and the rows of job 5 they repeat."""
+    if recentred is None:
+        return np.nan
+    largest = 0.0
+    for variant, original in UNBALANCED_REPEATS.items():
+        joined = rows[rows["variant"] == variant].merge(
+            recentred[recentred["variant"] == original], on=["test_subject", "network_seed"],
+            suffixes=("", "_job_five"))
+        if joined.empty:
+            return np.nan
+        for column in LOSO_COLUMNS:
+            largest = max(largest, float((joined[column] - joined[f"{column}_job_five"]).abs().max()))
+    return largest
+
+
+def merge_unbalanced(rows: pd.DataFrame, recentred: pd.DataFrame | None) -> dict[str, pd.DataFrame]:
+    difference = compare_unbalanced_with_job_five(rows, recentred)
+    print(f"unbalanced-recentring: largest difference of the complete test sets with job 5: {difference}")
+    return {
+        "unbalanced_recentring_runs.csv.gz": rows,
+        "unbalanced_recentring_summary.csv": with_scopes(rows, summarise_unbalanced, by="test_subject"),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Job 10: Riemannian Procrustes analysis
+# ---------------------------------------------------------------------------
+
+PROCRUSTES_VARIANTS = ("raw_second_session", "recentred_calibration", "recentred_unsupervised",
+                       "stretched_calibration", "stretched_unsupervised", "rotated_calibration",
+                       "rotated_unsupervised", "within_subject")
+
+
+def summarise_procrustes(rows: pd.DataFrame, variants=PROCRUSTES_VARIANTS) -> pd.DataFrame:
+    """Per variant: mean over the seeds for each test subject, then ``all``; with the class bias."""
+    tables = []
+    for variant in variants:
+        selected = rows[rows["variant"] == variant]
+        if selected.empty:
+            continue
+        table = summarise_leave_one_subject_out(selected)
+        for model in MODELS:
+            bias = (selected[f"{model}_right_hand_share"] - 0.5).abs()
+            per_subject = bias.groupby(selected["test_subject"]).mean()
+            table[f"{model}_bias"] = list(per_subject.values) + [bias.mean()]
+            table[f"{model}_balanced_accuracy_std"] = list(
+                selected.groupby("test_subject")[f"{model}_balanced_accuracy"].std().values) + [
+                selected.groupby("network_seed")[f"{model}_balanced_accuracy"].mean().std()]
+        table.insert(0, "variant", variant)
+        tables.append(table)
+    return pd.concat(tables, ignore_index=True)
+
+
+def compare_procrustes_with_job_five(rows: pd.DataFrame, recentred: pd.DataFrame | None) -> float:
+    """Largest difference of ``raw_second_session`` and ``recentred_calibration`` with job 5."""
+    if recentred is None:
+        return np.nan
+    largest = 0.0
+    for variant in ("raw_second_session", "recentred_calibration"):
+        joined = rows[rows["variant"] == variant].merge(
+            recentred[recentred["variant"] == variant], on=["test_subject", "network_seed"],
+            suffixes=("", "_job_five"))
+        if joined.empty:
+            return np.nan
+        for column in LOSO_COLUMNS:
+            largest = max(largest, float((joined[column] - joined[f"{column}_job_five"]).abs().max()))
+    return largest
+
+
+def merge_procrustes(rows: pd.DataFrame, recentred: pd.DataFrame | None) -> dict[str, pd.DataFrame]:
+    difference = compare_procrustes_with_job_five(rows, recentred)
+    print(f"procrustes-alignment: largest difference with job 5: {difference}")
+    return {
+        "procrustes_alignment_runs.csv": rows,
+        "procrustes_alignment_summary.csv": summarise_procrustes(rows),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Job 14: within-subject control of job 10
+# ---------------------------------------------------------------------------
+
+WITHIN_VARIANTS = ("within_subject", "within_subject_recentred", "within_subject_stretched")
+
+
+def compare_within_with_job_ten(rows: pd.DataFrame, procrustes: pd.DataFrame | None) -> float:
+    """Largest difference of ``within_subject`` with job 10 (0 when the training is reproducible)."""
+    if procrustes is None:
+        return np.nan
+    joined = rows[rows["variant"] == "within_subject"].merge(
+        procrustes[procrustes["variant"] == "within_subject"], on=["test_subject", "network_seed"],
+        suffixes=("", "_job_ten"))
+    if joined.empty:
+        return np.nan
+    return max(float((joined[column] - joined[f"{column}_job_ten"]).abs().max()) for column in LOSO_COLUMNS)
+
+
+def merge_within(rows: pd.DataFrame, procrustes: pd.DataFrame | None) -> dict[str, pd.DataFrame]:
+    difference = compare_within_with_job_ten(rows, procrustes)
+    print(f"within-subject-recentred: largest difference of within_subject with job 10: {difference}")
+    return {
+        "within_subject_recentred_runs.csv": rows,
+        "within_subject_recentred_summary.csv": summarise_procrustes(rows, WITHIN_VARIANTS),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Job 11: MDM minimum margin with larger budgets
+# ---------------------------------------------------------------------------
+
+BUDGET_KEYS = ["subject", "split_seed", "subject_trial_index", "minimum_margin"]
+
+
+def add_one_budget_distance(trials: pd.DataFrame) -> pd.DataFrame:
+    """Add ``<axis>_distance_at_one``: the distance of the same trial and kappa with the 1x budget."""
+    one = trials.loc[trials["budget_multiplier"] == 1, BUDGET_KEYS + ["gradient_distance", "optimised_distance"]]
+    one = one.rename(columns={"gradient_distance": "gradient_distance_at_one",
+                              "optimised_distance": "optimised_distance_at_one"})
+    return trials.merge(one, on=BUDGET_KEYS, how="left")
+
+
+def summarise_budget(trials: pd.DataFrame) -> list[dict]:
+    """One row per kappa and budget multiplier: flip rates, distances, gain, floor and probabilities."""
+    rows = []
+    for (kappa, multiplier), group in trials.groupby(["minimum_margin", "budget_multiplier"]):
+        gradient = group["gradient_distance"].astype(float)
+        optimised = group["optimised_distance"].astype(float)
+        flipped = np.isfinite(optimised)
+        at_one = group["gradient_distance_at_one"].astype(float)
+        new = flipped & ~np.isfinite(at_one)
+        row = {
+            "minimum_margin": kappa,
+            "budget_multiplier": multiplier,
+            "trials": len(group),
+            "gradient_flip_rate": np.isfinite(gradient).mean(),
+            "optimised_flip_rate": flipped.mean(),
+            "gradient_verified_rate": group["gradient_verified"].astype(bool).mean(),
+            "optimised_verified_rate": group["optimised_verified"].astype(bool).mean(),
+            **quantiles(failure_aware_ratio(gradient, group["budget"]), "gradient_budget_fraction"),
+            **quantiles(failure_aware_ratio(optimised, group["budget"]), "optimised_budget_fraction"),
+            "flipped_trials": int(flipped.sum()),
+            **quantiles((optimised / group["budget"])[flipped], "optimised_budget_fraction_flipped"),
+            "both_success_trials": int((np.isfinite(gradient) & flipped).sum()),
+            **quantiles(both_success_ratio(optimised, gradient), "optimised_to_gradient"),
+            "optimised_gain_over_five_percent_share": (both_success_ratio(optimised, gradient) < 0.95).mean(),
+            **quantiles(failure_aware_ratio(optimised, group["margin_floor"]), "optimised_to_floor"),
+            **quantiles((optimised / group["margin_floor"])[flipped], "optimised_to_floor_flipped"),
+            "new_flips": int(new.sum()),
+            **quantiles((optimised / group["budget"])[new], "new_flips_budget_fraction"),
+            "gradient_same_as_one_budget_trials": int((np.isfinite(gradient) & np.isfinite(at_one)).sum()),
+            "gradient_largest_difference_with_one_budget": float(
+                (gradient - at_one)[np.isfinite(gradient) & np.isfinite(at_one)].abs().max())
+            if (np.isfinite(gradient) & np.isfinite(at_one)).any() else np.nan,
+        }
+        probability = group.loc[flipped, "optimised_probability"]
+        row.update({**quantiles(probability, "optimised_probability"),
+                    "optimised_probability_p05": quantile(probability, 0.05),
+                    "optimised_probability_p95": quantile(probability, 0.95)})
+        rows.append(row)
+    return rows
+
+
+def compare_budget_with_job_eight(trials: pd.DataFrame, minimum_margin: pd.DataFrame | None) -> dict:
+    """Paired check: the 1x budget rows of job 11 repeat job 8."""
+    if minimum_margin is None:
+        return {}
+    keys = ["subject", "split_seed", "subject_trial_index", "minimum_margin"]
+    one = trials[trials["budget_multiplier"] == 1]
+    joined = one.merge(minimum_margin[keys + ["gradient_distance", "optimised_distance"]], on=keys,
+                       suffixes=("", "_job_eight"))
+    check = {"paired_trials": len(joined), "rows_with_one_budget": len(one)}
+    for axis in ("gradient", "optimised"):
+        first, second = joined[f"{axis}_distance"].astype(float), joined[f"{axis}_distance_job_eight"].astype(float)
+        check[f"{axis}_same_failures"] = bool((np.isfinite(first) == np.isfinite(second)).all())
+        finite = np.isfinite(first) & np.isfinite(second)
+        check[f"{axis}_largest_difference"] = float((first - second)[finite].abs().max()) if finite.any() else np.nan
+    return check
+
+
+def merge_budget(trials: pd.DataFrame, minimum_margin: pd.DataFrame | None) -> dict[str, pd.DataFrame]:
+    require_ok_status(trials, "mdm-minimum-margin-budget")
+    check = compare_budget_with_job_eight(trials, minimum_margin)
+    if check:
+        print("mdm-minimum-margin-budget: comparison with mdm-minimum-margin:", check)
+    trials = add_one_budget_distance(trials)
+    return {
+        "mdm_minimum_margin_budget_trials.csv.gz": trials,
+        "mdm_minimum_margin_budget_summary.csv": with_scopes(trials, summarise_budget),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Jobs 12 and 13: rank-one axes of the cross-subject and within-subject models
+# ---------------------------------------------------------------------------
+
+AXIS_PROTOCOLS = ("other_session", "split_0")
+SPDNET_AXES = ("first", "positive", "negative")
+REGION_NAMES = ("c3", "c4", "cz", "other")
+
+
+def parse_vectors(column: pd.Series) -> np.ndarray:
+    """Space-separated numbers of each row as one matrix (one row per vector)."""
+    return np.array([np.array(text.split(), dtype=float) for text in column])
+
+
+def shuffled_cosine(trials: pd.DataFrame, first: str, second: str) -> pd.Series:
+    """``|cos|`` between the ``first`` pattern of a trial and the ``second`` pattern of another trial.
+
+    Baseline for the pattern cosines. Inside each group of trials with the
+    same subject, protocol and target class (and network seed, if present),
+    each trial is paired with the previous trial of the group (the first with
+    the last). The result has the index of ``trials``; it is NaN for a group
+    with one trial.
+    """
+    keys = [key for key in ("test_subject", "network_seed", "protocol", "target_class") if key in trials.columns]
+    values = pd.Series(np.nan, index=trials.index, dtype=float)
+    for _, group in trials.groupby(keys):
+        if len(group) < 2:
+            continue
+        own = parse_vectors(group[first])
+        other = np.roll(parse_vectors(group[second]), 1, axis=0)
+        values[group.index] = np.abs(np.sum(own * other, axis=1)) / (
+            np.linalg.norm(own, axis=1) * np.linalg.norm(other, axis=1))
+    return values
+
+
+def baseline_columns(group: pd.DataFrame, cosine: str, first: str, second: str, prefix: str) -> dict:
+    """Shuffled baseline of a pattern cosine, and the paired comparison on the same trials."""
+    shuffled = shuffled_cosine(group, first, second)
+    paired = shuffled.notna()
+    difference = group.loc[paired, cosine] - shuffled[paired]
+    return {
+        **quantiles(shuffled[paired], f"{prefix}_shuffled"),
+        f"{prefix}_paired_trials": int(paired.sum()),
+        f"{prefix}_minus_shuffled_median": quantile(difference, 0.5),
+        f"{prefix}_above_shuffled_share": float((difference > 0).mean()) if paired.any() else np.nan,
+    }
+
+
+def region_means(group: pd.DataFrame, prefix: str) -> dict:
+    return {f"{prefix}_share_{region}_mean": group[f"{prefix}_share_{region}"].mean() for region in REGION_NAMES}
+
+
+def summarise_mdm_axes(trials: pd.DataFrame) -> list[dict]:
+    """One row per protocol: cosines, signs, electrodes and transfer of the axes."""
+    rows = []
+    for protocol, group in trials.groupby("protocol"):
+        within_own = group["within_own_distance"].astype(float)
+        within_cross = group["within_cross_axis_distance"].astype(float)
+        cross_own = group["cross_own_distance"].astype(float)
+        cross_within = group["cross_within_axis_distance"].astype(float)
+        rows.append({
+            "protocol": protocol,
+            "trials": len(group),
+            **quantiles(group["cosine_pattern"], "cosine_pattern"),
+            **baseline_columns(group, "cosine_pattern", "cross_pattern", "within_pattern", "cosine_pattern"),
+            **quantiles(group["cosine_axis"], "cosine_axis"),
+            "cosine_axis_without_mapping_median": quantile(group["cosine_axis_without_mapping"], 0.5),
+            "cosine_pattern_above_half_share": (group["cosine_pattern"] > 0.5).mean(),
+            "same_sign_share": group["same_sign"].astype(bool).mean(),
+            "top_electrode_agreement_share": group["top_electrode_agreement"].astype(bool).mean(),
+            **region_means(group, "cross"),
+            **region_means(group, "within"),
+            "within_own_flip_rate": np.isfinite(within_own).mean(),
+            "within_cross_axis_flip_rate": np.isfinite(within_cross).mean(),
+            "within_transfer_trials": int((np.isfinite(within_own) & np.isfinite(within_cross)).sum()),
+            **quantiles(both_success_ratio(within_cross, within_own), "within_cross_to_own"),
+            "cross_own_flip_rate": np.isfinite(cross_own).mean(),
+            "cross_within_axis_flip_rate": np.isfinite(cross_within).mean(),
+            "cross_transfer_trials": int((np.isfinite(cross_own) & np.isfinite(cross_within)).sum()),
+            **quantiles(both_success_ratio(cross_within, cross_own), "cross_within_to_own"),
+            "rotation_orthogonality_error_max": float(group["rotation_orthogonality_error"].max()),
+        })
+    return rows
+
+
+def summarise_spdnet_axes(trials: pd.DataFrame) -> list[dict]:
+    """One row per protocol: cosines of the first, positive and negative axes, signs and electrodes."""
+    rows = []
+    for protocol, group in trials.groupby("protocol"):
+        row = {"protocol": protocol, "trials": len(group),
+               "first_same_sign_share": group["first_same_sign"].astype(bool).mean(),
+               **quantiles(group["cosine_plane"], "cosine_plane")}
+        for axis in SPDNET_AXES:
+            row.update(baseline_columns(group, f"cosine_{axis}_pattern", f"cross_{axis}_pattern",
+                                        f"within_{axis}_pattern", f"cosine_{axis}_pattern"))
+            row.update(quantiles(group[f"cosine_{axis}_axis"], f"cosine_{axis}_axis"))
+            row.update(quantiles(group[f"cosine_{axis}_pattern"], f"cosine_{axis}_pattern"))
+            row[f"{axis}_top_electrode_agreement_share"] = (
+                group[f"cross_{axis}_top_electrode"] == group[f"within_{axis}_top_electrode"]).mean()
+            row.update(region_means(group, f"cross_{axis}"))
+            row.update(region_means(group, f"within_{axis}"))
+        row["rotation_orthogonality_error_max"] = float(group["rotation_orthogonality_error"].max())
+        rows.append(row)
+    return rows
+
+
+def axis_accuracies(trials: pd.DataFrame) -> pd.DataFrame:
+    """Accuracy of the cross and within models, and the number of trials kept, per within-subject model.
+
+    ``within_model`` is ``split_0``, or ``trained_on_<session>`` for the
+    ``other_session`` protocol (the session that is not the session of the trials).
+    """
+    sessions = sorted(trials["session"].unique())
+    other = {session: next((name for name in sessions if name != session), session) for session in sessions}
+    within_model = np.where(trials["protocol"] == "split_0", "split_0",
+                            "trained_on_" + trials["session"].map(other))
+    trials = trials.assign(within_model=within_model)
+    keys = [key for key in ("test_subject", "network_seed", "protocol", "within_model") if key in trials.columns]
+    return trials.groupby(keys).agg(cross_accuracy=("cross_accuracy", "first"),
+                                    within_accuracy=("within_accuracy", "first"),
+                                    protocol_trials=("protocol_trials", "first"),
+                                    both_correct_trials=("both_correct_trials", "first")).reset_index()
+
+
+def merge_mdm_axes(trials: pd.DataFrame) -> dict[str, pd.DataFrame]:
+    require_ok_status(trials, "cross-subject-axes-mdm")
+    keys = ["test_subject", "protocol", "subject_trial_index"]
+    return {
+        "cross_subject_axes_mdm_trials.csv.gz": trials.drop(columns=["cross_pattern", "within_pattern"]),
+        "cross_subject_axes_mdm_patterns.csv.gz": trials[keys + ["cross_pattern", "within_pattern"]],
+        "cross_subject_axes_mdm_summary.csv": with_scopes(trials, summarise_mdm_axes, by="test_subject"),
+        "cross_subject_axes_mdm_accuracy.csv": axis_accuracies(trials),
+    }
+
+
+def merge_spdnet_axes(trials: pd.DataFrame) -> dict[str, pd.DataFrame]:
+    require_ok_status(trials, "cross-subject-axes-spdnet")
+    keys = ["test_subject", "network_seed", "protocol", "subject_trial_index"]
+    patterns = [f"{model}_{axis}_pattern" for axis in SPDNET_AXES for model in ("cross", "within")]
+    return {
+        "cross_subject_axes_spdnet_trials.csv.gz": trials.drop(columns=patterns),
+        "cross_subject_axes_spdnet_patterns.csv.gz": trials[keys + patterns],
+        "cross_subject_axes_spdnet_summary.csv": with_scopes(trials, summarise_spdnet_axes, by="test_subject"),
+        "cross_subject_axes_spdnet_accuracy.csv": axis_accuracies(trials),
+    }
+
+
+# ---------------------------------------------------------------------------
 # Provenance
 # ---------------------------------------------------------------------------
 
@@ -570,6 +956,18 @@ def merge_all(results_directory) -> tuple[dict[str, pd.DataFrame], dict]:
         tables.update(merge_axis_optimisation(loaded["spdnet-axis-optimisation"]))
     if loaded["mdm-minimum-margin"] is not None:
         tables.update(merge_minimum_margin(loaded["mdm-minimum-margin"]))
+    if loaded["unbalanced-recentring"] is not None:
+        tables.update(merge_unbalanced(loaded["unbalanced-recentring"], recentred))
+    if loaded["procrustes-alignment"] is not None:
+        tables.update(merge_procrustes(loaded["procrustes-alignment"], recentred))
+    if loaded["within-subject-recentred"] is not None:
+        tables.update(merge_within(loaded["within-subject-recentred"], loaded["procrustes-alignment"]))
+    if loaded["mdm-minimum-margin-budget"] is not None:
+        tables.update(merge_budget(loaded["mdm-minimum-margin-budget"], loaded["mdm-minimum-margin"]))
+    if loaded["cross-subject-axes-mdm"] is not None:
+        tables.update(merge_mdm_axes(loaded["cross-subject-axes-mdm"]))
+    if loaded["cross-subject-axes-spdnet"] is not None:
+        tables.update(merge_spdnet_axes(loaded["cross-subject-axes-spdnet"]))
     for job, entry in manifest.items():
         entry["outputs"] = sorted(name for name in tables if _output_job(name) == job)
     return tables, manifest
@@ -584,7 +982,14 @@ _OUTPUT_PREFIXES = {
     "leave_one_subject_out": "leave-one-subject-out",
     "spdnet_rank_two_": "spdnet-rank-two",
     "spdnet_axis_optimisation_": "spdnet-axis-optimisation",
+    "unbalanced_recentring_": "unbalanced-recentring",
+    "procrustes_alignment_": "procrustes-alignment",
+    "within_subject_recentred_": "within-subject-recentred",
+    # Before "mdm_minimum_margin_": the first matching prefix wins.
+    "mdm_minimum_margin_budget_": "mdm-minimum-margin-budget",
     "mdm_minimum_margin_": "mdm-minimum-margin",
+    "cross_subject_axes_mdm_": "cross-subject-axes-mdm",
+    "cross_subject_axes_spdnet_": "cross-subject-axes-spdnet",
 }
 
 

@@ -82,7 +82,13 @@ def counterfactual_columns(model, C, u, sign, distance, target, minimum_margin) 
     return columns
 
 
-def compute(data, subject: int, split_seed: int, minimum_margin: float) -> list[dict]:
+def compute(data, subject: int, split_seed: int, minimum_margin: float, budget_multiplier: int = 1) -> list[dict]:
+    """Rows of one task. ``budget_multiplier`` (job 11) multiplies the search budget.
+
+    The search grid keeps the step of the 1x budget: ``64 x budget_multiplier + 1``
+    points. The ``budget`` column stays the 1x budget (the distance to the
+    opposite centre); ``search_budget`` is the budget of the searches.
+    """
     from pyriemann.classification import MDM
 
     from utilities.counterfactuals import _correctly_classified_trials, mdm_margin, whitened_log
@@ -95,6 +101,9 @@ def compute(data, subject: int, split_seed: int, minimum_margin: float) -> list[
     model = MDM(metric="riemann").fit(covariances[train_index], labels[train_index])
     accuracy = float(np.mean(model.predict(X_test) == y_test))
 
+    if not isinstance(budget_multiplier, (int, np.integer)) or budget_multiplier < 1:
+        raise ValueError("budget_multiplier must be a positive integer")
+    grid_size = (common.GRID_SIZE - 1) * int(budget_multiplier) + 1
     rows = []
     for index, C, initial, target in _correctly_classified_trials(model, X_test, y_test):
         target_index = list(model.classes_).index(target)
@@ -111,12 +120,14 @@ def compute(data, subject: int, split_seed: int, minimum_margin: float) -> list[
         try:
             budget = float(np.linalg.norm(whitened_log(C, model.covmeans_[target_index])))
             u, sign = gradient_axis(model, C, target)
+            search_budget = budget * budget_multiplier
             result = optimize_rank_one_direction(
-                model, C, target, budget, initial_u=u, initial_sign=sign, max_iterations=MAX_ITERATIONS,
-                initial_step=INITIAL_STEP, max_step=MAX_STEP, grid_size=common.GRID_SIZE,
+                model, C, target, search_budget, initial_u=u, initial_sign=sign, max_iterations=MAX_ITERATIONS,
+                initial_step=INITIAL_STEP, max_step=MAX_STEP, grid_size=grid_size,
                 tolerance=INNER_TOLERANCE, minimum_margin=minimum_margin,
             )
-            row.update(budget=budget, sign=sign, gradient_distance=result["initial_distance"],
+            row.update(budget=budget, search_budget=search_budget, grid_size=grid_size, sign=sign,
+                       gradient_distance=result["initial_distance"],
                        optimised_distance=result["distance"], optimised_iterations=result["iterations"],
                        optimised_stop_reason=result["stop_reason"],
                        optimised_cosine=float(abs(result["u"] @ u)))
