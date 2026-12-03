@@ -267,10 +267,6 @@ def optimize_rank_one_direction(
     ``iterations`` (pas acceptés), ``evaluations`` (évaluations de la marge),
     ``stop_reason`` et ``history`` (r* après chaque pas accepté).
     """
-    if not isinstance(max_iterations, (int, np.integer)) or max_iterations < 0:
-        raise ValueError("max_iterations must be a non-negative integer")
-    if not (0 < initial_step <= max_step) or not np.isfinite(max_step):
-        raise ValueError("steps must satisfy 0 < initial_step <= max_step")
     problem = prepare_rank_one_problem(model, C, target)
     if initial_u is None:
         initial_u, default_sign = gradient_axis(model, problem["C"], target)
@@ -281,8 +277,34 @@ def optimize_rank_one_direction(
     u = _check_unit_vector(initial_u, len(problem["C"]))
     sign = _check_sign(initial_sign)
     search = dict(grid_size=grid_size, tolerance=tolerance, minimum_margin=minimum_margin)
+    return descend_on_sphere(
+        lambda axis: rank_one_flip_distance(problem, axis, sign, max_distance, **search),
+        lambda axis, distance: flip_distance_gradient(problem, axis, sign, distance),
+        u, sign, max_iterations=max_iterations, initial_step=initial_step, max_step=max_step,
+        max_halvings=max_halvings, armijo=armijo, gradient_tolerance=gradient_tolerance,
+    )
 
-    start = rank_one_flip_distance(problem, u, sign, max_distance, **search)
+
+def descend_on_sphere(
+    flip_distance, flip_gradient, initial_u, sign, *, max_iterations: int = 30,
+    initial_step: float = 0.1, max_step: float = 0.5, max_halvings: int = 10,
+    armijo: float = 1e-4, gradient_tolerance: float = 1e-6,
+) -> dict:
+    """Descent loop of `optimize_rank_one_direction`, for any model.
+
+    ``flip_distance(u)`` returns a dictionary with ``success``, ``distance``
+    (``inf`` on failure) and ``evaluations``. ``flip_gradient(u, distance)``
+    returns ``(gradient, slope)``: the Riemannian gradient of r* on the sphere,
+    or ``None`` when the slope of the margin is not positive. The steps, the
+    Armijo rule and the stop reasons are those of `optimize_rank_one_direction`.
+    """
+    if not isinstance(max_iterations, (int, np.integer)) or max_iterations < 0:
+        raise ValueError("max_iterations must be a non-negative integer")
+    if not (0 < initial_step <= max_step) or not np.isfinite(max_step):
+        raise ValueError("steps must satisfy 0 < initial_step <= max_step")
+    u = np.asarray(initial_u, dtype=float)
+
+    start = flip_distance(u)
     evaluations = start["evaluations"]
     result = {
         "success": start["success"], "u": u.copy(), "sign": sign,
@@ -299,7 +321,7 @@ def optimize_rank_one_direction(
     stop_reason = "max_iterations"
     iterations = 0
     while iterations < max_iterations:
-        gradient, derivative_r = flip_distance_gradient(problem, u, sign, distance)
+        gradient, derivative_r = flip_gradient(u, distance)
         if gradient is None:
             stop_reason = "non_positive_slope"
             break
@@ -312,7 +334,7 @@ def optimize_rank_one_direction(
         trial_step = step
         for _ in range(max_halvings + 1):
             candidate = retract_on_sphere(u, trial_step * descent)
-            found = rank_one_flip_distance(problem, candidate, sign, max_distance, **search)
+            found = flip_distance(candidate)
             evaluations += found["evaluations"]
             required = distance - armijo * trial_step * gradient_norm
             if found["success"] and found["distance"] <= required:
