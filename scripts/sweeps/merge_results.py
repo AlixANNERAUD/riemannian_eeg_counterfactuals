@@ -728,6 +728,7 @@ def merge_budget(trials: pd.DataFrame, minimum_margin: pd.DataFrame | None) -> d
 # ---------------------------------------------------------------------------
 
 AXIS_PROTOCOLS = ("other_session", "split_0")
+SPDNET_AXES = ("first", "positive", "negative")
 REGION_NAMES = ("c3", "c4", "cz", "other")
 
 
@@ -741,19 +742,33 @@ def shuffled_cosine(trials: pd.DataFrame, first: str, second: str) -> pd.Series:
 
     Baseline for the pattern cosines. Inside each group of trials with the
     same subject, protocol and target class (and network seed, if present),
-    each trial is paired with the next trial of the group (the last with the
-    first). Groups with one trial are skipped.
+    each trial is paired with the previous trial of the group (the first with
+    the last). The result has the index of ``trials``; it is NaN for a group
+    with one trial.
     """
     keys = [key for key in ("test_subject", "network_seed", "protocol", "target_class") if key in trials.columns]
-    values = []
+    values = pd.Series(np.nan, index=trials.index, dtype=float)
     for _, group in trials.groupby(keys):
         if len(group) < 2:
             continue
         own = parse_vectors(group[first])
         other = np.roll(parse_vectors(group[second]), 1, axis=0)
-        values.extend(np.abs(np.sum(own * other, axis=1)) / (
-            np.linalg.norm(own, axis=1) * np.linalg.norm(other, axis=1)))
-    return pd.Series(values, dtype=float)
+        values[group.index] = np.abs(np.sum(own * other, axis=1)) / (
+            np.linalg.norm(own, axis=1) * np.linalg.norm(other, axis=1))
+    return values
+
+
+def baseline_columns(group: pd.DataFrame, cosine: str, first: str, second: str, prefix: str) -> dict:
+    """Shuffled baseline of a pattern cosine, and the paired comparison on the same trials."""
+    shuffled = shuffled_cosine(group, first, second)
+    paired = shuffled.notna()
+    difference = group.loc[paired, cosine] - shuffled[paired]
+    return {
+        **quantiles(shuffled[paired], f"{prefix}_shuffled"),
+        f"{prefix}_paired_trials": int(paired.sum()),
+        f"{prefix}_minus_shuffled_median": quantile(difference, 0.5),
+        f"{prefix}_above_shuffled_share": float((difference > 0).mean()) if paired.any() else np.nan,
+    }
 
 
 def region_means(group: pd.DataFrame, prefix: str) -> dict:
@@ -772,7 +787,7 @@ def summarise_mdm_axes(trials: pd.DataFrame) -> list[dict]:
             "protocol": protocol,
             "trials": len(group),
             **quantiles(group["cosine_pattern"], "cosine_pattern"),
-            **quantiles(shuffled_cosine(group, "cross_pattern", "within_pattern"), "cosine_pattern_shuffled"),
+            **baseline_columns(group, "cosine_pattern", "cross_pattern", "within_pattern", "cosine_pattern"),
             **quantiles(group["cosine_axis"], "cosine_axis"),
             "cosine_axis_without_mapping_median": quantile(group["cosine_axis_without_mapping"], 0.5),
             "cosine_pattern_above_half_share": (group["cosine_pattern"] > 0.5).mean(),
@@ -799,10 +814,10 @@ def summarise_spdnet_axes(trials: pd.DataFrame) -> list[dict]:
     for protocol, group in trials.groupby("protocol"):
         row = {"protocol": protocol, "trials": len(group),
                "first_same_sign_share": group["first_same_sign"].astype(bool).mean(),
-               **quantiles(group["cosine_plane"], "cosine_plane"),
-               **quantiles(shuffled_cosine(group, "cross_first_pattern", "within_first_pattern"),
-                           "cosine_first_pattern_shuffled")}
-        for axis in ("first", "positive", "negative"):
+               **quantiles(group["cosine_plane"], "cosine_plane")}
+        for axis in SPDNET_AXES:
+            row.update(baseline_columns(group, f"cosine_{axis}_pattern", f"cross_{axis}_pattern",
+                                        f"within_{axis}_pattern", f"cosine_{axis}_pattern"))
             row.update(quantiles(group[f"cosine_{axis}_axis"], f"cosine_{axis}_axis"))
             row.update(quantiles(group[f"cosine_{axis}_pattern"], f"cosine_{axis}_pattern"))
             row[f"{axis}_top_electrode_agreement_share"] = (
@@ -846,10 +861,10 @@ def merge_mdm_axes(trials: pd.DataFrame) -> dict[str, pd.DataFrame]:
 def merge_spdnet_axes(trials: pd.DataFrame) -> dict[str, pd.DataFrame]:
     require_ok_status(trials, "cross-subject-axes-spdnet")
     keys = ["test_subject", "network_seed", "protocol", "subject_trial_index"]
+    patterns = [f"{model}_{axis}_pattern" for axis in SPDNET_AXES for model in ("cross", "within")]
     return {
-        "cross_subject_axes_spdnet_trials.csv.gz": trials.drop(
-            columns=["cross_first_pattern", "within_first_pattern"]),
-        "cross_subject_axes_spdnet_patterns.csv.gz": trials[keys + ["cross_first_pattern", "within_first_pattern"]],
+        "cross_subject_axes_spdnet_trials.csv.gz": trials.drop(columns=patterns),
+        "cross_subject_axes_spdnet_patterns.csv.gz": trials[keys + patterns],
         "cross_subject_axes_spdnet_summary.csv": with_scopes(trials, summarise_spdnet_axes, by="test_subject"),
         "cross_subject_axes_spdnet_accuracy.csv": axis_accuracies(trials),
     }

@@ -409,7 +409,19 @@ class ShuffledCosineTests(unittest.TestCase):
                                "first": ["1 0", "0 1", "1 1"], "second": ["1 0", "0 1", "1 0"]})
         values = merge_results.shuffled_cosine(trials, "first", "second")
         # Rolled second patterns: (1 0), (1 0), (0 1).
-        np.testing.assert_allclose(sorted(values), sorted([1.0, 0.0, 1 / np.sqrt(2)]))
+        np.testing.assert_allclose(values, [1.0, 0.0, 1 / np.sqrt(2)])
+        single = pd.DataFrame({"protocol": ["a"], "target_class": ["x"], "first": ["1 0"], "second": ["0 1"]})
+        self.assertTrue(merge_results.shuffled_cosine(single, "first", "second").isna().all())
+
+    def test_paired_baseline(self):
+        trials = pd.DataFrame({"protocol": ["a", "a", "a"], "target_class": ["x", "x", "x"],
+                               "cosine": [1.0, 0.5, 0.9], "first": ["1 0", "0 1", "1 1"],
+                               "second": ["1 0", "0 1", "1 0"]})
+        columns = merge_results.baseline_columns(trials, "cosine", "first", "second", "pattern")
+        self.assertEqual(columns["pattern_paired_trials"], 3)
+        # Differences: 1 - 1, 0.5 - 0, 0.9 - 0.707.
+        self.assertAlmostEqual(columns["pattern_above_shuffled_share"], 2 / 3)
+        self.assertAlmostEqual(columns["pattern_minus_shuffled_median"], 0.9 - 1 / np.sqrt(2))
 
 
 @unittest.skipUnless(HAS_TORCH, "PyTorch extra not installed")
@@ -446,8 +458,12 @@ class SpdnetAxesJobTests(unittest.TestCase):
         self.assertTrue((rows["cosine_plane"] >= rows["cosine_first_axis"] - 1e-12).all())
         self.assertLess(rows["rotation_orthogonality_error"].max(), 1e-8)
         trials = rows.assign(test_subject=3, network_seed=4)
-        summary = merge_results.merge_spdnet_axes(trials)["cross_subject_axes_spdnet_summary.csv"]
-        self.assertIn("cosine_negative_pattern_median", summary.columns)
+        tables = merge_results.merge_spdnet_axes(trials)
+        summary = tables["cross_subject_axes_spdnet_summary.csv"]
+        self.assertIn("cosine_negative_pattern_above_shuffled_share", summary.columns)
+        self.assertEqual(len(tables["cross_subject_axes_spdnet_patterns.csv.gz"].columns), 4 + 6)
+        self.assertFalse(any(column.endswith("_pattern") and column.startswith(("cross", "within"))
+                             for column in tables["cross_subject_axes_spdnet_trials.csv.gz"].columns))
 
 
 if __name__ == "__main__":

@@ -31,8 +31,8 @@ eigenvalue) and ``negative`` (smallest eigenvalue). Columns:
 - ``<model>_first_eigenvalue``, ``<model>_second_eigenvalue``;
 - ``<model>_<axis>_top_electrode`` and ``<model>_<axis>_share_<region>`` for
   the first, positive and negative axes (regions of job 12);
-- ``cross_first_pattern``, ``within_first_pattern``: unit patterns of the
-  first axes (22 numbers; the sign is arbitrary).
+- ``<model>_<axis>_pattern``: unit patterns of the first, positive and
+  negative axes (22 numbers; the sign is arbitrary).
 """
 
 from __future__ import annotations
@@ -108,7 +108,8 @@ def compute(data, test_subject: int, network_seed: int) -> list[dict]:
             target = 1 - int(y_subject[index])
             row = {"protocol": protocol, "subject_trial_index": int(index), "session": str(sessions[index]),
                    "true_class": encoder.classes_[y_subject[index]], "target_class": encoder.classes_[target],
-                   "status": "ok", "error": "", "cross_first_pattern": "", "within_first_pattern": ""}
+                   "status": "ok", "error": "",
+                   **{f"{model}_{axis}_pattern": "" for model in ("cross", "within") for axis in AXES}}
             try:
                 Q = recentring_rotation(C, mean)
                 cross_gradient = Q.T @ spdnet_margin_gradient(cross, C_whitened, target) @ Q
@@ -126,9 +127,8 @@ def compute(data, test_subject: int, network_seed: int) -> list[dict]:
                     row[f"cosine_{axis}_pattern"] = absolute_cosine(cross_v, within_v)
                     row.update(pattern_columns(f"cross_{axis}", cross_v, channel_names))
                     row.update(pattern_columns(f"within_{axis}", within_v, channel_names))
-                    if axis == "first":
-                        row["cross_first_pattern"] = format_vector(unit(cross_v))
-                        row["within_first_pattern"] = format_vector(unit(within_v))
+                    row[f"cross_{axis}_pattern"] = format_vector(unit(cross_v))
+                    row[f"within_{axis}_pattern"] = format_vector(unit(within_v))
                 projection = cross_vectors[:, :2].T @ within_axes["first"]
                 row["cosine_plane"] = float(np.linalg.norm(projection))
                 row["rotation_orthogonality_error"] = float(np.abs(Q @ Q.T - np.eye(len(Q))).max())
