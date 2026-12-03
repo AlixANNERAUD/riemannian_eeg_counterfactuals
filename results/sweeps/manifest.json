@@ -162,5 +162,17 @@
     "rows": 6831,
     "tasks": 27,
     "tasks_with_result": 27
+  },
+  "within-subject-recentred": {
+    "commits": {
+      "eb2616327b8b43df727301f7ee36ca431f6187f9": 81
+    },
+    "outputs": [
+      "within_subject_recentred_runs.csv",
+      "within_subject_recentred_summary.csv"
+    ],
+    "rows": 81,
+    "tasks": 27,
+    "tasks_with_result": 27
   }
 }
