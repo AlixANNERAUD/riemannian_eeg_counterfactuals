@@ -15,8 +15,9 @@ sum_k w_k delta(M_target_k, Q M_source_k Qᵀ), with delta the Frobenius
 distance (``"euclid"``) or the AIRM distance (``"riemann"``). The loss of
 the line search is the sum of the distances (not squared), while the
 gradient is the gradient of the sum of the squared distances. The start
-point (the best of the per-class closed-form solutions of Bhatia and
-Congedo) is the same for both metrics, and the descent runs twice, from a
+point is the best of the per-class closed-form solutions of Bhatia and
+Congedo, chosen with the loss of the selected metric, so it can differ
+between the metrics. The descent runs twice, from a
 start with determinant +1 and from a start with determinant -1. The result
 with the smaller loss is kept.
 
