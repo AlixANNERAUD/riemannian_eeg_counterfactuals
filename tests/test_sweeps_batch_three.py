@@ -35,6 +35,14 @@ def with_channels(data):
     return dict(data, channel_names=CHANNELS)
 
 
+def shuffle_second_session_labels(data, test_subject: int, seed: int = 7) -> np.ndarray:
+    """Labels with a random permutation of the second-session labels of one subject (others unchanged)."""
+    labels = data["labels"].copy()
+    second = np.flatnonzero((data["subjects"] == test_subject) & (data["sessions"] == "1test"))
+    labels[second] = np.random.default_rng(seed).permutation(labels[second])
+    return labels
+
+
 class BatchThreeTaskGridTests(unittest.TestCase):
     def test_counts(self):
         self.assertEqual(tasks.task_count("unbalanced-recentring"), 9 * 3)
@@ -42,6 +50,7 @@ class BatchThreeTaskGridTests(unittest.TestCase):
         self.assertEqual(tasks.task_count("cross-subject-axes-mdm"), 9)
         self.assertEqual(tasks.task_count("cross-subject-axes-spdnet"), 9 * 3)
         self.assertEqual(tasks.task_count("mdm-minimum-margin-budget"), 9 * 10 * 3 * 4)
+        self.assertEqual(tasks.task_count("within-subject-recentred"), 9 * 3)
 
     def test_file_name_of_a_budget_multiplier(self):
         parameters = {"subject": 2, "split_seed": 7, "minimum_margin": 0.25, "budget_multiplier": 5}
@@ -56,6 +65,8 @@ class BatchThreeTaskGridTests(unittest.TestCase):
         self.assertEqual(merge_results._output_job("procrustes_alignment_summary.csv"), "procrustes-alignment")
         self.assertEqual(merge_results._output_job("cross_subject_axes_spdnet_trials.csv.gz"),
                          "cross-subject-axes-spdnet")
+        self.assertEqual(merge_results._output_job("within_subject_recentred_summary.csv"),
+                         "within-subject-recentred")
 
 
 # ---------------------------------------------------------------------------
@@ -212,6 +223,68 @@ class ProcrustesHelperTests(unittest.TestCase):
             self.assertGreater(before, 0.1)
             self.assertLess(after, 1e-3)
         np.testing.assert_allclose(rotations[2] @ rotations[2].T, np.eye(4), atol=1e-8)
+
+
+class WithinSubjectRecentredTests(unittest.TestCase):
+    def test_each_session_uses_its_own_statistics(self):
+        from scripts.sweeps import within_subject_recentred as job
+        from scripts.sweeps.leave_one_subject_out_recentred import riemannian_mean, whiten
+        from scripts.sweeps.procrustes_alignment import align_domain, stretch_power
+        calls = []
+        data = shifted_subjects()
+        with patch.object(job, "train_and_predict", fake_train_and_predict(calls)):
+            rows = pd.DataFrame(job.compute(data, test_subject=3, network_seed=42))
+        self.assertEqual(list(rows["variant"]), list(merge_results.WITHIN_VARIANTS))
+        self.assertTrue((rows["train_trials"] == 12).all())
+        self.assertTrue((rows["test_trials"] == 12).all())
+        subject = data["subjects"] == 3
+        covariances, sessions = data["covariances"][subject], data["sessions"][subject]
+        first, second = covariances[sessions == "0train"], covariances[sessions == "1test"]
+        first_mean, second_mean = riemannian_mean(first), riemannian_mean(second)
+        # Raw models: no alignment.
+        np.testing.assert_allclose(calls[0]["X_train"], first)
+        np.testing.assert_allclose(calls[0]["X_test"], second)
+        # Recentred models: each session whitened by its own mean. No other subject is used.
+        np.testing.assert_allclose(calls[1]["X_train"], whiten(first, first_mean))
+        np.testing.assert_allclose(calls[1]["X_test"], whiten(second, second_mean))
+        np.testing.assert_allclose(riemannian_mean(calls[1]["X_train"]), np.eye(4), atol=1e-6)
+        np.testing.assert_allclose(riemannian_mean(calls[1]["X_test"]), np.eye(4), atol=1e-6)
+        # Stretched models: each session also stretched with its own dispersion.
+        first_power = stretch_power(whiten(first, first_mean))
+        second_power = stretch_power(whiten(second, second_mean))
+        np.testing.assert_allclose(calls[2]["X_train"], align_domain(first, first_mean, first_power))
+        np.testing.assert_allclose(calls[2]["X_test"], align_domain(second, second_mean, second_power))
+
+    def test_labels_of_the_second_session_do_not_change_alignment_or_predictions(self):
+        from scripts.sweeps import within_subject_recentred as job
+        data = shifted_subjects()
+        shuffled = dict(data, labels=shuffle_second_session_labels(data, test_subject=3))
+        self.assertTrue(np.any(shuffled["labels"] != data["labels"]))
+        calls, shuffled_calls = [], []
+        with patch.object(job, "train_and_predict", fake_train_and_predict(calls)):
+            rows = pd.DataFrame(job.compute(data, test_subject=3, network_seed=42))
+        with patch.object(job, "train_and_predict", fake_train_and_predict(shuffled_calls)):
+            shuffled_rows = pd.DataFrame(job.compute(shuffled, test_subject=3, network_seed=42))
+        for call, shuffled_call in zip(calls, shuffled_calls):
+            np.testing.assert_array_equal(call["X_train"], shuffled_call["X_train"])
+            np.testing.assert_array_equal(call["X_test"], shuffled_call["X_test"])
+        np.testing.assert_array_equal(rows["mdm_right_hand_share"], shuffled_rows["mdm_right_hand_share"])
+
+    def test_summary_and_comparison_with_job_ten(self):
+        rows = []
+        for variant in merge_results.WITHIN_VARIANTS:
+            for subject in (1, 2):
+                for seed in (42, 0):
+                    rows.append({"variant": variant, "test_subject": subject, "network_seed": seed,
+                                 **{column: 0.7 for column in merge_results.LOSO_COLUMNS}})
+        rows = pd.DataFrame(rows)
+        table = merge_results.summarise_procrustes(rows, merge_results.WITHIN_VARIANTS)
+        self.assertEqual(len(table), len(merge_results.WITHIN_VARIANTS) * 3)
+        job_ten = rows[rows["variant"] == "within_subject"].copy()
+        self.assertEqual(merge_results.compare_within_with_job_ten(rows, job_ten), 0.0)
+        job_ten["mdm_accuracy"] += 0.25
+        self.assertAlmostEqual(merge_results.compare_within_with_job_ten(rows, job_ten), 0.25)
+        self.assertTrue(np.isnan(merge_results.compare_within_with_job_ten(rows, None)))
 
 
 class ProcrustesJobTests(unittest.TestCase):

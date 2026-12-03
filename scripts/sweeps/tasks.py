@@ -81,6 +81,11 @@ JOBS = {
         "parameters": {"subject": SUBJECTS, "split_seed": tuple(range(10)),
                        "minimum_margin": (0.1, 0.25, 0.5), "budget_multiplier": (1, 2, 3, 5)},
     },
+    # Control of the batch 3 review.
+    "within-subject-recentred": {
+        "module": "scripts.sweeps.within_subject_recentred",
+        "parameters": {"test_subject": SUBJECTS, "network_seed": (42, 0, 1)},
+    },
 }
 
 _FILE_NAME_LABELS = {

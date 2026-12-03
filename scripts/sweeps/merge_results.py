@@ -593,10 +593,10 @@ PROCRUSTES_VARIANTS = ("raw_second_session", "recentred_calibration", "recentred
                        "rotated_unsupervised", "within_subject")
 
 
-def summarise_procrustes(rows: pd.DataFrame) -> pd.DataFrame:
+def summarise_procrustes(rows: pd.DataFrame, variants=PROCRUSTES_VARIANTS) -> pd.DataFrame:
     """Per variant: mean over the seeds for each test subject, then ``all``; with the class bias."""
     tables = []
-    for variant in PROCRUSTES_VARIANTS:
+    for variant in variants:
         selected = rows[rows["variant"] == variant]
         if selected.empty:
             continue
@@ -635,6 +635,34 @@ def merge_procrustes(rows: pd.DataFrame, recentred: pd.DataFrame | None) -> dict
     return {
         "procrustes_alignment_runs.csv": rows,
         "procrustes_alignment_summary.csv": summarise_procrustes(rows),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Job 14: within-subject control of job 10
+# ---------------------------------------------------------------------------
+
+WITHIN_VARIANTS = ("within_subject", "within_subject_recentred", "within_subject_stretched")
+
+
+def compare_within_with_job_ten(rows: pd.DataFrame, procrustes: pd.DataFrame | None) -> float:
+    """Largest difference of ``within_subject`` with job 10 (0 when the training is reproducible)."""
+    if procrustes is None:
+        return np.nan
+    joined = rows[rows["variant"] == "within_subject"].merge(
+        procrustes[procrustes["variant"] == "within_subject"], on=["test_subject", "network_seed"],
+        suffixes=("", "_job_ten"))
+    if joined.empty:
+        return np.nan
+    return max(float((joined[column] - joined[f"{column}_job_ten"]).abs().max()) for column in LOSO_COLUMNS)
+
+
+def merge_within(rows: pd.DataFrame, procrustes: pd.DataFrame | None) -> dict[str, pd.DataFrame]:
+    difference = compare_within_with_job_ten(rows, procrustes)
+    print(f"within-subject-recentred: largest difference of within_subject with job 10: {difference}")
+    return {
+        "within_subject_recentred_runs.csv": rows,
+        "within_subject_recentred_summary.csv": summarise_procrustes(rows, WITHIN_VARIANTS),
     }
 
 
@@ -927,6 +955,8 @@ def merge_all(results_directory) -> tuple[dict[str, pd.DataFrame], dict]:
         tables.update(merge_unbalanced(loaded["unbalanced-recentring"], recentred))
     if loaded["procrustes-alignment"] is not None:
         tables.update(merge_procrustes(loaded["procrustes-alignment"], recentred))
+    if loaded["within-subject-recentred"] is not None:
+        tables.update(merge_within(loaded["within-subject-recentred"], loaded["procrustes-alignment"]))
     if loaded["mdm-minimum-margin-budget"] is not None:
         tables.update(merge_budget(loaded["mdm-minimum-margin-budget"], loaded["mdm-minimum-margin"]))
     if loaded["cross-subject-axes-mdm"] is not None:
@@ -949,6 +979,7 @@ _OUTPUT_PREFIXES = {
     "spdnet_axis_optimisation_": "spdnet-axis-optimisation",
     "unbalanced_recentring_": "unbalanced-recentring",
     "procrustes_alignment_": "procrustes-alignment",
+    "within_subject_recentred_": "within-subject-recentred",
     # Before "mdm_minimum_margin_": the first matching prefix wins.
     "mdm_minimum_margin_budget_": "mdm-minimum-margin-budget",
     "mdm_minimum_margin_": "mdm-minimum-margin",
