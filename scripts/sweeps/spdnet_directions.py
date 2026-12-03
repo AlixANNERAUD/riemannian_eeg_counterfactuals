@@ -24,16 +24,20 @@ import numpy as np
 from scripts.sweeps import common
 
 
-def compute(data, subject: int, split_seed: int, network_seed: int) -> list[dict]:
+def prepare_spdnet_task(data, subject: int, split_seed: int, network_seed: int) -> dict:
+    """Train the SPDNet and the MDM of one task, freeze the SPDNet in float64.
+
+    Returns the frozen network (``model``), the MDM (``mdm``), the label
+    encoder, the test trials (``X_test``, ``y_test``, ``y_test_int``,
+    ``test_index``), the MDM test predictions, the MDM centres by integer
+    class (``centres``) and the task columns of the result rows.
+    """
     from pyriemann.classification import MDM
     from sklearn.preprocessing import LabelEncoder
 
     from utilities.classification.spdnet import build_spdnet, predict_spdnet, train_spdnet
-    from utilities.counterfactuals import dominant_rank_one, mdm_margin_gradient
     from utilities.preprocessing import split_stratified
-    from utilities.spdnet_counterfactuals import (
-        compare_spdnet_directions, freeze_spdnet_float64, spdnet_logits, spdnet_margin_gradient,
-    )
+    from utilities.spdnet_counterfactuals import freeze_spdnet_float64, spdnet_logits
 
     covariances, labels = common.subject_trials(data, subject)
     train_index, test_index = split_stratified(labels, test_size=common.TEST_SIZE, random_state=split_seed)
@@ -57,11 +61,6 @@ def compute(data, subject: int, split_seed: int, network_seed: int) -> list[dict
     centres = {}
     for code in (0, 1):
         centres[code] = mdm.covmeans_[list(mdm.classes_).index(encoder.classes_[code])]
-
-    rows = compare_spdnet_directions(
-        model, X_test, y_test_int, centres, budget_factor=1, n_random=common.RANDOM_DIRECTIONS,
-        seed=common.RANDOM_DIRECTION_SEED, grid_size=common.GRID_SIZE, tolerance=common.DISTANCE_TOLERANCE,
-    )
     task_columns = {
         "spdnet_accuracy": float(np.mean(float32_predictions == y_test_int)),
         "spdnet_float64_agreement": float(np.mean(float64_predictions == float32_predictions)),
@@ -70,6 +69,26 @@ def compute(data, subject: int, split_seed: int, network_seed: int) -> list[dict
         "training_seconds": seconds,
         "test_trials": len(test_index),
     }
+    return {
+        "model": model, "mdm": mdm, "encoder": encoder, "X_test": X_test, "y_test": y_test,
+        "y_test_int": y_test_int, "test_index": test_index, "mdm_predictions": mdm_predictions,
+        "float64_predictions": float64_predictions, "centres": centres, "task_columns": task_columns,
+    }
+
+
+def compute(data, subject: int, split_seed: int, network_seed: int) -> list[dict]:
+    from utilities.counterfactuals import dominant_rank_one, mdm_margin_gradient
+    from utilities.spdnet_counterfactuals import compare_spdnet_directions, spdnet_margin_gradient
+
+    task = prepare_spdnet_task(data, subject, split_seed, network_seed)
+    model, mdm, encoder = task["model"], task["mdm"], task["encoder"]
+    X_test, y_test, test_index = task["X_test"], task["y_test"], task["test_index"]
+    mdm_predictions = task["mdm_predictions"]
+
+    rows = compare_spdnet_directions(
+        model, X_test, task["y_test_int"], task["centres"], budget_factor=1, n_random=common.RANDOM_DIRECTIONS,
+        seed=common.RANDOM_DIRECTION_SEED, grid_size=common.GRID_SIZE, tolerance=common.DISTANCE_TOLERANCE,
+    )
     for row in rows:
         index = row["trial_index"]
         row["subject_trial_index"] = int(test_index[index])
@@ -84,7 +103,7 @@ def compute(data, subject: int, split_seed: int, network_seed: int) -> list[dict
             second = float(abs(vectors[:, order[1]] @ u_mdm))
             row["cosine_first_axis"], row["cosine_second_axis"] = first, second
             row["cosine_plane"] = float(np.hypot(first, second))
-        row.update(task_columns)
+        row.update(task["task_columns"])
     return rows
 
 
