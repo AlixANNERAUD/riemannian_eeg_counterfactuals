@@ -42,7 +42,7 @@ Run on 3 December 2026 with commit `a3b8d55`, Slurm job 3417950. All 747 tasks c
 
 Provenance: each result row of batch 2 has the columns `job` and `commit`. The code on the cluster is a copy without the git history, so the commit comes from the file `sweep-commit` at the repository root (see `code_commit` in `scripts/sweeps/common.py`). `merge_results` writes `manifest.json`: for each job, the tasks with a result, the number of rows, the commits found in the rows (`not recorded` for batch 1) and the merged tables. Large trial tables of batch 2 are gzip files (`*.csv.gz`); pandas reads them directly.
 
-Reproducibility: the re-merge of batch 1 gives the same files. The batch 2 jobs train the networks of batch 1 again with the same seeds and threads, and they give the same results: the `raw_all` rows of section 5 are equal to job 4, and the first-axis distance and the `|cos|` of section 6 are equal to job 3 on all 6032 trials.
+Reproducibility: the re-merge of batch 1 gives the same files. The batch 2 jobs train the networks of batch 1 again with the same seeds and threads, and they give the same results: the `raw_all` rows of section 5 are equal to job 4, and the first-axis distance of section 6 is equal to job 3 on all 6032 trials (the `|cos|` on the 4894 trials where job 3 defines it).
 
 Seeds and splits (`scripts/sweeps/tasks.py`):
 
@@ -157,7 +157,7 @@ Which axis matches depends partly on the subject and partly on the network:
 - subjects 1, 2 and 4: the result changes with the seed. For subject 1, split 0, the MDM axis matches the strongest axis with seed 42 (0.78, the notebook case) and the second axis with seeds 0 and 1 (0.75 and 0.79);
 - in 90 of the 135 tasks, at least 90 % of the trials match the same axis (in 68 tasks, all the trials).
 
-The order of the two axes is not a near tie. The median `|cos|` of the strongest axis stays between 0.06 and 0.07 for relative gaps between the two eigenvalue magnitudes of 0-0.05, 0.05-0.1, 0.1-0.2 and 0.2-0.5. Section 6 shows the cause: the sign of the eigenvalue.
+The order of the two axes is not a near tie. The median `|cos|` of the strongest axis stays between 0.06 and 0.07 for relative gaps between the two eigenvalue magnitudes of 0-0.05, 0.05-0.1, 0.1-0.2 and 0.2-0.5. Section 6 shows a strong association with the sign of the eigenvalue.
 
 This supports a rank-two description of the SPDNet gradient (roadmap issue, point 2), and it shows that the axis comparison of notebook 07 (one split, one seed) does not generalise.
 
@@ -209,7 +209,7 @@ Bias toward one class: mean over the 27 runs of `|right_hand_share - 0.5|` (0 = 
 | Unsupervised recentring | 0.032 | 0.019 | 0.080 | 0.069 |
 | Calibration recentring | 0.184 | 0.194 | 0.389 | 0.403 |
 
-- Unsupervised recentring removes the bias: the right-hand share of every run is between 0.42 and 0.58. The mean accuracy goes from 64.7 % to 71.0 % for the SPDNet (better on 8 of 9 subjects, worse on subject 2: 53.4 % to 50.0 %) and from 57.4 % to 69.9 % for the MDM (better on all 9 subjects). The standard deviation of the SPDNet mean over the 3 seeds is 0.5 point. The shift between subjects therefore explains most of the bias of section 4. The MDM gains more than the SPDNet, and the gap between the two models goes from 7.3 to 1.1 points.
+- Unsupervised recentring removes the bias: the right-hand share of every run is between 0.43 and 0.58. The mean accuracy goes from 64.7 % to 71.0 % for the SPDNet (better on 8 of 9 subjects, worse on subject 2: 53.4 % to 50.0 %) and from 57.4 % to 69.9 % for the MDM (better on all 9 subjects). The standard deviation of the SPDNet mean over the 3 seeds is 0.5 point. This is consistent with a shift between subjects as the main cause of the bias of section 4. Part of the reduction can be mechanical, because the test mean comes from a test set with exactly 50 % of each class. The calibration variant also tests on balanced sets (72 trials per class), but its bias stays at 0.18-0.19: balance alone does not remove the bias. A test set with unbalanced classes would separate the two effects. The MDM gains more than the SPDNet, and the gap between the two models goes from 7.3 to 1.1 points.
 - Calibration on the first session helps less: SPDNet 66.0 % to 68.1 % (better on 5 of 9 subjects), MDM 59.8 % to 65.9 % (better on 7 of 9). The bias stays large (0.18-0.19). The first-session mean does not remove the shift between the two sessions of the same subject (notebook 02 shows this shift).
 - Limitation: the unsupervised variant uses the mean of the test trials, and each test set has exactly 50 % of each class. With unbalanced classes, the mean of the test trials moves toward the larger class, and the gain can be smaller.
 
@@ -222,7 +222,7 @@ Same networks, splits, trials (6032 trials that the frozen SPDNet classifies cor
 - `spdnet_rank_two_summary.csv`: one row per scope and direction. `ratio_to_first_axis_*` is the distance divided by the first-axis distance of the same trial.
 - `spdnet_rank_two_signs.csv`: the trials that both models classify correctly, by matching axis and sign agreement, for all trials and for the trials whose matching `|cos|` is above 0.5.
 
-Signs. On the 4894 trials that both models classify correctly:
+Signs. The rows below use the 4894 trials that both models classify correctly, unless the row label gives another count:
 
 | | Trials | Share |
 |---|---|---|
@@ -231,7 +231,7 @@ Signs. On the 4894 trials that both models classify correctly:
 | The same, for the 4574 trials with a matching `\|cos\|` above 0.5 | 4574 | 100 % |
 | The strongest SPDNet axis has the sign of the MDM eigenvalue | 2252 | 46.0 % |
 
-- The sign explains which axis matches the MDM axis. The SPDNet gradient has two strong axes of opposite signs: one increases the power of a signal, the other decreases the power of another signal. The MDM gradient has one dominant axis, and its sign tells if the MDM counterfactual increases or decreases a power. The SPDNet axis of the same sign is the one that matches (median `|cos|` 0.86 when it is the first axis, 0.81 when it is the second). The 12 exceptions have a matching `|cos|` of about 0.05: no SPDNet axis matches the MDM axis on these trials.
+- The sign predicts which axis matches the MDM axis. This is an association, not a causal test: the two axes have opposite signs on 98.5 % of the trials, so the sign and the matching axis are tied. The SPDNet gradient has two strong axes of opposite signs: one increases the power of a signal, the other decreases the power of another signal. The MDM gradient has one dominant axis, and its sign tells if the MDM counterfactual increases or decreases a power. The SPDNet axis of the same sign is the one that matches (median `|cos|` 0.86 when it is the first axis, 0.81 when it is the second). The 12 exceptions have a matching `|cos|` of about 0.05: no SPDNet axis matches the MDM axis on these trials.
 - The order of the two SPDNet axes (which of the two magnitudes is larger) is close to a coin toss: the strongest axis has the MDM sign on 46.0 % of the trials. This order changes with the subject (99.4 % for subject 7, 89.1 % for subject 9, 10.9 % for subject 6) and with the network seed (section 3).
 - The two axes have opposite signs on 100 % of the trials of subjects 1 to 8 and 87.6 % of subject 9.
 
@@ -262,12 +262,12 @@ Port of the sphere optimisation of notebook 08 (`utilities/spdnet_rank_one_optim
 | Trials with a gain above 1 % | 0.7 % (none above 5 %) |
 | `\|cos\|` between optimised and gradient axis, median (minimum) | 0.9998 (0.989) |
 | Accepted steps, median | 45 (28 % stop at 100) |
-| Second start, optimised / first start optimised, median | 1.113 (never better) |
+| Second start, optimised / first start optimised, median | 1.113 (better on 5 of 6032 trials, by at most 0.04 %) |
 
-- The gradient axis of the SPDNet is almost a local optimum of the flip distance: the optimisation gains 0.04 % in median, and the axis turns by less than 9 degrees. For the MDM on subject 1 (notebook 08), the gain was 1.4 %. 28 % of the runs stop at 100 steps, but the remaining gradient of r* is small (median norm 3e-6) and the last steps gain almost nothing.
-- The second axis leads to a different local optimum, 11 % further in median, on every trial. So the result is not "the best rank-one counterfactual", only the best one near the gradient axis.
+- The gradient axis of the SPDNet is almost a local optimum of the flip distance: the optimisation gains 0.04 % in median, and the axis turns by less than 9 degrees. For the MDM on subject 1 (notebook 08), the gain was 1.4 %. Stop reasons: 37 % `stationary` (gradient norm below the tolerance 1e-6, median 8e-7), 34 % `no_decrease` (median norm 7.7e-6) and 28 % `max_iterations` at 100 steps (median norm 4.8e-6). The remaining gradient is small and the last steps gain almost nothing, but 63 % of the runs do not meet the tolerance.
+- The second axis leads to a different local optimum, 11 % further in median. It is better on only 5 of 6032 trials, by at most 0.04 %. So the result is not "the best rank-one counterfactual", only the best one near the gradient axis.
 - The optimisation does not move the axis toward the MDM axis: median `|cos|` with the MDM axis 0.068 before and 0.073 after.
-- The rank-two direction of section 6 is 0.745 times the optimised rank-one distance in median (0.71-0.82). A rank-two change is therefore clearly closer than any rank-one change found.
+- The rank-two direction of section 6 is 0.745 times the optimised rank-one distance in median (minimum 0.71, maximum 0.82). A rank-two change is therefore clearly closer than any rank-one change found.
 
 ## 8. MDM minimum margin kappa (`mdm_minimum_margin_*`)
 
@@ -286,13 +286,16 @@ Two probabilities at each counterfactual, to compare a probability threshold wit
 | Flips inside the budget | 97.7 % | 93.4 % | 81.7 % | 36.5 % | 4.5 % |
 | Gradient axis, median distance / budget | 0.323 | 0.467 | 0.623 | inf | inf |
 | Optimised axis, median distance / budget | 0.319 | 0.454 | 0.593 | inf | inf |
-| Optimised / gradient axis, median | 0.990 | 0.982 | 0.977 | inf | inf |
+| Optimised / gradient axis, median (q1-q3), trials where both axes flip | 0.990 (0.968-0.997) | 0.980 (0.955-0.991) | 0.969 (0.942-0.984) | 0.949 (0.914-0.971) | 0.921 (0.899-0.939) |
+| Trials where both axes flip | 3741 | 3579 | 3128 | 1398 | 174 |
+| Optimisation gain above 5 %, share of these trials | 16 % | 22 % | 31 % | 52 % | 84 % |
 | Gradient axis, distance / distance for kappa = 0, median (q1-q3) | 1 | 1.47 (1.18-2.29) | 2.17 (1.39-8.02) | inf (2.76-inf) | inf |
 | `predict_proba` at the optimised counterfactual, median (5 %-95 %) | 0.5 | 0.572 (0.556-0.599) | 0.644 (0.612-0.693) | 0.830 (0.763-0.892) | 0.974 (0.953-0.987) |
 | sigmoid(kappa) | 0.5 | 0.512 | 0.525 | 0.562 | 0.622 |
 
-- The median `|initial_margin|` of the 3830 correct trials is 0.136 (0.225 for subject 1), not 0.25. Kappa = 0.25 is above the initial margin of most trials, and the budget (distance to the opposite centre) is too short for 63.5 % of them. For kappa = 0.5, only 4.5 % of the trials reach the margin inside the budget. A larger kappa therefore needs a larger budget, and the flip rate at fixed budget mostly measures the budget.
-- Even kappa = 0.05 increases the gradient-axis distance by 47 % in median. The optimisation gains 1-2 % (as in notebook 08) at every kappa.
+- The median `|initial_margin|` of the 3830 correct trials is 0.136 (0.225 for subject 1), not 0.25. Kappa = 0.25 is above `|initial_margin|` for 66 % of the trials, and the budget (distance to the opposite centre) is too short for 63.5 % of them. For kappa = 0.5, only 4.5 % of the trials reach the margin inside the budget. A larger kappa therefore needs a larger budget, and the flip rate at fixed budget mostly measures the budget.
+- Even kappa = 0.05 increases the gradient-axis distance by 47 % in median (failures counted as infinite), or 41 % on the trials that flip at both kappa values.
+- The optimisation gain grows with kappa: 1 % at kappa 0 (as in notebook 08), 3 % at kappa 0.1, 5 % at kappa 0.25 and 8 % at kappa 0.5 (median, trials where both axes flip). Both axes fail on the same trials, so the ratio uses only the trials where both flip.
 - A margin threshold and a `predict_proba` threshold are not equivalent: at the same kappa = 0.25, the probability of the counterfactuals goes from 0.76 to 0.89 (5 %-95 %), because d_current + d_target changes from trial to trial (median 6.35 for kappa = 0.25). With the linear softmax, the threshold sigmoid(kappa) is the same for all trials, but it stays close to 0.5 (0.56 for kappa = 0.25).
 - Precision: the search places the counterfactual within 1e-9 of the threshold. For 7 gradient-axis and 8 optimised counterfactuals of 12020 each, the margin computed again by pyRiemann is at most 3e-12 below or equal to kappa, so `<axis>_verified` is false. The flip rates of the table count the counterfactuals found by the search.
 
