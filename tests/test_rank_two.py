@@ -24,6 +24,7 @@ from utilities.rank_two import (
     rank_two_power_factors,
     ratio_with_failures,
     signed_axes,
+    slopes_from_eigenvalues,
     top_electrodes,
     verify_counterfactual,
 )
@@ -99,6 +100,53 @@ class AxesTests(unittest.TestCase):
         directions, axes = rank_two_directions(gradient)
         np.testing.assert_allclose(directions["first_axis"], rank_one, atol=1e-12)
         self.assertEqual(axes["eigenvalues"][0], eigenvalue)
+
+    def test_slopes_from_eigenvalues_match_the_scalar_product_definition(self):
+        rng = np.random.default_rng(8)
+        H = rng.standard_normal((6, 6))
+        gradient = H + H.T
+        directions, axes = rank_two_directions(gradient)
+        slopes = slopes_from_eigenvalues(axes["eigenvalues"])
+        for name, direction in directions.items():
+            expected = np.sum(gradient * direction) / np.linalg.norm(direction)
+            self.assertAlmostEqual(slopes[name], expected, places=10)
+
+    def test_directions_agree_with_the_cluster_sweep_script(self):
+        from scripts.sweeps import spdnet_rank_two as sweep
+
+        rng = np.random.default_rng(9)
+        for size in (4, 7, 22):
+            H = rng.standard_normal((size, size))
+            gradient = H + H.T
+            directions, axes = rank_two_directions(gradient)
+            sweep_directions, sweep_axes = sweep.rank_two_directions(gradient)
+            self.assertEqual(set(directions), set(sweep_directions))
+            self.assertEqual(sweep.RANK_TWO_DIRECTIONS, RANK_TWO_DIRECTIONS)
+            for name in RANK_TWO_DIRECTIONS:
+                np.testing.assert_allclose(directions[name], sweep_directions[name], atol=1e-12)
+            np.testing.assert_allclose(axes["eigenvalues"], sweep_axes["eigenvalues"], atol=1e-12)
+            for key in ("first_axis", "second_axis"):
+                np.testing.assert_allclose(
+                    np.outer(axes[key], axes[key]), np.outer(sweep_axes[key], sweep_axes[key]), atol=1e-10)
+            slopes = first_order_slopes(gradient)
+            self.assertAlmostEqual(slopes["gradient"], np.linalg.norm(gradient))
+            self.assertAlmostEqual(slopes["first_axis"], abs(sweep_axes["eigenvalues"][0]))
+            self.assertAlmostEqual(slopes["second_axis"], abs(sweep_axes["eigenvalues"][1]))
+            self.assertAlmostEqual(
+                slopes["rank_two"], np.hypot(sweep_axes["eigenvalues"][0], sweep_axes["eigenvalues"][1]))
+
+    def test_rank_two_has_the_largest_slope_among_rank_two_directions(self):
+        # Eckart-Young: no symmetric matrix of rank at most two has a larger <G, D> / ||D||.
+        rng = np.random.default_rng(10)
+        H = rng.standard_normal((6, 6))
+        gradient = H + H.T
+        best = first_order_slopes(gradient)["rank_two"]
+        for _ in range(200):
+            basis = np.linalg.qr(rng.standard_normal((6, 2)))[0]
+            weights = rng.standard_normal(2)
+            direction = basis @ np.diag(weights) @ basis.T
+            slope = np.sum(gradient * direction) / np.linalg.norm(direction)
+            self.assertLessEqual(slope, best + 1e-10)
 
 
 class RayTests(unittest.TestCase):
@@ -197,6 +245,47 @@ class ProfileTests(unittest.TestCase):
         self.assertAlmostEqual(share, 0.8)
 
 
+class LinearMarginTests(unittest.TestCase):
+    """A margin that grows linearly along every ray gives the first-order ratio exactly."""
+
+    def test_flip_ratio_is_the_ratio_of_the_slopes(self):
+        rng = np.random.default_rng(11)
+        size = 6
+        C = random_spd(rng, size)
+        H = rng.standard_normal((size, size))
+        gradient = H + H.T
+        initial_margin = -2.0
+        budget = 5.0
+
+        def margin(matrix):
+            # Linear in the whitened logarithm: the margin along a unit-speed ray is
+            # initial_margin + r * <G, D> / ||D||.
+            return initial_margin + float(np.sum(gradient * whitened_log(C, matrix)))
+
+        def search(matrix, direction, target, maximum):
+            lower, upper = 0.0, maximum
+            if margin(tangent_ray(matrix, direction, upper)) <= 0:
+                return {"success": False, "distance": None, "margin": None}
+            while upper - lower > 1e-12:
+                middle = (lower + upper) / 2
+                if margin(tangent_ray(matrix, direction, middle)) > 0:
+                    upper = middle
+                else:
+                    lower = middle
+            return {"success": True, "distance": upper, "margin": margin(tangent_ray(matrix, direction, upper))}
+
+        rows = compare_rank_two_directions([C], [1], [budget], [gradient], search)
+        row = rows[0]
+        self.assertEqual(row["status"], "ok", row["error"])
+        ratio = ratio_with_failures([row["rank_two_distance"]], [row["first_axis_distance"]])[0]
+        first, second = row["first_eigenvalue"], row["second_eigenvalue"]
+        self.assertAlmostEqual(ratio, abs(first) / np.hypot(first, second), places=8)
+        for name in RANK_TWO_DIRECTIONS:
+            self.assertAlmostEqual(row[f"{name}_distance"], -initial_margin / row[f"{name}_slope"], places=8)
+            self.assertGreater(row[f"{name}_margin"], 0)
+            self.assertLess(row[f"{name}_margin"], 1e-9)
+
+
 class ComparisonTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -256,6 +345,40 @@ class ComparisonTests(unittest.TestCase):
         self.assertIn("synthetic failure", rows[0]["error"])
         self.assertTrue(all(row["status"] == "ok" for row in rows[1:]))
         self.assertTrue(all(not row["rank_two_success"] for row in rows))
+
+    def test_an_error_in_the_middle_of_a_trial_resets_every_direction(self):
+        matrices, targets, budgets, gradients = self._inputs()
+        calls = {"count": 0}
+
+        def search(C, direction, target, budget):
+            calls["count"] += 1
+            if calls["count"] == 3:
+                raise ValueError("synthetic failure")
+            return {"success": True, "distance": 0.1, "margin": 1e-7}
+
+        rows = compare_rank_two_directions(matrices, targets, budgets, gradients, search)
+        self.assertEqual(rows[0]["status"], "error")
+        for name in RANK_TWO_DIRECTIONS:
+            self.assertFalse(rows[0][f"{name}_success"])
+            self.assertTrue(np.isnan(rows[0][f"{name}_distance"]))
+            self.assertTrue(np.isnan(rows[0][f"{name}_margin"]))
+        self.assertTrue(rows[1]["rank_two_success"])
+
+    def test_the_margin_of_each_counterfactual_is_stored(self):
+        matrices, targets, budgets, gradients = self._inputs()
+
+        def search(C, direction, target, budget):
+            return {"success": True, "distance": 0.1, "margin": 2e-7}
+
+        rows = compare_rank_two_directions(matrices[:1], targets[:1], budgets[:1], gradients[:1], search)
+        for name in RANK_TWO_DIRECTIONS:
+            self.assertEqual(rows[0][f"{name}_margin"], 2e-7)
+
+    def test_trial_indices_of_the_wrong_length_are_rejected(self):
+        matrices, targets, budgets, gradients = self._inputs()
+        with self.assertRaises(ValueError):
+            compare_rank_two_directions(matrices, targets, budgets, gradients, lambda *args: None,
+                                        trial_indices=self.indices[:-1])
 
     def test_inputs_of_different_lengths_are_rejected(self):
         with self.assertRaises(ValueError):
