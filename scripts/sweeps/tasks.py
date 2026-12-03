@@ -64,6 +64,10 @@ JOBS = {
         "module": "scripts.sweeps.unbalanced_recentring",
         "parameters": {"test_subject": SUBJECTS, "network_seed": (42, 0, 1)},
     },
+    "procrustes-alignment": {
+        "module": "scripts.sweeps.procrustes_alignment",
+        "parameters": {"test_subject": SUBJECTS, "network_seed": (42, 0, 1)},
+    },
 }
 
 _FILE_NAME_LABELS = {

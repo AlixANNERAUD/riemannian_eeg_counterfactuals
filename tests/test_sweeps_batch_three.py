@@ -135,5 +135,89 @@ class UnbalancedSummaryTests(unittest.TestCase):
         self.assertAlmostEqual(merge_results.compare_unbalanced_with_job_five(rows, job_five), 0.05)
 
 
+# ---------------------------------------------------------------------------
+# Job 10: Riemannian Procrustes analysis
+# ---------------------------------------------------------------------------
+
+class ProcrustesHelperTests(unittest.TestCase):
+    def test_stretching_gives_a_dispersion_of_one_and_keeps_the_mean(self):
+        from scripts.sweeps.leave_one_subject_out_recentred import riemannian_mean, whiten
+        from scripts.sweeps.procrustes_alignment import dispersion, stretch, stretch_power
+        data = shifted_subjects()
+        matrices = data["covariances"][data["subjects"] == 1]
+        recentred = whiten(matrices, riemannian_mean(matrices))
+        stretched = stretch(recentred, stretch_power(recentred))
+        self.assertAlmostEqual(dispersion(stretched), 1.0, places=8)
+        np.testing.assert_allclose(riemannian_mean(stretched), np.eye(4), atol=1e-6)
+
+    def test_dispersion_is_the_mean_squared_distance_to_the_identity(self):
+        from pyriemann.geometry.distance import distance_riemann
+
+        from scripts.sweeps.procrustes_alignment import dispersion
+        matrices = shifted_subjects()["covariances"][:5]
+        expected = np.mean([distance_riemann(matrix, np.eye(4)) ** 2 for matrix in matrices])
+        self.assertAlmostEqual(dispersion(matrices), expected, places=8)
+
+    def test_rotation_recovers_a_known_rotation(self):
+        from pyriemann.geometry.distance import distance_riemann
+        from pyriemann.geometry.mean import mean_riemann
+
+        from scripts.sweeps.leave_one_subject_out_recentred import riemannian_mean, whiten
+        from scripts.sweeps.procrustes_alignment import rotate_sources
+        data = shifted_subjects()
+        mask = data["subjects"] == 1
+        target = whiten(data["covariances"][mask], riemannian_mean(data["covariances"][mask]))
+        labels = data["labels"][mask]
+        rotation, _ = np.linalg.qr(np.random.default_rng(5).standard_normal((4, 4)))
+        source = rotation @ target @ rotation.T
+        rotated, rotations = rotate_sources(source, labels, np.full(len(source), 2), target, labels)
+        for label in np.unique(labels):
+            before = distance_riemann(mean_riemann(source[labels == label]), mean_riemann(target[labels == label]))
+            after = distance_riemann(mean_riemann(rotated[labels == label]), mean_riemann(target[labels == label]))
+            self.assertGreater(before, 0.1)
+            self.assertLess(after, 1e-3)
+        np.testing.assert_allclose(rotations[2] @ rotations[2].T, np.eye(4), atol=1e-8)
+
+
+class ProcrustesJobTests(unittest.TestCase):
+    def test_rows_variants_and_calibration_statistics(self):
+        from scripts.sweeps import procrustes_alignment as job
+        from scripts.sweeps.leave_one_subject_out_recentred import riemannian_mean, whiten
+        calls = []
+        data = shifted_subjects()
+        with patch.object(job, "train_and_predict", fake_train_and_predict(calls)):
+            rows = pd.DataFrame(job.compute(data, test_subject=3, network_seed=42))
+        self.assertEqual(list(rows["variant"]), list(merge_results.PROCRUSTES_VARIANTS))
+        self.assertTrue((rows["test_trials"] == 12).all())
+        self.assertEqual(len(calls), 5)
+        # Recentred models: second session whitened by the first-session mean, then by its own mean.
+        subject = data["subjects"] == 3
+        covariances, sessions = data["covariances"][subject], data["sessions"][subject]
+        second = covariances[sessions == "1test"]
+        np.testing.assert_allclose(calls[1]["X_test"][:12],
+                                   whiten(second, riemannian_mean(covariances[sessions == "0train"])))
+        np.testing.assert_allclose(calls[1]["X_test"][12:], whiten(second, riemannian_mean(second)))
+        # The within-subject models train on the first session only.
+        self.assertEqual(len(calls[4]["X_train"]), 12)
+        self.assertTrue((rows["rotation_determinant_min"].abs() > 0.99).all())
+        self.assertTrue((rows["rotation_orthogonality_error"] < 1e-8).all())
+
+
+class ProcrustesSummaryTests(unittest.TestCase):
+    def test_summary_has_one_block_per_variant_and_the_bias(self):
+        rows = []
+        for variant in merge_results.PROCRUSTES_VARIANTS:
+            for subject in (1, 2):
+                for seed, share in ((42, 0.6), (0, 0.2)):
+                    rows.append({"variant": variant, "test_subject": subject, "network_seed": seed,
+                                 **{column: 0.7 for column in merge_results.LOSO_COLUMNS},
+                                 "spdnet_right_hand_share": share, "mdm_right_hand_share": 0.5})
+        table = merge_results.summarise_procrustes(pd.DataFrame(rows))
+        self.assertEqual(len(table), len(merge_results.PROCRUSTES_VARIANTS) * 3)
+        overall = table[(table["variant"] == "within_subject") & (table["test_subject"] == "all")].iloc[0]
+        self.assertAlmostEqual(overall["spdnet_bias"], 0.2)
+        self.assertAlmostEqual(overall["mdm_bias"], 0.0)
+
+
 if __name__ == "__main__":
     unittest.main()

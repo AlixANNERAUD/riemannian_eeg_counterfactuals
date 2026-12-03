@@ -585,6 +585,60 @@ def merge_unbalanced(rows: pd.DataFrame, recentred: pd.DataFrame | None) -> dict
 
 
 # ---------------------------------------------------------------------------
+# Job 10: Riemannian Procrustes analysis
+# ---------------------------------------------------------------------------
+
+PROCRUSTES_VARIANTS = ("raw_second_session", "recentred_calibration", "recentred_unsupervised",
+                       "stretched_calibration", "stretched_unsupervised", "rotated_calibration",
+                       "rotated_unsupervised", "within_subject")
+
+
+def summarise_procrustes(rows: pd.DataFrame) -> pd.DataFrame:
+    """Per variant: mean over the seeds for each test subject, then ``all``; with the class bias."""
+    tables = []
+    for variant in PROCRUSTES_VARIANTS:
+        selected = rows[rows["variant"] == variant]
+        if selected.empty:
+            continue
+        table = summarise_leave_one_subject_out(selected)
+        for model in MODELS:
+            bias = (selected[f"{model}_right_hand_share"] - 0.5).abs()
+            per_subject = bias.groupby(selected["test_subject"]).mean()
+            table[f"{model}_bias"] = list(per_subject.values) + [bias.mean()]
+            table[f"{model}_balanced_accuracy_std"] = list(
+                selected.groupby("test_subject")[f"{model}_balanced_accuracy"].std().values) + [
+                selected.groupby("network_seed")[f"{model}_balanced_accuracy"].mean().std()]
+        table.insert(0, "variant", variant)
+        tables.append(table)
+    return pd.concat(tables, ignore_index=True)
+
+
+def compare_procrustes_with_job_five(rows: pd.DataFrame, recentred: pd.DataFrame | None) -> float:
+    """Largest difference of ``raw_second_session`` and ``recentred_calibration`` with job 5."""
+    if recentred is None:
+        return np.nan
+    largest = 0.0
+    for variant in ("raw_second_session", "recentred_calibration"):
+        joined = rows[rows["variant"] == variant].merge(
+            recentred[recentred["variant"] == variant], on=["test_subject", "network_seed"],
+            suffixes=("", "_job_five"))
+        if joined.empty:
+            return np.nan
+        for column in LOSO_COLUMNS:
+            largest = max(largest, float((joined[column] - joined[f"{column}_job_five"]).abs().max()))
+    return largest
+
+
+def merge_procrustes(rows: pd.DataFrame, recentred: pd.DataFrame | None) -> dict[str, pd.DataFrame]:
+    difference = compare_procrustes_with_job_five(rows, recentred)
+    print(f"procrustes-alignment: largest difference with job 5: {difference}")
+    return {
+        "procrustes_alignment_runs.csv": rows,
+        "procrustes_alignment_summary.csv": summarise_procrustes(rows),
+    }
+
+
+# ---------------------------------------------------------------------------
 # Provenance
 # ---------------------------------------------------------------------------
 
@@ -639,6 +693,8 @@ def merge_all(results_directory) -> tuple[dict[str, pd.DataFrame], dict]:
         tables.update(merge_minimum_margin(loaded["mdm-minimum-margin"]))
     if loaded["unbalanced-recentring"] is not None:
         tables.update(merge_unbalanced(loaded["unbalanced-recentring"], recentred))
+    if loaded["procrustes-alignment"] is not None:
+        tables.update(merge_procrustes(loaded["procrustes-alignment"], recentred))
     for job, entry in manifest.items():
         entry["outputs"] = sorted(name for name in tables if _output_job(name) == job)
     return tables, manifest
@@ -654,6 +710,7 @@ _OUTPUT_PREFIXES = {
     "spdnet_rank_two_": "spdnet-rank-two",
     "spdnet_axis_optimisation_": "spdnet-axis-optimisation",
     "unbalanced_recentring_": "unbalanced-recentring",
+    "procrustes_alignment_": "procrustes-alignment",
     "mdm_minimum_margin_": "mdm-minimum-margin",
 }
 
