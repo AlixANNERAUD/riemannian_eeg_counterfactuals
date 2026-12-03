@@ -815,8 +815,17 @@ def summarise_spdnet_axes(trials: pd.DataFrame) -> list[dict]:
 
 
 def axis_accuracies(trials: pd.DataFrame) -> pd.DataFrame:
-    """Accuracy of the cross and within models, and the number of trials kept, per task and protocol."""
-    keys = [key for key in ("test_subject", "network_seed", "protocol", "session") if key in trials.columns]
+    """Accuracy of the cross and within models, and the number of trials kept, per within-subject model.
+
+    ``within_model`` is ``split_0``, or ``trained_on_<session>`` for the
+    ``other_session`` protocol (the session that is not the session of the trials).
+    """
+    sessions = sorted(trials["session"].unique())
+    other = {session: next((name for name in sessions if name != session), session) for session in sessions}
+    within_model = np.where(trials["protocol"] == "split_0", "split_0",
+                            "trained_on_" + trials["session"].map(other))
+    trials = trials.assign(within_model=within_model)
+    keys = [key for key in ("test_subject", "network_seed", "protocol", "within_model") if key in trials.columns]
     return trials.groupby(keys).agg(cross_accuracy=("cross_accuracy", "first"),
                                     within_accuracy=("within_accuracy", "first"),
                                     protocol_trials=("protocol_trials", "first"),

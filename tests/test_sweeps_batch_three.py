@@ -397,6 +397,10 @@ class MdmAxesJobTests(unittest.TestCase):
         self.assertTrue(0 <= row["cosine_pattern_shuffled_median"] <= 1)
         self.assertNotIn("cross_pattern", tables["cross_subject_axes_mdm_trials.csv.gz"].columns)
         self.assertEqual(len(tables["cross_subject_axes_mdm_patterns.csv.gz"]), len(trials))
+        # One accuracy row per within-subject model: two session models and the split model.
+        accuracy = tables["cross_subject_axes_mdm_accuracy.csv"]
+        self.assertEqual(sorted(accuracy["within_model"]), ["split_0", "trained_on_0train", "trained_on_1test"])
+        self.assertEqual(accuracy["both_correct_trials"].sum(), len(trials))
 
 
 class ShuffledCosineTests(unittest.TestCase):
