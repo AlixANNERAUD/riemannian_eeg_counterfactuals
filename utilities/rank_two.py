@@ -272,18 +272,21 @@ def top_electrodes(profile, channel_names, count: int = 4) -> tuple[list, float]
 
 
 # ---------------------------------------------------------------------------
-# 5. Independent check of a counterfactual
+# 5. Checks of a counterfactual
 # ---------------------------------------------------------------------------
 
 def verify_counterfactual(
     C, counterfactual, target, predict_function, *, budget: float, expected_rank: int,
     reported_distance: float, tolerance: float = 1e-6,
 ) -> dict:
-    """Check a counterfactual with computations that the ray search does not use.
+    """Check a counterfactual after the ray search.
 
-    ``predict_function(matrix)`` returns the predicted class of one matrix. The
-    caller must build it from an independent code path (for example the
-    pyRiemann MDM, or a forward pass of the network).
+    The SPD, rank and distance checks use computations that the ray search does
+    not use. ``predict_function(matrix)`` returns the predicted class of one
+    matrix. The ``flipped`` check is independent only if the caller builds this
+    function from another code path than the search (for example the original
+    float32 network). With the model and the matrix of the search, it only
+    confirms the search.
 
     Checks, each a boolean in the result:
 
