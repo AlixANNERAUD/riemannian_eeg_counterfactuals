@@ -518,6 +518,73 @@ def merge_minimum_margin(trials: pd.DataFrame) -> dict[str, pd.DataFrame]:
 
 
 # ---------------------------------------------------------------------------
+# Job 9: recentring with unbalanced test classes
+# ---------------------------------------------------------------------------
+
+UNBALANCED_VARIANTS = ("raw_all_trials", "unsupervised_all_trials", "calibration_full_second_session",
+                       "raw_all_sessions", "unsupervised_all_sessions", "raw_second_session",
+                       "unsupervised_second_session", "calibration_second_session")
+# Rows of job 9 on the complete test sets, and the rows of job 5 that they repeat.
+UNBALANCED_REPEATS = {"raw_all_trials": "raw_all", "unsupervised_all_trials": "recentred_unsupervised",
+                      "calibration_full_second_session": "recentred_calibration"}
+MODELS = ("spdnet", "mdm")
+
+
+def share_label(value) -> str:
+    """``all`` for the complete test sets (no requested share), else the share (``0.25``)."""
+    return "all" if pd.isna(value) else f"{float(value):g}"
+
+
+def summarise_unbalanced(rows: pd.DataFrame) -> list[dict]:
+    """One row per variant and requested share: means over subjects, seeds and draws."""
+    summary = []
+    for (variant, share), group in rows.groupby(["variant", rows["requested_share"].map(share_label)], sort=False):
+        row = {"variant": variant, "requested_share": share, "runs": len(group),
+               "test_trials": int(group["test_trials"].iloc[0]),
+               "test_right_hand_share_mean": group["test_right_hand_share"].mean(),
+               "recentring_mean_distance_mean": group["recentring_mean_distance"].mean()}
+        for model in MODELS:
+            predicted = group[f"{model}_right_hand_share"]
+            bias = predicted - group["test_right_hand_share"]
+            row.update({
+                f"{model}_accuracy": group[f"{model}_accuracy"].mean(),
+                f"{model}_balanced_accuracy": group[f"{model}_balanced_accuracy"].mean(),
+                f"{model}_balanced_accuracy_std": group[f"{model}_balanced_accuracy"].std(),
+                f"{model}_right_hand_share": predicted.mean(),
+                f"{model}_share_error": bias.mean(),
+                f"{model}_absolute_share_error": bias.abs().mean(),
+            })
+        summary.append(row)
+    order = {variant: position for position, variant in enumerate(UNBALANCED_VARIANTS)}
+    return sorted(summary, key=lambda row: (order.get(row["variant"], len(order)), row["requested_share"]))
+
+
+def compare_unbalanced_with_job_five(rows: pd.DataFrame, recentred: pd.DataFrame | None) -> float:
+    """Largest difference between the complete-set rows of job 9 and the rows of job 5 they repeat."""
+    if recentred is None:
+        return np.nan
+    largest = 0.0
+    for variant, original in UNBALANCED_REPEATS.items():
+        joined = rows[rows["variant"] == variant].merge(
+            recentred[recentred["variant"] == original], on=["test_subject", "network_seed"],
+            suffixes=("", "_job_five"))
+        if joined.empty:
+            return np.nan
+        for column in LOSO_COLUMNS:
+            largest = max(largest, float((joined[column] - joined[f"{column}_job_five"]).abs().max()))
+    return largest
+
+
+def merge_unbalanced(rows: pd.DataFrame, recentred: pd.DataFrame | None) -> dict[str, pd.DataFrame]:
+    difference = compare_unbalanced_with_job_five(rows, recentred)
+    print(f"unbalanced-recentring: largest difference of the complete test sets with job 5: {difference}")
+    return {
+        "unbalanced_recentring_runs.csv.gz": rows,
+        "unbalanced_recentring_summary.csv": with_scopes(rows, summarise_unbalanced, by="test_subject"),
+    }
+
+
+# ---------------------------------------------------------------------------
 # Provenance
 # ---------------------------------------------------------------------------
 
@@ -570,6 +637,8 @@ def merge_all(results_directory) -> tuple[dict[str, pd.DataFrame], dict]:
         tables.update(merge_axis_optimisation(loaded["spdnet-axis-optimisation"]))
     if loaded["mdm-minimum-margin"] is not None:
         tables.update(merge_minimum_margin(loaded["mdm-minimum-margin"]))
+    if loaded["unbalanced-recentring"] is not None:
+        tables.update(merge_unbalanced(loaded["unbalanced-recentring"], recentred))
     for job, entry in manifest.items():
         entry["outputs"] = sorted(name for name in tables if _output_job(name) == job)
     return tables, manifest
@@ -584,6 +653,7 @@ _OUTPUT_PREFIXES = {
     "leave_one_subject_out": "leave-one-subject-out",
     "spdnet_rank_two_": "spdnet-rank-two",
     "spdnet_axis_optimisation_": "spdnet-axis-optimisation",
+    "unbalanced_recentring_": "unbalanced-recentring",
     "mdm_minimum_margin_": "mdm-minimum-margin",
 }
 

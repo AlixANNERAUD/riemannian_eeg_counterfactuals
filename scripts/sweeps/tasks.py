@@ -59,6 +59,11 @@ JOBS = {
         "parameters": {"subject": SUBJECTS, "split_seed": tuple(range(10)),
                        "minimum_margin": (0.0, 0.05, 0.1, 0.25, 0.5)},
     },
+    # Batch 3.
+    "unbalanced-recentring": {
+        "module": "scripts.sweeps.unbalanced_recentring",
+        "parameters": {"test_subject": SUBJECTS, "network_seed": (42, 0, 1)},
+    },
 }
 
 _FILE_NAME_LABELS = {
