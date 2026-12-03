@@ -63,6 +63,17 @@ sbatch --job-name=sweeps-batch-3-control --time=03:00:00 scripts/sweeps/slurm/sw
 
 Run on 3 December 2026 with commit `eb26163`, Slurm job 3418157. All 27 tasks completed without errors in 36 seconds of wall-clock time. The merge of all jobs gives the same files as before for every earlier table, except `unbalanced_recentring_summary.csv` (the standard deviation of the MDM, section 9), `manifest.json` (the new job) and `mdm_minimum_margin_summary.csv` (kept with its committed digits, see above).
 
+Batch 4 (sections 14 to 16) uses the same script and allocation:
+
+```bash
+sbatch --job-name=sweeps-batch-4 --time=03:00:00 scripts/sweeps/slurm/sweep_jobs.sbatch \
+    spdnet-margin-limit procrustes-alignment-riemann mdm-margin-limit
+sbatch --dependency=afterany:<first job> --job-name=sweeps-batch-4-resume --time=02:00:00 \
+    scripts/sweeps/slurm/sweep_jobs.sbatch spdnet-margin-limit procrustes-alignment-riemann mdm-margin-limit
+```
+
+Run on 3 December 2026 with commit `8893769`, Slurm job 3418206. All 252 tasks completed without errors in 6 minutes 12 seconds of wall-clock time. The chained job 3418207 found no pending task. The merge (commit `da486af`) gives the same files as before for every earlier table, except `manifest.json` (the new jobs) and `mdm_minimum_margin_summary.csv` (kept with its committed digits, see above).
+
 Provenance: each result row of batch 2 has the columns `job` and `commit`. The code on the cluster is a copy without the git history, so the commit comes from the file `sweep-commit` at the repository root (see `code_commit` in `scripts/sweeps/common.py`). `merge_results` writes `manifest.json`: for each job, the tasks with a result, the number of rows, the commits found in the rows (`not recorded` for batch 1) and the merged tables. Large trial tables of batch 2 are gzip files (`*.csv.gz`); pandas reads them directly.
 
 Reproducibility: the re-merge of batch 1 gives the same files. The merge with batch 3 gives the same files for batches 1 and 2, except `mdm_minimum_margin_summary.csv`: its committed version has 17 significant digits instead of the 8 of `merge_results` (same values to 1e-7 relative), and it was kept. The batch 2 jobs train the networks of batch 1 again with the same seeds and threads, and they give the same results: the `raw_all` rows of section 5 are equal to job 4, and the first-axis distance of section 6 is equal to job 3 on all 6032 trials (the `|cos|` on the 4894 trials where job 3 defines it).
@@ -85,6 +96,9 @@ Seeds and splits (`scripts/sweeps/tasks.py`):
 | `cross-subject-axes-mdm` | 9 left-out subjects | 9 |
 | `cross-subject-axes-spdnet` | 9 left-out subjects x network seeds 42, 0, 1 | 27 |
 | `within-subject-recentred` | 9 left-out subjects x network seeds 42, 0, 1 | 27 |
+| `mdm-margin-limit` | 9 subjects x 80/20 splits 0-9 | 90 |
+| `procrustes-alignment-riemann` | 9 left-out subjects x network seeds 42, 0, 1 | 27 |
+| `spdnet-margin-limit` | 9 subjects x 80/20 splits 0-4 x network seeds 42, 0, 1 | 135 |
 
 The network seed goes to both `build_spdnet` and `train_spdnet`, as in notebooks 06 and 07. Seed 42 is the seed of the notebooks. The random rank-one directions use seed 0 in every task, as in the notebooks.
 
@@ -373,7 +387,7 @@ Both sessions, 160 test trials, same runs:
 
 Riemannian Procrustes analysis (RPA, Rodrigues et al., 2019) in three steps, for each training subject (a source) and for the left-out subject (the target): recentring (as section 5), stretching (C -> C^p, so that the mean squared AIRM distance to the identity becomes 1), and rotation (C -> R C Rᵀ of each source, R orthogonal, so that the class means of the source come close to the class means of the target). The rotation uses `pyriemann.transfer.TLRotate` (pyRiemann 0.12, default settings: Euclidean distance between class means, equal class weights). pyRiemann 0.12 has no `TLStretch`; its stretching class is `TLScale`. The job computes the recentring and the stretching directly, with the same definitions.
 
-Metric of the rotation. In pyRiemann 0.12, the class means of each domain are Riemannian means (`metric="riemann"`). The loss of `TLRotate` is the sum over the classes of the squared distance between a target class mean and the rotated source class mean. The distance is set by the option `metric` (`"euclid"` or `"riemann"`), and its default is `"euclid"`: the Frobenius distance, which is not the AIRM distance. The documentation of pyRiemann says that this problem was first defined in Eq. (35) of Rodrigues et al., and it does not say which distance this equation uses. This job uses the default. The option `"riemann"` was not run, so the rotation of this job can differ from the rotation of the paper if the paper uses the AIRM distance.
+Metric of the rotation. In pyRiemann 0.12, the class means of each domain are Riemannian means (`metric="riemann"`). The loss of `TLRotate` compares each target class mean with the rotated source class mean (section 15 gives the details of the source code). The distance is set by the option `metric` (`"euclid"` or `"riemann"`), and its default is `"euclid"`: the Frobenius distance, which is not the AIRM distance. The documentation of pyRiemann says that this problem was first defined in Eq. (35) of Rodrigues et al., and it does not say which distance this equation uses. This job uses the default. Job 16 (section 15) runs the option `"riemann"`.
 
 Target labels: only the first session of the left-out subject (144 trials) has known labels, and only the rotation uses them. Every variant classifies the second session (144 trials). Sources use all 288 trials of each training subject. Same networks, seeds and settings as section 5.
 
@@ -491,7 +505,7 @@ Reach kappa with the 5x budget, per subject:
 | kappa 0.5 | 75.3 % | 0 % | 94.5 % | 0 % | 0 % | 0 % | 0 % | 88.0 % | 96.7 % |
 
 - kappa 0.25 is reachable for 77.0 % of the trials with a 5x budget, at a median of 0.91 times the distance to the opposite centre. The trials that need more than the 1x budget (1551 at 5x) reach it at a median of 1.25 times this distance. kappa 0.5 is reachable for 46.4 % of the trials, at a median of 1.30 times this distance: further than the opposite class centre.
-- The gain from 3x to 5x is small (+4.8 points for kappa 0.25, +5.9 points for kappa 0.5), and subjects 2 and 5 never reach kappa 0.25 within a 5x budget. A probable reason (derivation, not measured by the job): along a rank-one ray, only one eigenvalue of M^-1/2 C(r) M^-1/2 tends to infinity (or to 0 for a negative sign), so each AIRM distance to a centre grows like r plus a bounded term, and the margin tends to a finite limit. A kappa above the largest margin of the ray is not reachable with any budget. The subjects that never reach kappa 0.5 (2, 4, 5, 6, 7) are the subjects with the smallest initial margin (association): their median `initial_margin` is -0.046 to -0.079, against -0.225 to -0.541 for subjects 1, 3, 8 and 9. The margin of a trial starts close to 0, and the budget (distance to the opposite centre) is short for these subjects.
+- The gain from 3x to 5x is small (+4.8 points for kappa 0.25, +5.9 points for kappa 0.5), and subjects 2 and 5 never reach kappa 0.25 within a 5x budget. The reason is the limit of the margin along a rank-one ray: section 14 derives it and measures it. Each AIRM distance to a centre grows like r plus a bounded term, so the margin tends to a finite limit, and a kappa above the supremum of the margin of the ray is not reachable with any budget. For subjects 2 and 5, no rank-one axis found reaches 0.25. The subjects that never reach kappa 0.5 (2, 4, 5, 6, 7) are the subjects with the smallest initial margin (association): their median `initial_margin` is -0.046 to -0.079, against -0.225 to -0.541 for subjects 1, 3, 8 and 9. The margin of a trial starts close to 0, and the budget (distance to the opposite centre) is short for these subjects.
 - The optimisation gain grows with kappa and with the budget: the optimised axis is 22.8 % shorter than the gradient axis in median for kappa 0.5 with the 5x budget (1779 trials where both axes reach kappa; both axes always fail on the same trials).
 - The counterfactuals stay far from the floor (kappa - initial margin) / 2: 7.5 to 9.6 times in median.
 - Precision: with larger budgets, more counterfactuals fail the check of pyRiemann (`optimised_verified`: 45.7 % against 46.4 % found for kappa 0.5 at 5x; 785 gradient-axis and 136 optimised-axis counterfactuals in total). 737 of the 785 gradient-axis cases and all 136 optimised-axis cases have a pyRiemann margin equal to kappa at the stored precision (8 significant digits): the search places the counterfactual on the threshold, and the strict test `margin > kappa` fails by a tie. The 48 other gradient-axis cases have a margin 1e-9 to 4.5e-6 below kappa. Each of them is predicted as the target class. 72 % of the 785 gradient-axis cases have a negative sign (50 % of all rows): a probable reason is that the matrix C(r) approaches a singular matrix, and the two margin computations then differ at the level of the search tolerance. The flip rates of the table count the counterfactuals found by the search.
@@ -552,11 +566,151 @@ Same question, protocols and mapping as section 12, for the SPDNet (seeds 42, 0,
 - The sign agreement of the first axes depends on the subject (0 % for subjects 3, 7 and 9, 94 % for subject 8), as the order of the two axes in section 6.
 - With the MDM (section 12), the two models agree for 5 of 9 subjects. With the SPDNet, they do not agree beyond the common part of the patterns. The rank-one explanation of a trial by the SPDNet changes with the training set (other subjects or the subject itself), as it changes with the network seed (section 3). The job does not show which explanation is the better one.
 
+## 14. Limit of the MDM margin along a rank-one ray (`mdm_margin_limit_*`)
+
+Question: is the MDM margin bounded along a rank-one ray, and which minimum margins kappa can a rank-one ray reach with any budget? Same MDM, splits, trials (3830) and budget as sections 1, 8 and 11.
+
+Derivation (`utilities/rank_one_margin_limit.py`, checked by the unit tests). Notation: C is the trial, u a unit axis in the whitened coordinates of C, s = +1 or -1 the sign, C(r) = C^1/2 exp(s r u uᵀ) C^1/2 the rank-one ray (r is the AIRM distance to C), M a class centre and K = M^-1/2 C^1/2.
+
+1. d(C(r), M) = ||log(K exp(s r u uᵀ) Kᵀ)||. The norm of a matrix logarithm does not change when the matrix is inverted. With J = K for s = +1 and J = K^-ᵀ = M^1/2 C^-1/2 for s = -1, d(C(r), M) = ||log A(r)|| with A(r) = J exp(r u uᵀ) Jᵀ for both signs.
+2. A(r) = J Jᵀ + (e^r - 1) (J u)(J u)ᵀ is a rank-one update. One eigenvalue grows like e^r ||J u||^2. By interlacing, the other n - 1 eigenvalues converge to the non-zero eigenvalues of A(infinity)^-1 = J^-ᵀ (I - u uᵀ) J^-1, inverted. det A(r) = e^r det(J Jᵀ) gives the logarithm of the growing eigenvalue without any loss of precision: l_1 = log det(J Jᵀ) + r + sum_{i>=2} log nu_i, with nu_i the other eigenvalues of A(r)^-1 = J^-ᵀ (I - u uᵀ) J^-1 + e^-r J^-ᵀ u uᵀ J^-1. The job evaluates the margin with this formula at every r (up to r = 10^4 times the budget); it agrees with `MDM.transform` on the matrix C(20) to 1.8e-4 (see below).
+3. l_1 = r + log ||J u||^2 + O(e^-r), and the sum D^2 of the squared logarithms of the other n - 1 eigenvalues converges. So d(C(r), M) = sqrt((r + log ||J u||^2)^2 + D^2) + O(e^-r) = r + log ||J u||^2 + D^2 / (2 r) + O(1 / r^2).
+4. The margin d(C(r), M_current) - d(C(r), M_target) therefore tends to
+
+   L(u, s) = log( uᵀ Q_current u / uᵀ Q_target u ),   Q = J_Mᵀ J_M = C^(s/2) M^(-s) C^(s/2),
+
+   that is Q = C^1/2 M^-1 C^1/2 for s = +1 and Q = C^-1/2 M C^-1/2 for s = -1. With the pattern v = C^1/2 u (s = +1) or the filter w = C^-1/2 u (s = -1): L = log(vᵀ M_current^-1 v / vᵀ M_target^-1 v) or L = log(wᵀ M_current w / wᵀ M_target w). The margin approaches L like (D_current^2 - D_target^2) / (2 r): slowly, and from above when D_current > D_target, so the margin can be above its limit at a finite r.
+5. L is the logarithm of a generalised Rayleigh quotient, so its maximum over all unit axes is the logarithm of the largest generalised eigenvalue of (Q_current, Q_target), which is an eigenvalue of M_target^s M_current^-s. It does not depend on the trial. Let gamma_1 <= ... <= gamma_n be the eigenvalues of M_current^-1/2 M_target M_current^-1/2. The largest limit is log gamma_n for s = +1 (increase the power where the target centre has the largest power ratio to the current centre) and -log gamma_1 for s = -1. The larger of the two is max_i |log gamma_i|, the Thompson distance between the centres.
+6. For comparison, the triangle inequality gives margin(X) <= d(M_current, M_target) = sqrt(sum_i log^2 gamma_i) for every SPD matrix X, of any rank, and X = M_target reaches this bound.
+
+Columns of the job, for the gradient axis and for the axis optimised for kappa = 0 (section 8; its flip distance and the gradient-axis flip distance are equal to job 8 on all 3830 trials, difference 0):
+
+- `<axis>_limit`, `<axis>_limit_correction` ((D_current^2 - D_target^2) / 2), `<axis>_margin_at_<r>` for r = 20, 50, 100, 1000, and `<axis>_margin_at_20_pyriemann` (the same margin from the matrix C(20) and `MDM.transform`);
+- `<axis>_supremum` over r >= 0 (grid of 400 points r = budget x t / (1 - t), t in [0, 1 - 10^-4], then a bounded scalar search around the best point; the supremum is the limit when no finite r is above it, and then `<axis>_supremum_distance` is `inf`);
+- `<axis>_crossing_<kappa>`: first r where the margin is above kappa, with any budget (`inf` when the supremum is at most kappa);
+- `best_limit_positive`, `best_limit_negative` (step 5), `centre_distance`, `centre_thompson_distance`;
+- `ascent_<start>_*`: gradient ascent of the supremum on the unit sphere (`maximise_supremum`, the descent loop of `utilities/rank_one_optimization.py`, at most 100 accepted steps, sign fixed) from the gradient axis and from the closed-form best axis of each sign. `best_supremum` is the largest supremum found. The problem is not concave, so `best_supremum` is a lower bound of the largest margin of all rank-one rays, not a proven maximum.
+
+Tables: `mdm_margin_limit_trials.csv.gz` (one row per trial), `mdm_margin_limit_summary.csv` (per scope), `mdm_margin_limit_centres.csv` (per subject, split and target class), `mdm_margin_limit_agreement.csv` (prediction against section 11).
+
+Numerical checks (3830 trials):
+
+- The margin approaches the limit like 1 / r, as derived: the largest |margin(1000) - L| is 0.0045. The correction term has the sign that makes the margin approach from above on 7.1 % of the trials (`gradient_limit_correction > 0`).
+- The stable formula and `MDM.transform` on C(20) agree to 8e-8 in median for s = +1 and 5e-6 for s = -1 (gradient axis), at most 1.3e-4 for the gradient axis and 1.8e-4 for the optimised axis. For s = -1, C(20) has one eigenvalue about e^-20 times smaller than the others. A probable reason for the difference is the precision of the direct computation (not tested). The unit tests compare both computations to 1e-8 up to r = 12 on random matrices.
+
+Results (3830 trials; "reach" means supremum > kappa, so some finite r has a margin above kappa):
+
+| | Gradient axis | Optimised axis (kappa 0) | Best rank-one axis found |
+|---|---|---|---|
+| Limit L, median (q1-q3) | 0.521 (0.271-0.705) | 0.579 (0.283-0.785) | |
+| Supremum, median (q1-q3) | 0.521 (0.271-0.705) | 0.579 (0.283-0.785) | 0.603 (0.295-0.838) |
+| Supremum above the limit (reached at a finite r) | 7.1 % | 7.8 % | |
+| Reach kappa 0.1 with any budget | 100 % | 100 % | 100 % |
+| Reach kappa 0.25 with any budget | 80.5 % | 82.6 % | 84.0 % |
+| Reach kappa 0.5 with any budget | 50.7 % | 51.7 % | 52.4 % |
+
+For comparison: the best closed-form limit max(`best_limit_positive`, `best_limit_negative`) (the Thompson distance between the centres) is above 0.25 for 84.0 % and above 0.5 for 52.4 % of the trials. The AIRM distance between the centres, the bound for a change of any rank, is above 0.25 for 100 % and above 0.5 for 80.4 % of the trials.
+
+- The limit is positive for every trial and both axes: every trial reaches kappa = 0 and 0.1 along its gradient axis with a large enough budget.
+- The supremum is almost always the limit. On the 7.1 % of the trials where it is reached at a finite r (272 trials), it is above the limit by 0.0004 in median, at a median distance of 19.6 times the budget. So the supremum and the limit lead to the same predictions in practice.
+- The best axis found is the closed-form best axis, or very close to it. The ascent from the closed-form axes stops at once (`stationary` for all 3830 trials of both signs, gain at most 0.0009). The best supremum found is at most 0.041 above the best limit (median 0), and it is above the Thompson distance on 10.3 % of the trials. The ascent from the gradient axis reaches the best limit of its own sign (median difference 0), but the sign of the gradient axis is the sign of the best limit on 90.9 % of the trials only (66 % for subject 3, 78 % for subject 2). The best supremum is 1.115 times the gradient-axis supremum in median (minimum 1.015, maximum 2.48).
+
+Prediction against measurement (`mdm_margin_limit_agreement.csv`, gradient axis, 3830 trials). Predicted: the first crossing of kappa is within the budget multiplier of section 11. Measured: the search of section 11 reaches kappa.
+
+| kappa | Any budget (predicted) | 1x (predicted / measured) | 2x | 3x | 5x | Largest distance difference |
+|---|---|---|---|---|---|---|
+| 0.1 | 3830 | 3128 / 3128 | 3695 / 3695 | 3775 / 3775 | 3807 / 3807 | 2.3e-6 |
+| 0.25 | 3085 | 1398 / 1398 | 2486 / 2486 | 2767 / 2767 | 2949 / 2949 | 1.2e-5 |
+| 0.5 | 1940 | 174 / 174 | 1138 / 1138 | 1554 / 1554 | 1779 / 1779 | 2.2e-5 |
+
+- The prediction and the measurement agree on every trial for every kappa and budget (the same trials, not only the same counts), and the distances agree to 2.2e-5. So the grid search of section 11 misses no crossing.
+- With any budget, the gradient axis reaches kappa 0.25 for 80.5 % of the trials (77.0 % with the 5x budget) and kappa 0.5 for 50.7 % (46.4 % with 5x). The remaining trials need more than 5 budgets: 136 trials for kappa 0.25 (median 8.0 budgets, maximum 2438) and 161 for kappa 0.5 (median 7.1, maximum 234).
+
+Per subject (Thompson and AIRM distances between the centres: range over the 10 splits and the two target classes):
+
+| Subject | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+|---|---|---|---|---|---|---|---|---|---|
+| Trials | 481 | 303 | 529 | 420 | 310 | 386 | 403 | 548 | 450 |
+| Thompson distance between the centres | 0.60-0.71 | 0.14-0.20 | 0.80-0.85 | 0.25-0.30 | 0.17-0.21 | 0.30-0.39 | 0.34-0.40 | 0.80-0.89 | 0.97-1.06 |
+| AIRM distance between the centres | 0.93-1.01 | 0.33-0.43 | 1.37-1.48 | 0.49-0.55 | 0.35-0.40 | 0.52-0.70 | 0.56-0.62 | 1.32-1.42 | 1.51-1.70 |
+| Largest best supremum | 0.709 | 0.198 | 0.869 | 0.299 | 0.210 | 0.392 | 0.399 | 0.891 | 1.062 |
+| Gradient axis reaches 0.25, any budget | 100 % | 0 % | 100 % | 71.2 % | 0 % | 97.4 % | 99.8 % | 100 % | 100 % |
+| The same, measured with 5x (section 11) | 99.8 % | 0 % | 100 % | 47.9 % | 0 % | 88.9 % | 98.8 % | 100 % | 100 % |
+| Best axis reaches 0.25 | 100 % | 0 % | 100 % | 100 % | 0 % | 100 % | 100 % | 100 % | 100 % |
+| Gradient axis reaches 0.5, any budget | 88.6 % | 0 % | 100 % | 0 % | 0 % | 0 % | 0 % | 97.8 % | 99.8 % |
+| Best axis reaches 0.5 | 100 % | 0 % | 100 % | 0 % | 0 % | 0 % | 0 % | 100 % | 100 % |
+
+- Subjects 2 and 5 never reach kappa 0.25 because their two class centres are close. The largest limit of any rank-one ray is the Thompson distance between the centres (step 5), and it is at most 0.198 (subject 2) and 0.208 (subject 5) for all 10 splits. The largest supremum found over all axes is 0.198 and 0.210. The limit bound is exact. The statement about the supremum rests on the ascent, which finds a local maximum only. Why the centres of these subjects are close (weak class separation of their EEG) is not tested. The triangle inequality also bounds `|initial_margin|` by the AIRM distance between the centres, so close centres and the small initial margins of section 11 go together (association); the job does not separate the two.
+- A change of higher rank can reach more: the AIRM distance between the centres (0.33-0.43 for subject 2, 0.35-0.40 for subject 5) is above 0.25, and the target centre itself reaches it. For kappa 0.5, the AIRM distance is below 0.5 for subjects 2 and 5 in every split, so no counterfactual of any rank reaches 0.5 for them. For subjects 4, 6 and 7, the AIRM distance is above 0.5 in some or all splits, but no rank-one ray found reaches 0.5.
+- The best limit of a trial does not depend on the trial: it depends only on the model and the target class (step 5). The trial decides the crossing distance and how close its gradient axis comes to the best limit (median 0.90 of it), not the best margin that a rank-one ray can reach.
+
+## 15. Riemannian Procrustes rotation with the AIRM distance (`procrustes_alignment_riemann_*`)
+
+Job 16 repeats the two rotated variants of section 10 with `TLRotate(metric="riemann")`. Same subjects, seeds, networks, sources, calibration set and test set. Variants `rotated_riemann_calibration` and `rotated_riemann_unsupervised`.
+
+What `metric` changes in pyRiemann 0.12 (source code of `pyriemann/transfer/_estimators.py` and `pyriemann/optimization/grassmann.py`):
+
+- The class means of each domain are Riemannian means for both metrics (`gmean(..., metric="riemann")`).
+- For each source, `_get_rotation_manifold` minimises over the orthogonal matrices Q the loss sum_k w_k delta(M_target_k, Q M_source_k Qᵀ), with delta the Frobenius distance (`"euclid"`) or the AIRM distance (`"riemann"`). The docstring writes delta^2, but `_loss` calls `distance(..., squared=False)`, so the line search compares sums of distances. The gradient (`_grad`) is the gradient of the sum of squared distances: -4 (X - Q Y Qᵀ) Q Y (Frobenius) or 4 log(X^-1 Q Y Qᵀ) Q (AIRM, computed with `np.linalg.eig` of a non-symmetric matrix, so the result can be complex). The AIRM gradient formula is correct for the squared distance (checked by hand).
+- The start point is the best of the per-class closed-form solutions (Bhatia and Congedo), the same for both metrics. The descent (Riemannian gradient on the orthogonal group, QR retraction, Armijo line search) runs twice, from a start with determinant +1 and from a start with determinant -1, and the result with the smaller loss is kept. It stops when the step is below `tol_step` = 1e-9 or after `maxiter` = 10000 iterations.
+
+Rotation columns (one row per run): `rotation_<metric>_distance_mean`, `_determinant_min`, `_determinant_max`, `_orthogonality_error`, `_airm_loss` and `_frobenius_loss` (mean over the 8 sources of the sum over the classes of the squared distance between the target class mean and the rotated source class mean), `_warnings` (number of "Convergence not reached" warnings) and `_imaginary_max`, for `euclid` (computed again, without training) and `riemann`; `rotation_difference_mean` (mean of ||R_riemann - R_euclid||_F over the sources). Tables: `procrustes_alignment_riemann_runs.csv` (54 rows), `procrustes_alignment_riemann_summary.csv`, `procrustes_alignment_riemann_comparisons.csv` (subject-level comparisons of `scripts/sweeps/subject_comparison.py`).
+
+Rotations (27 runs):
+
+- Every minimisation stops at the 10000 iterations for both metrics: 16 warnings per run (8 sources x 2 starts). The step never falls below 1e-9.
+- Both metrics give the same loss. The AIRM loss of the Riemannian rotation is lower by at most 1.1e-7 relative (0 for 3 of 9 subjects), and the Frobenius loss differs by at most 8.7e-8 relative. The mean AIRM loss is 0.0324 for both.
+- The rotations are different, except for subjects 5 and 9: `rotation_difference_mean` is 0.0003 and 0.0006 for them, and 0.61 to 3.27 for the 7 other subjects. Different rotations with the same loss mean that the loss has several minimisers of equal value. A probable reason (not tested): the loss only constrains how Q acts on the two class means, and the class means after recentring and stretching are close to each other.
+- Determinants: the minimum is -1 and the maximum is +1 in every run, for both metrics. Each run mixes rotations and reflections. The imaginary part of the Riemannian rotations is at most 9.5e-18. All rotations are orthogonal to 1.1e-15.
+
+Balanced accuracy of the second session, subject level (mean of the 3 seeds; 9 subjects; bootstrap 95 % interval of the mean difference, 10000 resamples, seed 0; differences in points):
+
+| A minus B | Model | A | B | Mean difference (95 % interval) | Subjects with A better / worse | Without subject 7 | Runs with A better |
+|---|---|---|---|---|---|---|---|
+| `rotated_riemann_calibration` minus `rotated_calibration` | SPDNet | 72.6 % | 73.4 % | -0.9 (-2.1 to +0.6) | 2 / 6 | -0.6 | 6 of 27 |
+| `rotated_riemann_calibration` minus `rotated_calibration` | MDM | 71.4 % | 71.4 % | 0.0 | 0 / 0 | 0.0 | 0 of 9 |
+| `rotated_riemann_unsupervised` minus `rotated_unsupervised` | SPDNet | 78.0 % | 77.9 % | +0.1 (-0.7 to +0.9) | 4 / 3 | +0.1 | 9 of 27 |
+| `rotated_riemann_unsupervised` minus `rotated_unsupervised` | MDM | 78.2 % | 78.2 % | 0.0 | 0 / 0 | 0.0 | 0 of 9 |
+| `rotated_riemann_unsupervised` minus `within_subject_recentred` | SPDNet | 78.0 % | 81.6 % | -3.6 (-8.2 to +0.3) | 2 / 7 | -2.5 | 7 of 27 |
+| `rotated_riemann_unsupervised` minus `within_subject_recentred` | MDM | 78.2 % | 76.9 % | +1.4 (-0.3 to +3.5) | 5 / 3 | +1.0 | 5 of 9 |
+| `rotated_riemann_unsupervised` minus `within_subject_stretched` | SPDNet | 78.0 % | 81.5 % | -3.6 (-7.2 to -0.5) | 2 / 7 | -2.8 | 6 of 27 |
+| `rotated_riemann_unsupervised` minus `within_subject_stretched` | MDM | 78.2 % | 76.9 % | +1.3 (-0.4 to +3.4) | 5 / 3 | +0.9 | 5 of 9 |
+| `rotated_riemann_unsupervised` minus `within_subject` | SPDNet | 78.0 % | 74.3 % | +3.6 (-2.1 to +9.6) | 6 / 2 | +1.4 | 18 of 27 |
+| `rotated_riemann_unsupervised` minus `within_subject` | MDM | 78.2 % | 73.1 % | +5.1 (+0.9 to +10.0) | 7 / 2 | +3.0 | 7 of 9 |
+| `rotated_riemann_calibration` minus `within_subject` | SPDNet | 72.6 % | 74.3 % | -1.8 (-8.0 to +4.8) | 4 / 5 | -4.2 | 9 of 27 |
+| `rotated_riemann_calibration` minus `within_subject` | MDM | 71.4 % | 73.1 % | -1.8 (-4.2 to +0.2) | 3 / 6 | -2.1 | 3 of 9 |
+
+- The MDM gives the same balanced accuracy with both rotations in all 27 runs (difference 0 for every subject).
+- The SPDNet changes by up to 6.3 points in one run (calibration) and 3.5 points (unsupervised), but the subject-level differences are small and their intervals include 0: -0.9 points (calibration) and +0.1 point (unsupervised). With equal losses, these changes come from the choice between equivalent rotations and from the training of the network, not from a better alignment.
+- The conclusions of the control of section 10 do not change with the AIRM distance: the within-subject SPDNet aligned by its own statistics stays better than the best rotated cross-subject variant (-3.6 points, better for 2 of 9 subjects), and for the MDM the two are not different (+1.4 points, interval -0.3 to +3.5).
+
+## 16. SPDNet margin along rank-one and rank-two rays at large distances (`spdnet_margin_limit_*`)
+
+Question: is the SPDNet margin bounded along the rank-one and rank-two directions of section 6, so that a minimum margin is out of reach? Same networks, splits, trials (6032) and budget as section 6. The initial margin, the first eigenvalue and the budget are equal to job 6 on all 6032 trials (difference 0). The SPDNet margin is a difference of logits: its values cannot be compared with the AIRM margin of the MDM.
+
+Directions (unit norm, so r is the AIRM distance to the trial): `first_axis` (sign(lambda_1) u_1 u_1ᵀ), `second_axis` (sign(lambda_2) u_2 u_2ᵀ) and `rank_two` ((lambda_1 u_1 u_1ᵀ + lambda_2 u_2 u_2ᵀ) / sqrt(lambda_1^2 + lambda_2^2)). Expected behaviour (derivation in `scripts/sweeps/spdnet_margin_limit.py`): an axis with a positive weight a gives one eigenvalue of C(r) that grows like e^(a r). The BiMap layer W^T C(r) W and the batch normalisation (a congruence in evaluation mode) keep one growing eigenvalue, LogEig turns it into a term a r p pᵀ, and the linear layer gives a margin that becomes linear in r. An axis with a negative weight makes an eigenvalue of C(r) tend to 0, but W^T C(r) W stays positive definite, so the margin tends to the margin of the limit matrix C - v vᵀ. For the rank-two direction with opposite signs, the slope is the weight of the positive axis times the slope of that axis alone.
+
+Columns: margins at 1, 2 and 5 budgets and at r = 5, 10, 15, 20; for a growing direction, `slope` = (m(20) - m(15)) / 5, `slope_previous` = (m(15) - m(10)) / 5 and `intercept`; for a converging direction, margins at r = 50 and 100 and `limit` (margin of the limit matrix); `supremum` (`inf` for a positive slope). Growing directions are not evaluated above r = 20: e^r makes the small eigenvalues of W^T C(r) W inaccurate in float64. Tables: `spdnet_margin_limit_trials.csv.gz`, `spdnet_margin_limit_summary.csv`.
+
+| 6032 trials | First axis | Second axis | Rank two |
+|---|---|---|---|
+| Growing (positive weight) | 3051 | 2970 | 5982 |
+| Of these, positive slope | 3051 (100 %) | 2970 (100 %) | 5982 (100 %) |
+| Slope, median (q1-q3) | 4.26 (3.59-4.74) | 3.80 (3.24-4.11) | 2.76 (2.41-3.20) |
+| Converging (negative weight) | 2981 | 3062 | 50 |
+| Limit, median (q1-q3) | 26.1 (22.5-29.3) | 23.3 (20.3-25.9) | 40.1 (37.8-42.2) |
+| Margin at 1x budget, median | 9.44 | 8.17 | 13.7 |
+
+- No minimum margin is out of reach for the SPDNet. The margin grows without bound along every growing direction: the slope is positive on every trial, and the slopes over [10, 15] and [15, 20] differ by at most 0.04 % for the single axes. Along every converging direction, the margin tends to a positive limit (100 % of the trials), at a median of 10.6 (first axis) and 9.1 (second axis) times the initial `|margin|` (median initial margin -2.48). The margin at the 1x budget is 36 % (first axis) and 35 % (second axis) of this limit in median.
+- 99.2 % of the trials have at least one unbounded direction among the three. The two axes have opposite signs on 98.5 % of the trials (section 6), so one of them grows. The 50 other trials have two negative eigenvalues: every direction converges, to a limit of 40.1 in median for the rank-two direction.
+- The rank-two slope is the predicted slope (weight of the positive axis times the slope of that axis) to 0.05 % on all 5943 trials with opposite signs (ratio 1.000005 to 1.000542). This checks the derivation. The rank-two slope over [10, 15] differs from the slope over [15, 20] by more than 1 % on 2019 trials. A probable reason (not tested): the shrinking axis converges with the rate e^(-|a| r), with a weight |a| below 1, so its effect is not negligible at r = 10.
+- Difference with the MDM: the AIRM distance to a centre grows like r for every rank-one ray, so the MDM margin, a difference of two distances, stays bounded. The SPDNet logits are linear in the matrix logarithm after the BiMap and batch-normalisation layers, so a growing eigenvalue gives a linear term with a slope set by the linear layer. The observed slopes are all positive, so the network gets more confident without limit when the power along the growing axis increases. This is a property of the trained networks, measured up to r = 20 and derived beyond, not of all SPDNets.
+
 ## Deviations from the notebooks
 
 - The notebooks run 80/20 splits and folds of one subject in memory. The sweeps compute the covariances of the 9 subjects once (`prepare_covariances`, same loading and estimator as notebook 06) and read them from one file. The sanity checks show identical results.
 - Every SPDNet trains on the CPU with 2 threads. Notebooks 06 and 07 also ran on the CPU with the same PyTorch version, and the seed 42 results are identical.
 - Notebook 07 also tests a 3x budget and an iterative variant. The sweep runs only the 1x budget.
 - The leave-one-subject-out job uses the cross-subject network of notebook 06 (seed 42, 0 and 1), not the `channels=[4, 4]` setting of the reference repository.
-- The rotation of section 10 uses the default of `pyriemann.transfer.TLRotate`: the Euclidean distance between class means. The documentation of pyRiemann does not say which distance Rodrigues et al. use, so a deviation from the paper is possible. The option `metric="riemann"` was not run.
+- The rotation of section 10 uses the default of `pyriemann.transfer.TLRotate`: the Euclidean distance between class means. The documentation of pyRiemann does not say which distance Rodrigues et al. use, so a deviation from the paper is possible. Section 15 runs `metric="riemann"`: the rotations have the same loss and the accuracies are not different.
 - The SPDNet rank-one search of section 7 refines the bracket of the flip with batches of 16 points instead of a bisection, so that each batch is one forward pass of the network. The rule is the same (upper end of a bracket of at most the tolerance), and the unit tests compare it with the ray search of notebook 07.
