@@ -1,4 +1,32 @@
 {
+  "cross-subject-axes-mdm": {
+    "commits": {
+      "2b9fce689d237f1a305f093720a3801885778904": 1814
+    },
+    "outputs": [
+      "cross_subject_axes_mdm_accuracy.csv",
+      "cross_subject_axes_mdm_patterns.csv.gz",
+      "cross_subject_axes_mdm_summary.csv",
+      "cross_subject_axes_mdm_trials.csv.gz"
+    ],
+    "rows": 1814,
+    "tasks": 9,
+    "tasks_with_result": 9
+  },
+  "cross-subject-axes-spdnet": {
+    "commits": {
+      "e347295e3c98b522b40dff409bc769545ac0757b": 5277
+    },
+    "outputs": [
+      "cross_subject_axes_spdnet_accuracy.csv",
+      "cross_subject_axes_spdnet_patterns.csv.gz",
+      "cross_subject_axes_spdnet_summary.csv",
+      "cross_subject_axes_spdnet_trials.csv.gz"
+    ],
+    "rows": 5277,
+    "tasks": 27,
+    "tasks_with_result": 27
+  },
   "leave-one-subject-out": {
     "commits": {
       "not recorded": 27
@@ -46,6 +74,30 @@
     "rows": 19150,
     "tasks": 450,
     "tasks_with_result": 450
+  },
+  "mdm-minimum-margin-budget": {
+    "commits": {
+      "2b9fce689d237f1a305f093720a3801885778904": 45960
+    },
+    "outputs": [
+      "mdm_minimum_margin_budget_summary.csv",
+      "mdm_minimum_margin_budget_trials.csv.gz"
+    ],
+    "rows": 45960,
+    "tasks": 1080,
+    "tasks_with_result": 1080
+  },
+  "procrustes-alignment": {
+    "commits": {
+      "2b9fce689d237f1a305f093720a3801885778904": 216
+    },
+    "outputs": [
+      "procrustes_alignment_runs.csv",
+      "procrustes_alignment_summary.csv"
+    ],
+    "rows": 216,
+    "tasks": 27,
+    "tasks_with_result": 27
   },
   "spdnet-axis-optimisation": {
     "commits": {
@@ -98,5 +150,17 @@
     "rows": 6032,
     "tasks": 135,
     "tasks_with_result": 135
+  },
+  "unbalanced-recentring": {
+    "commits": {
+      "2b9fce689d237f1a305f093720a3801885778904": 6831
+    },
+    "outputs": [
+      "unbalanced_recentring_runs.csv.gz",
+      "unbalanced_recentring_summary.csv"
+    ],
+    "rows": 6831,
+    "tasks": 27,
+    "tasks_with_result": 27
   }
 }
