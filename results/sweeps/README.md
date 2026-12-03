@@ -40,9 +40,23 @@ sbatch --dependency=afterany:<first job> --job-name=sweeps-batch-2-resume --time
 
 Run on 3 December 2026 with commit `a3b8d55`, Slurm job 3417950. All 747 tasks completed without errors in 6 minutes 22 seconds of wall-clock time. The chained job 3417951 found no pending task.
 
+Batch 3 (sections 9 to 13) uses the same script and allocation (192 tasks of 2 cores on 2 nodes):
+
+```bash
+sbatch --job-name=sweeps-batch-3 --time=02:00:00 scripts/sweeps/slurm/sweep_jobs.sbatch \
+    procrustes-alignment unbalanced-recentring cross-subject-axes-spdnet cross-subject-axes-mdm \
+    mdm-minimum-margin-budget
+sbatch --dependency=afterany:<first job> --job-name=sweeps-batch-3-resume --time=01:30:00 \
+    scripts/sweeps/slurm/sweep_jobs.sbatch \
+    procrustes-alignment unbalanced-recentring cross-subject-axes-spdnet cross-subject-axes-mdm \
+    mdm-minimum-margin-budget
+```
+
+Run on 3 December 2026 with commit `2b9fce6`, Slurm job 3418074. All 1170 tasks completed without errors in 8 minutes 20 seconds of wall-clock time. The chained job 3418075 found no pending task. Job 13 (`cross-subject-axes-spdnet`) was then computed again with commit `e347295`, which also writes the patterns of the positive and negative axes (Slurm job 3418114, one node, 27 tasks, 2 minutes 41 seconds). The first results of job 13 are kept on the cluster in `sweep-results-superseded-cross-subject-axes-spdnet-2b9fce6`. The merged tables use the second run only.
+
 Provenance: each result row of batch 2 has the columns `job` and `commit`. The code on the cluster is a copy without the git history, so the commit comes from the file `sweep-commit` at the repository root (see `code_commit` in `scripts/sweeps/common.py`). `merge_results` writes `manifest.json`: for each job, the tasks with a result, the number of rows, the commits found in the rows (`not recorded` for batch 1) and the merged tables. Large trial tables of batch 2 are gzip files (`*.csv.gz`); pandas reads them directly.
 
-Reproducibility: the re-merge of batch 1 gives the same files. The batch 2 jobs train the networks of batch 1 again with the same seeds and threads, and they give the same results: the `raw_all` rows of section 5 are equal to job 4, and the first-axis distance of section 6 is equal to job 3 on all 6032 trials (the `|cos|` on the 4894 trials where job 3 defines it).
+Reproducibility: the re-merge of batch 1 gives the same files. The merge with batch 3 gives the same files for batches 1 and 2, except `mdm_minimum_margin_summary.csv`: its committed version has 17 significant digits instead of the 8 of `merge_results` (same values to 1e-7 relative), and it was kept. The batch 2 jobs train the networks of batch 1 again with the same seeds and threads, and they give the same results: the `raw_all` rows of section 5 are equal to job 4, and the first-axis distance of section 6 is equal to job 3 on all 6032 trials (the `|cos|` on the 4894 trials where job 3 defines it).
 
 Seeds and splits (`scripts/sweeps/tasks.py`):
 
@@ -56,6 +70,11 @@ Seeds and splits (`scripts/sweeps/tasks.py`):
 | `spdnet-rank-two` | 9 subjects x 80/20 splits 0-4 x network seeds 42, 0, 1 | 135 |
 | `spdnet-axis-optimisation` | 9 subjects x 80/20 splits 0-4 x network seeds 42, 0, 1 | 135 |
 | `mdm-minimum-margin` | 9 subjects x 80/20 splits 0-9 x kappa 0, 0.05, 0.1, 0.25, 0.5 | 450 |
+| `unbalanced-recentring` | 9 left-out subjects x network seeds 42, 0, 1 (5 shares x 10 draws inside each task) | 27 |
+| `procrustes-alignment` | 9 left-out subjects x network seeds 42, 0, 1 | 27 |
+| `mdm-minimum-margin-budget` | 9 subjects x 80/20 splits 0-9 x kappa 0.1, 0.25, 0.5 x budget multipliers 1, 2, 3, 5 | 1080 |
+| `cross-subject-axes-mdm` | 9 left-out subjects | 9 |
+| `cross-subject-axes-spdnet` | 9 left-out subjects x network seeds 42, 0, 1 | 27 |
 
 The network seed goes to both `build_spdnet` and `train_spdnet`, as in notebooks 06 and 07. Seed 42 is the seed of the notebooks. The random rank-one directions use seed 0 in every task, as in the notebooks.
 
@@ -298,6 +317,187 @@ Two probabilities at each counterfactual, to compare a probability threshold wit
 - The optimisation gain grows with kappa: 1 % at kappa 0 (as in notebook 08), 3 % at kappa 0.1, 5 % at kappa 0.25 and 8 % at kappa 0.5 (median, trials where both axes flip). Both axes fail on the same trials, so the ratio uses only the trials where both flip.
 - A margin threshold and a `predict_proba` threshold are not equivalent: at the same kappa = 0.25, the probability of the counterfactuals goes from 0.76 to 0.89 (5 %-95 %), because d_current + d_target changes from trial to trial (median 6.35 for kappa = 0.25). With the linear softmax, the threshold sigmoid(kappa) is the same for all trials, but it stays close to 0.5 (0.56 for kappa = 0.25).
 - Precision: the search places the counterfactual within 1e-9 of the threshold. For 7 gradient-axis and 8 optimised counterfactuals of 12020 each, the margin computed again by pyRiemann is at most 3e-12 below or equal to kappa, so `<axis>_verified` is false. The flip rates of the table count the counterfactuals found by the search.
+
+## 9. Recentring with unbalanced test classes (`unbalanced_recentring_*`)
+
+Section 5 tests every model on sets with 50 % of each class, and the unsupervised recentring uses the mean of these balanced sets. This job changes the class shares of the test sets. Same models, seeds and settings as section 5: one raw and one recentred model per left-out subject and network seed. The training sets do not depend on the test sets, so each model is trained once and classifies every test set of its task.
+
+Test sets: for each right-hand share 0.1, 0.25, 0.5, 0.75 and 0.9, 10 random draws without replacement, with the generator `default_rng([test_subject, share index, draw])`. The draws are the same for the 3 network seeds. Two test sets per draw:
+
+- all sessions: 160 trials from both sessions (16 right-hand and 144 left-hand trials for the share 0.1);
+- second session: 80 trials of the second session (8 and 72 for the share 0.1).
+
+These are the largest sizes that 144 trials per class (72 per class and session) allow for the share 0.9, so all shares have the same number of test trials. Variants: `raw_*` (no recentring), `unsupervised_*` (the test set is whitened by its own Riemannian mean), `calibration_second_session` (the second-session set is whitened by the mean of the complete first session, 144 trials with 50 % of each class).
+
+- `unbalanced_recentring_runs.csv.gz`: one row per left-out subject, network seed, variant, share and draw (6831 rows). `test_right_hand_share` is the true share; `recentring_mean_distance` is the AIRM distance between the whitening mean and the mean of all 288 trials of the subject. Three variants repeat section 5 on the complete test sets (`raw_all_trials`, `unsupervised_all_trials`, `calibration_full_second_session`, `draw` = -1): their values are equal to section 5 for all 27 runs.
+- `unbalanced_recentring_summary.csv`: means per variant and share over the subjects, seeds and draws (`all`, 270 runs per cell), and per subject. `<model>_share_error` is the mean of predicted minus true right-hand share.
+
+Second session, 80 test trials, mean over 270 runs (9 subjects x 3 seeds x 10 draws). Balanced accuracy (BA), accuracy (Acc) and predicted right-hand share (Pred):
+
+| True right-hand share | 0.1 | 0.25 | 0.5 | 0.75 | 0.9 |
+|---|---|---|---|---|---|
+| SPDNet, raw: BA / Acc / Pred | 65.9 / 69.7 / 0.33 | 66.0 / 68.2 / 0.38 | 66.5 / 66.5 / 0.45 | 66.1 / 63.7 / 0.53 | 65.8 / 62.2 / 0.58 |
+| SPDNet, unsupervised: BA / Acc / Pred | 68.4 / 55.2 / 0.52 | 70.5 / 65.3 / 0.50 | 73.4 / 73.4 / 0.51 | 71.4 / 67.3 / 0.53 | 69.1 / 58.9 / 0.53 |
+| SPDNet, calibration: BA / Acc / Pred | 68.4 / 61.8 / 0.44 | 68.3 / 64.0 / 0.49 | 68.4 / 68.4 / 0.58 | 67.7 / 71.7 / 0.67 | 68.7 / 74.6 / 0.72 |
+| MDM, raw: BA / Acc / Pred | 60.1 / 65.5 / 0.35 | 59.7 / 63.1 / 0.38 | 59.6 / 59.6 / 0.43 | 59.9 / 56.3 / 0.48 | 59.6 / 54.1 / 0.51 |
+| MDM, unsupervised: BA / Acc / Pred | 69.6 / 58.7 / 0.48 | 70.5 / 66.9 / 0.47 | 71.6 / 71.6 / 0.49 | 70.7 / 65.6 / 0.50 | 68.4 / 56.1 / 0.49 |
+| MDM, calibration: BA / Acc / Pred | 66.9 / 64.6 / 0.39 | 65.6 / 64.7 / 0.44 | 66.2 / 66.2 / 0.52 | 65.8 / 66.7 / 0.60 | 65.8 / 67.4 / 0.65 |
+
+Both sessions, 160 test trials, same runs:
+
+| True right-hand share | 0.1 | 0.25 | 0.5 | 0.75 | 0.9 |
+|---|---|---|---|---|---|
+| SPDNet, raw: BA / Pred | 65.0 / 0.33 | 64.3 / 0.37 | 64.6 / 0.45 | 65.0 / 0.52 | 65.4 / 0.56 |
+| SPDNet, unsupervised: BA / Acc / Pred | 67.4 / 55.1 / 0.52 | 68.8 / 63.8 / 0.51 | 70.9 / 70.9 / 0.52 | 70.1 / 66.2 / 0.52 | 68.0 / 57.8 / 0.52 |
+| MDM, raw: BA / Pred | 57.3 / 0.35 | 57.7 / 0.37 | 57.3 / 0.41 | 57.2 / 0.45 | 58.0 / 0.47 |
+| MDM, unsupervised: BA / Acc / Pred | 67.3 / 57.6 / 0.48 | 68.4 / 64.3 / 0.49 | 69.8 / 69.8 / 0.50 | 69.5 / 65.0 / 0.51 | 68.7 / 57.3 / 0.51 |
+| AIRM distance, unbalanced mean to subject mean | 0.345 | 0.251 | 0.137 | 0.247 | 0.343 |
+
+- With unsupervised recentring, the predicted right-hand share stays between 0.46 and 0.53 for every true share from 0.1 to 0.9 (both models, both test sets). Recentring by the mean of the test set makes the predictions balanced, whatever the true classes. The removal of the bias in section 5 is therefore at least partly this mechanical effect: on a balanced test set, balanced predictions are correct. It is not a proof that the shift between subjects is removed.
+- The cost appears in the accuracy: the SPDNet goes from 73.4 % (share 0.5) to 55.2 % (share 0.1) and 58.9 % (share 0.9) on the second session. The balanced accuracy drops less (73.4 % to 68.4 % and 69.1 %). The whitening mean of an unbalanced set is further from the mean of the subject: AIRM distance 0.345 for the shares 0.1 and 0.9, 0.137 for the share 0.5 (all sessions, 160 trials).
+- Calibration recentring (balanced first-session mean) keeps the information of the classes: its predicted share follows the true share (SPDNet 0.44 to 0.72, MDM 0.39 to 0.65), and its balanced accuracy does not depend on the share (SPDNet 67.7-68.7 %, MDM 65.6-66.9 %). It keeps the bias of section 5 at the share 0.5 (0.58 and 0.52 instead of 0.5).
+- Paired by subject, seed, share and draw (270 pairs per share), the balanced accuracy of unsupervised minus calibration recentring on the same second-session sets is, for the SPDNet, +0.0, +2.2, +5.0, +3.7 and +0.4 points for the shares 0.1 to 0.9 (unsupervised better in 50 %, 60 %, 71 %, 63 % and 47 % of the pairs). For the MDM it is +2.7, +4.8, +5.3, +4.9 and +2.6 points. The MDM does not depend on the network seed, so each MDM pair appears 3 times (90 distinct pairs per share). The advantage of the unsupervised mean is largest for balanced sets and small at the shares 0.1 and 0.9.
+- Both recentrings keep a higher balanced accuracy than no recentring at every share (paired MDM gain of unsupervised recentring on all sessions: +10.0 to +12.5 points; SPDNet: +2.5 to +6.3 points). This is an association over 9 subjects. The data do not show which part comes from the shift between subjects and which part from the balance of the predictions.
+
+## 10. Riemannian Procrustes analysis (`procrustes_alignment_*`)
+
+Riemannian Procrustes analysis (RPA, Rodrigues et al., 2019) in three steps, for each training subject (a source) and for the left-out subject (the target): recentring (as section 5), stretching (C -> C^p, so that the mean squared AIRM distance to the identity becomes 1), and rotation (C -> R C Rᵀ of each source, R orthogonal, so that the class means of the source come close to the class means of the target). The rotation uses `pyriemann.transfer.TLRotate` (pyRiemann 0.12, default settings: Euclidean distance between class means, equal class weights). pyRiemann 0.12 has no `TLStretch`; its stretching class is `TLScale`. The job computes the recentring and the stretching directly, with the same definitions.
+
+Target labels: only the first session of the left-out subject (144 trials) has known labels, and only the rotation uses them. Every variant classifies the second session (144 trials). Sources use all 288 trials of each training subject. Same networks, seeds and settings as section 5.
+
+| Variant | Training set | Second session aligned with |
+|---|---|---|
+| `raw_second_session` | 8 raw subjects | nothing (section 5) |
+| `recentred_calibration` | 8 recentred subjects | first-session mean (section 5) |
+| `recentred_unsupervised` | 8 recentred subjects | its own mean |
+| `stretched_calibration` | 8 recentred and stretched subjects | first-session mean and dispersion |
+| `stretched_unsupervised` | 8 recentred and stretched subjects | its own mean and dispersion |
+| `rotated_calibration` | 8 recentred, stretched, rotated subjects | first-session mean and dispersion |
+| `rotated_unsupervised` | 8 recentred, stretched, rotated subjects | its own mean and dispersion |
+| `within_subject` | the 144 raw first-session trials of the left-out subject | nothing |
+
+- `procrustes_alignment_runs.csv`: one row per left-out subject, network seed and variant (216 rows). Also the dispersions (`source_dispersion_mean`, `target_first_dispersion`, `target_second_dispersion`), `rotation_distance_mean` (mean of the Frobenius norm of R - I), `rotation_determinant_min` and `session_mean_distance` (AIRM distance between the means of the two sessions). The rows `raw_second_session` and `recentred_calibration` are equal to section 5 for all 27 runs.
+- `procrustes_alignment_summary.csv`: mean over the 3 seeds per variant and left-out subject, then `all`. `<model>_bias` is the mean of `|right_hand_share - 0.5|`.
+
+Balanced accuracy of the second session (each test set has 72 trials per class, so the accuracy is the same), mean over 3 seeds:
+
+| Left-out subject | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | Mean | Bias |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| SPDNet, raw | 78.7 % | 53.7 % | 79.4 % | 56.9 % | 52.8 % | 59.7 % | 63.9 % | 84.7 % | 64.1 % | 66.0 % | 0.227 |
+| SPDNet, recentred, calibration | 77.5 % | 49.8 % | 71.5 % | 67.4 % | 65.0 % | 63.9 % | 63.7 % | 86.6 % | 67.6 % | 68.1 % | 0.184 |
+| SPDNet, recentred, unsupervised | 84.0 % | 46.8 % | 92.8 % | 72.5 % | 65.7 % | 64.1 % | 66.2 % | 87.0 % | 72.7 % | 72.4 % | 0.026 |
+| SPDNet, stretched, calibration | 72.2 % | 50.9 % | 74.3 % | 64.1 % | 64.8 % | 68.3 % | 62.5 % | 83.8 % | 71.5 % | 68.1 % | 0.171 |
+| SPDNet, stretched, unsupervised | 85.6 % | 49.5 % | 95.8 % | 73.1 % | 65.5 % | 66.4 % | 64.8 % | 89.1 % | 74.5 % | 73.8 % | 0.027 |
+| SPDNet, rotated, calibration | 81.5 % | 54.2 % | 91.0 % | 57.2 % | 51.9 % | 68.8 % | 74.1 % | 94.9 % | 87.3 % | 73.4 % | 0.148 |
+| SPDNet, rotated, unsupervised | 88.9 % | 56.7 % | 97.0 % | 78.9 % | 49.1 % | 71.3 % | 74.8 % | 94.9 % | 89.4 % | **77.9 %** | 0.038 |
+| SPDNet, within subject | 81.9 % | 53.7 % | 94.0 % | 72.9 % | 62.3 % | 71.5 % | 53.2 % | 95.8 % | 83.6 % | 74.3 % | 0.174 |
+| MDM, raw | 56.2 % | 49.3 % | 78.5 % | 66.7 % | 50.0 % | 50.0 % | 67.4 % | 68.8 % | 51.4 % | 59.8 % | 0.359 |
+| MDM, recentred, calibration | 64.6 % | 52.1 % | 70.1 % | 70.1 % | 64.6 % | 64.6 % | 56.9 % | 71.5 % | 78.5 % | 65.9 % | 0.194 |
+| MDM, recentred, unsupervised | 72.2 % | 52.8 % | 83.3 % | 70.1 % | 60.4 % | 69.4 % | 69.4 % | 86.8 % | 78.5 % | 71.5 % | 0.032 |
+| MDM, stretched, calibration | 65.3 % | 51.4 % | 70.8 % | 70.8 % | 64.6 % | 66.7 % | 58.3 % | 73.6 % | 78.5 % | 66.7 % | 0.196 |
+| MDM, stretched, unsupervised | 72.9 % | 52.1 % | 84.0 % | 71.5 % | 63.2 % | 68.1 % | 72.2 % | 87.5 % | 79.9 % | 72.4 % | 0.034 |
+| MDM, rotated, calibration | 73.6 % | 56.9 % | 81.2 % | 71.5 % | 51.4 % | 73.6 % | 52.1 % | 92.4 % | 89.6 % | 71.4 % | 0.166 |
+| MDM, rotated, unsupervised | 90.3 % | 59.0 % | 95.1 % | 79.9 % | 49.3 % | 72.9 % | 72.9 % | 95.1 % | 89.6 % | **78.2 %** | 0.023 |
+| MDM, within subject | 83.3 % | 55.6 % | 86.1 % | 72.2 % | 53.5 % | 71.5 % | 51.4 % | 93.8 % | 91.0 % | 73.2 % | 0.137 |
+
+The standard deviation of the SPDNet mean over the 3 seeds is 0.35 point for `rotated_unsupervised` and 1.1 points or less for every variant. The MDM does not depend on the seed: its paired counts below are per subject (9).
+
+- Rotation is the step that helps most. Paired over the 27 runs (SPDNet) or the 9 subjects (MDM), `rotated_unsupervised` minus `recentred_unsupervised`: +5.5 points for the SPDNet (better in 24 of 27 runs), +6.8 points for the MDM (better for 8 of 9 subjects). `rotated_calibration` minus `recentred_calibration`: +5.3 points (20 of 27 runs) and +5.5 points (7 of 9 subjects).
+- Stretching alone changes little: +1.4 points (SPDNet, unsupervised, 22 of 27 runs) and -0.05 point (SPDNet, calibration, 10 better and 13 worse of 27).
+- With rotation and unsupervised alignment of the second session, both cross-subject models are better than the within-subject models trained on the 144 labelled first-session trials: SPDNet 77.9 % against 74.3 % (19 of 27 runs better, mean +3.6 points), MDM 78.2 % against 73.2 % (7 of 9 subjects better, mean +5.1 points). Subject 5 is the exception for the rotated variants (49-52 %, below the recentred variants at 60-66 %).
+- Alignment of the second session by its own statistics is better than by the first-session statistics for every step (for example recentred: SPDNet +4.3 points, better in 18 and worse in 4 of 27 runs). The AIRM distance between the means of the two sessions is 2.30 in mean (1.45-3.61): the first-session mean does not remove the shift between the sessions (as in section 5). The unsupervised variants use the mean of a balanced test set, so section 9 applies: part of their gain can be the mechanical balance of the predictions, and their bias is 0.02-0.04 while the calibration variants keep 0.15-0.20.
+- The rotation uses labels of the first session. The alignment of `rotated_unsupervised` assumes that the class structure of the first session (after its own alignment) holds in the second session after its own alignment. The result is consistent with this assumption, but the job does not test it directly.
+- Every rotation matrix of TLRotate is orthogonal to 1e-15, with determinant -1: formally a reflection. R C Rᵀ is still an AIRM isometry. `rotation_distance_mean` is 6.67 in mean (about the value of a random orthogonal matrix of size 22, sqrt(44) = 6.63), so the rotations are large.
+
+## 11. MDM minimum margin with larger budgets (`mdm_minimum_margin_budget_*`)
+
+Same MDM, splits, trials (3830), axes, checks and probabilities as section 8, for kappa 0.1, 0.25 and 0.5, with the search budget multiplied by 1, 2, 3 or 5. The `budget` column stays the 1x budget (AIRM distance to the opposite centre), so `distance / budget` above 1 means a counterfactual further than the opposite centre. The search grid keeps the step of the 1x budget (64 x multiplier + 1 points), so the 1x grid is a subset of every larger grid. The 1x rows are equal to section 8 on all 11490 trials and kappa values (same failures, distance difference 0). For every larger budget, the gradient-axis distance of a trial that flips with the 1x budget is the same as with the 1x budget (difference 0).
+
+- `mdm_minimum_margin_budget_trials.csv.gz`: one row per trial, kappa and multiplier (34470 rows), with the columns of section 8, `search_budget`, `grid_size`, and `<axis>_distance_at_one` (distance with the 1x budget).
+- `mdm_minimum_margin_budget_summary.csv`: one row per scope, kappa and multiplier. `*_flipped` quantiles use only the counterfactuals that reach kappa; `new_flips` counts those that do not reach kappa with the 1x budget.
+
+Optimised axis (the gradient axis has the same flip rate):
+
+| kappa | Budget | Reach kappa | Median distance / 1x budget, trials that reach kappa (q1-q3) | Optimised / gradient axis, median (trials) | `predict_proba`, median (5 %-95 %) |
+|---|---|---|---|---|---|
+| 0.1 | 1x | 81.7 % | 0.538 (0.408-0.673) | 0.969 (3128) | 0.644 (0.612-0.693) |
+| 0.1 | 2x | 96.5 % | 0.583 (0.434-0.771) | 0.961 (3695) | 0.649 (0.614-0.715) |
+| 0.1 | 3x | 98.6 % | 0.589 (0.436-0.789) | 0.960 (3775) | 0.650 (0.614-0.725) |
+| 0.1 | 5x | 99.4 % | 0.591 (0.438-0.796) | 0.959 (3807) | 0.650 (0.614-0.730) |
+| 0.25 | 1x | 36.5 % | 0.666 (0.535-0.766) | 0.949 (1398) | 0.830 (0.763-0.892) |
+| 0.25 | 2x | 64.9 % | 0.827 (0.638-1.085) | 0.912 (2486) | 0.851 (0.774-0.929) |
+| 0.25 | 3x | 72.3 % | 0.870 (0.664-1.191) | 0.900 (2767) | 0.858 (0.776-0.941) |
+| 0.25 | 5x | 77.0 % | 0.906 (0.675-1.272) | 0.893 (2949) | 0.862 (0.777-0.954) |
+| 0.5 | 1x | 4.5 % | 0.789 (0.717-0.861) | 0.921 (174) | 0.974 (0.953-0.987) |
+| 0.5 | 2x | 29.7 % | 1.132 (0.958-1.308) | 0.842 (1138) | 0.982 (0.957-0.997) |
+| 0.5 | 3x | 40.6 % | 1.250 (1.021-1.447) | 0.797 (1554) | 0.986 (0.960-0.998) |
+| 0.5 | 5x | 46.5 % | 1.296 (1.054-1.562) | 0.772 (1779) | 0.988 (0.961-0.999) |
+
+Reach kappa with the 5x budget, per subject:
+
+| Subject | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+|---|---|---|---|---|---|---|---|---|---|
+| kappa 0.25 | 99.8 % | 0 % | 100 % | 47.9 % | 0 % | 88.9 % | 98.8 % | 100 % | 100 % |
+| kappa 0.5 | 75.3 % | 0 % | 94.5 % | 0 % | 0 % | 0 % | 0 % | 88.0 % | 96.7 % |
+
+- kappa 0.25 is reachable for 77.0 % of the trials with a 5x budget, at a median of 0.91 times the distance to the opposite centre. The trials that need more than the 1x budget (1551 at 5x) reach it at a median of 1.25 times this distance. kappa 0.5 is reachable for 46.5 % of the trials, at a median of 1.30 times this distance: further than the opposite class centre.
+- The gain from 3x to 5x is small (+4.8 points for kappa 0.25, +5.9 points for kappa 0.5), and subjects 2 and 5 never reach kappa 0.25. A probable reason (derivation, not measured by the job): along a rank-one ray, only one eigenvalue of M^-1/2 C(r) M^-1/2 tends to infinity (or to 0 for a negative sign), so each AIRM distance to a centre grows like r plus a bounded term, and the margin tends to a finite limit. A kappa above the largest margin of the ray is not reachable with any budget. The subjects that never reach kappa 0.5 (2, 4, 5, 6, 7) are the subjects with the closest class centres in section 1 (association).
+- The optimisation gain grows with kappa and with the budget: the optimised axis is 22.8 % shorter than the gradient axis in median for kappa 0.5 with the 5x budget (1779 trials where both axes reach kappa; both axes always fail on the same trials).
+- The counterfactuals stay far from the floor (kappa - initial margin) / 2: 7.5 to 9.6 times in median.
+- Precision: with larger budgets, more counterfactuals fail the check of pyRiemann (`optimised_verified`: 45.7 % against 46.5 % found for kappa 0.5 at 5x; 785 gradient-axis and 136 optimised-axis counterfactuals in total). Each of them is predicted as the target class, with a pyRiemann margin at most 4.5e-6 below kappa. 72 % of the gradient-axis cases have a negative sign: the matrix C(r) approaches a singular matrix, and the two margin computations differ by more than the search tolerance. The flip rates of the table count the counterfactuals found by the search.
+
+## 12. Rank-one axes of the cross-subject and within-subject MDM (`cross_subject_axes_mdm_*`)
+
+Question: does a model trained on other subjects explain a trial with the same spatial pattern as a model trained on the subject itself?
+
+- Cross-subject model: the recentred leave-one-subject-out MDM of section 5 (unsupervised: the left-out subject is whitened by the mean M of its 288 trials). Its accuracy is equal to section 5 (69.9 % in mean).
+- Within-subject models: `other_session` (the MDM of one session classifies the trials of the other session: every trial has a model that did not see it) and `split_0` (the MDM of section 1, 80/20 split 0, on its test trials; its accuracy is equal to section 1).
+- Trials: the trials that both models classify correctly (same target class): 1510 trials for `other_session`, 304 for `split_0`.
+
+Mapping of the cross-subject axis to the original trial. The cross model sees C~ = M^-1/2 C M^-1/2. Its gradient axis u~ is in the whitened coordinates of C~, and its rank-one ray is C~(r) = C~ + (e^{s r} - 1) v~ v~ᵀ with v~ = C~^1/2 u~. Recentring is a congruence, so the same ray in the sensor space of the original trial is C(r) = M^1/2 C~(r) M^1/2 = C + (e^{s r} - 1) v vᵀ, with the pattern v = M^1/2 C~^1/2 u~. The AIRM distance r is invariant under congruence. In the whitened coordinates of C, the axis is u = Qᵀ u~, with the orthogonal matrix Q = C~^-1/2 M^-1/2 C^1/2 (largest deviation of Q Qᵀ from the identity: 4e-12), and the whole margin gradient maps as Qᵀ G~ Q. The unit tests check the ray mapping, and check the gradient mapping against an MDM whose centres are the cross-subject centres moved back with M^1/2. A rank-one counterfactual of the cross model is therefore a rank-one counterfactual of the original trial, with the same sign and distance. The within-subject pattern is v = C^1/2 u.
+
+- `cross_subject_axes_mdm_trials.csv.gz`: one row per trial and protocol. `cosine_pattern` (`|cos|` of the two patterns v), `cosine_axis` (`|cos|` of the two axes u in the whitened coordinates of C), `cosine_axis_without_mapping` (u~ against u without Q, for comparison only), `same_sign`, `<model>_top_electrode` and `<model>_share_<region>` (share of v^2 in the regions c3: FC3, C5, C3, C1, CP3; c4: FC4, C6, C4, C2, CP4; cz: FC1, FCz, FC2, Cz, CP1, CPz, CP2; other: Fz, P1, Pz, P2, POz), and the transfer distances (below).
+- `cross_subject_axes_mdm_patterns.csv.gz`: the two unit patterns of each trial.
+- `cross_subject_axes_mdm_summary.csv`, `cross_subject_axes_mdm_accuracy.csv`: summaries per protocol and subject; accuracy and kept trials per within-subject model.
+
+Baseline. All the patterns of a subject share a large common part. The shuffled baseline pairs the cross-subject pattern of a trial with the within-subject pattern of another trial of the same subject, protocol and target class (the previous trial of the group). `above_shuffled` is the share of trials whose own `cosine_pattern` is larger than this baseline.
+
+| Protocol | Trials | `cosine_pattern`, median (q1-q3) | Shuffled baseline, median | Above the baseline | Same sign | `cosine_axis`, median | Same top electrode |
+|---|---|---|---|---|---|---|---|
+| `other_session` | 1510 | 0.859 (0.543-0.927) | 0.823 | 56.1 % | 75.7 % | 0.684 | 51.9 % |
+| `split_0` | 304 | 0.884 (0.656-0.944) | 0.838 | 61.5 % | 77.0 % | 0.737 | 53.9 % |
+
+Per left-out subject (`other_session`):
+
+| Subject | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+|---|---|---|---|---|---|---|---|---|---|
+| Trials | 174 | 92 | 205 | 198 | 114 | 165 | 137 | 240 | 185 |
+| `cosine_pattern`, median | 0.24 | 0.87 | 0.54 | 0.90 | 0.44 | 0.94 | 0.85 | 0.88 | 0.92 |
+| Same sign | 0 % | 61 % | 46 % | 100 % | 94 % | 100 % | 100 % | 86 % | 97 % |
+| `cosine_axis`, median | 0.04 | 0.31 | 0.10 | 0.84 | 0.38 | 0.82 | 0.54 | 0.65 | 0.86 |
+
+- For 5 subjects (4, 6, 7, 8, 9), the two models change the trial along similar patterns (median 0.85-0.94) with the same sign (86-100 % of the trials). For subject 1, the two models use opposite signs on every trial and different patterns (median 0.24). Subjects 2 (similar patterns, same sign on 61 %), 3 and 5 (same sign on 94 %, patterns 0.44) are in between.
+- The agreement is mostly a property of the subject and of the two models, not of the trial: the median `cosine_pattern` is only 0.010 above the shuffled baseline (paired), and 56 % of the trials are above it (50 % is chance).
+- The cross-subject pattern is concentrated on the right central region for every subject: mean share of v^2 0.59 in the c4 region, 0.02 in the c3 region, and CP4 is its top electrode on 97 % of the trials. The within-subject pattern has 0.44 (c4) and 0.16 (c3). The cross-subject axis increases this power toward "right hand" (positive eigenvalue on 99.4 % of these trials) and decreases it toward "left hand" (100 %). The pattern v carries the scale of the covariance, so high-variance electrodes have larger shares. These shares describe the patterns, not the sources of the EEG.
+- Transfer: the cross-subject axis (with Qᵀ and its sign) flips the within-subject MDM on 83.8 % of the trials (`other_session`), at a median of 1.51 times the distance of the within model's own gradient axis (1266 trials where both flip). The within-subject axis flips the cross MDM on 72.6 %, at 1.29 times its own axis (1095 trials). The axes are not interchangeable, but they are related.
+
+## 13. Rank-one axes of the cross-subject and within-subject SPDNet (`cross_subject_axes_spdnet_*`)
+
+Same question, protocols and mapping as section 12, for the SPDNet (seeds 42, 0, 1). Cross-subject model: the recentred network of section 5 (accuracy equal to section 5: 71.0 %). Within-subject models: one network per session, applied to the other session (74.3 % and 71.9 %), and the network of section 3 for split 0 and the same seed (76.4 %, equal to section 3). Every network is frozen in float64. Trials that both networks classify correctly: 4405 (`other_session`) and 872 (`split_0`). The SPDNet gradient has two strong axes of opposite signs (section 6), so three axes of each gradient are compared: `first` (largest `|eigenvalue|`), `positive` (largest eigenvalue) and `negative` (smallest eigenvalue). The cross-subject gradient is mapped with Qᵀ G~ Q.
+
+- `cross_subject_axes_spdnet_trials.csv.gz`, `cross_subject_axes_spdnet_patterns.csv.gz` (unit patterns of the three axes of both models), `cross_subject_axes_spdnet_summary.csv`, `cross_subject_axes_spdnet_accuracy.csv`.
+
+| `other_session`, 4405 trials | first axis | positive axis | negative axis |
+|---|---|---|---|
+| `\|cos\|` of the axes u, median | 0.118 | 0.303 | 0.308 |
+| `\|cos\|` of the patterns v, median | 0.540 | 0.532 | 0.553 |
+| Shuffled baseline of the patterns, median | 0.538 | 0.525 | 0.551 |
+| Trials above the baseline | 51.2 % | 50.5 % | 51.7 % |
+| Same top electrode | 8.7 % | 23.2 % | 29.5 % |
+
+- The cross-subject and within-subject SPDNets do not explain a trial along related axes: the strongest axes have a median `|cos|` of 0.12, the same sign on 34.7 % of the trials, and the first within-subject axis has a median projection of 0.37 on the plane of the two strongest cross-subject axes. The pattern cosines (about 0.54) are equal to the shuffled baseline: they measure the common part of the patterns of a subject, not an agreement on the trial. `split_0` gives the same results (872 trials: first-axis `|cos|` 0.085, patterns at the baseline).
+- The sign agreement of the first axes depends on the subject (0 % for subjects 3, 7 and 9, 94 % for subject 8), as the order of the two axes in section 6.
+- With the MDM (section 12), the two models agree for 5 of 9 subjects. With the SPDNet, they do not agree beyond the common part of the patterns. The rank-one explanation of a trial by the SPDNet changes with the training set (other subjects or the subject itself), as it changes with the network seed (section 3). The job does not show which explanation is the better one.
 
 ## Deviations from the notebooks
 
