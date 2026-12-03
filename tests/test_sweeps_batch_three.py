@@ -311,6 +311,72 @@ class ProcrustesJobTests(unittest.TestCase):
         self.assertTrue((rows["rotation_orthogonality_error"] < 1e-8).all())
 
 
+class LabelLeakageTests(unittest.TestCase):
+    """The labels of the second session of the test subject must not change any alignment or prediction."""
+
+    def run_procrustes(self, data):
+        from scripts.sweeps import procrustes_alignment as job
+        calls = []
+        with patch.object(job, "train_and_predict", fake_train_and_predict(calls)):
+            rows = pd.DataFrame(job.compute(data, test_subject=3, network_seed=42))
+        return calls, rows
+
+    def test_procrustes_alignment_and_predictions_do_not_use_second_session_labels(self):
+        data = shifted_subjects()
+        shuffled = dict(data, labels=shuffle_second_session_labels(data, test_subject=3))
+        self.assertTrue(np.any(shuffled["labels"] != data["labels"]))
+        calls, rows = self.run_procrustes(data)
+        shuffled_calls, shuffled_rows = self.run_procrustes(shuffled)
+        self.assertEqual(len(calls), len(shuffled_calls))
+        for call, shuffled_call in zip(calls, shuffled_calls):
+            np.testing.assert_array_equal(call["X_train"], shuffled_call["X_train"])
+            np.testing.assert_array_equal(call["X_test"], shuffled_call["X_test"])
+        # The rotation matrices (summarised in these columns) and the predictions are the same.
+        for column in ("rotation_distance_mean", "rotation_determinant_min", "rotation_orthogonality_error",
+                       "session_mean_distance", "target_first_dispersion", "target_second_dispersion",
+                       "mdm_right_hand_share", "spdnet_right_hand_share"):
+            np.testing.assert_array_equal(rows[column], shuffled_rows[column], err_msg=column)
+        # Only the scores change, because they compare the predictions with the labels.
+        self.assertTrue(np.any(rows["mdm_accuracy"] != shuffled_rows["mdm_accuracy"]))
+
+    def test_the_check_detects_the_labels_that_the_rotation_does_use(self):
+        data = shifted_subjects()
+        labels = data["labels"].copy()
+        first = np.flatnonzero((data["subjects"] == 3) & (data["sessions"] == "0train"))
+        labels[first] = np.where(labels[first] == "left_hand", "right_hand", "left_hand")
+        _, rows = self.run_procrustes(data)
+        _, flipped_rows = self.run_procrustes(dict(data, labels=labels))
+        rotated = rows["variant"].str.startswith("rotated")
+        self.assertFalse(np.allclose(rows.loc[rotated, "rotation_distance_mean"],
+                                     flipped_rows.loc[rotated, "rotation_distance_mean"]))
+
+    def test_unbalanced_recentring_does_not_use_second_session_labels_after_the_draw(self):
+        from scripts.sweeps import unbalanced_recentring as job
+
+        def draw_without_labels(labels, candidates, size, share, rng):
+            return np.sort(rng.choice(np.asarray(candidates), size, replace=False))
+
+        def run(data):
+            calls = []
+            with patch.object(job, "train_and_predict", fake_train_and_predict(calls)), \
+                    patch.object(job, "draw_unbalanced", draw_without_labels), \
+                    patch.object(job, "ALL_SESSIONS_SIZE", 10), patch.object(job, "SECOND_SESSION_SIZE", 6), \
+                    patch.object(job, "DRAWS", 2):
+                return calls, pd.DataFrame(job.compute(data, test_subject=3, network_seed=42))
+
+        data = shifted_subjects()
+        shuffled = dict(data, labels=shuffle_second_session_labels(data, test_subject=3))
+        calls, rows = run(data)
+        shuffled_calls, shuffled_rows = run(shuffled)
+        for call, shuffled_call in zip(calls, shuffled_calls):
+            np.testing.assert_array_equal(call["X_train"], shuffled_call["X_train"])
+            np.testing.assert_array_equal(call["X_test"], shuffled_call["X_test"])
+        for column in ("recentring_mean_distance", "mdm_right_hand_share", "spdnet_right_hand_share"):
+            np.testing.assert_array_equal(rows[column].to_numpy(), shuffled_rows[column].to_numpy(),
+                                          err_msg=column)
+        self.assertTrue(np.any(rows["mdm_accuracy"] != shuffled_rows["mdm_accuracy"]))
+
+
 class ProcrustesSummaryTests(unittest.TestCase):
     def test_summary_has_one_block_per_variant_and_the_bias(self):
         rows = []
