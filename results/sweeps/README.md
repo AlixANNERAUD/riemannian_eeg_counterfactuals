@@ -373,6 +373,8 @@ Both sessions, 160 test trials, same runs:
 
 Riemannian Procrustes analysis (RPA, Rodrigues et al., 2019) in three steps, for each training subject (a source) and for the left-out subject (the target): recentring (as section 5), stretching (C -> C^p, so that the mean squared AIRM distance to the identity becomes 1), and rotation (C -> R C Rᵀ of each source, R orthogonal, so that the class means of the source come close to the class means of the target). The rotation uses `pyriemann.transfer.TLRotate` (pyRiemann 0.12, default settings: Euclidean distance between class means, equal class weights). pyRiemann 0.12 has no `TLStretch`; its stretching class is `TLScale`. The job computes the recentring and the stretching directly, with the same definitions.
 
+Metric of the rotation. In pyRiemann 0.12, the class means of each domain are Riemannian means (`metric="riemann"`). The loss of `TLRotate` is the sum over the classes of the squared distance between a target class mean and the rotated source class mean. The distance is set by the option `metric` (`"euclid"` or `"riemann"`), and its default is `"euclid"`: the Frobenius distance, which is not the AIRM distance. The documentation of pyRiemann says that this problem was first defined in Eq. (35) of Rodrigues et al., and it does not say which distance this equation uses. This job uses the default. The option `"riemann"` was not run, so the rotation of this job can differ from the rotation of the paper if the paper uses the AIRM distance.
+
 Target labels: only the first session of the left-out subject (144 trials) has known labels, and only the rotation uses them. Every variant classifies the second session (144 trials). Sources use all 288 trials of each training subject. Same networks, seeds and settings as section 5.
 
 | Variant | Training set | Second session aligned with |
@@ -385,8 +387,11 @@ Target labels: only the first session of the left-out subject (144 trials) has k
 | `rotated_calibration` | 8 recentred, stretched, rotated subjects | first-session mean and dispersion |
 | `rotated_unsupervised` | 8 recentred, stretched, rotated subjects | its own mean and dispersion |
 | `within_subject` | the 144 raw first-session trials of the left-out subject | nothing |
+| `within_subject_recentred` (control job, below) | the 144 first-session trials, whitened by their own mean | its own mean |
+| `within_subject_stretched` (control job, below) | the 144 first-session trials, whitened and stretched with their own mean and dispersion | its own mean and dispersion |
 
 - `procrustes_alignment_runs.csv`: one row per left-out subject, network seed and variant (216 rows). Also the dispersions (`source_dispersion_mean`, `target_first_dispersion`, `target_second_dispersion`), `rotation_distance_mean` (mean of the Frobenius norm of R - I), `rotation_determinant_min` and `session_mean_distance` (AIRM distance between the means of the two sessions). The rows `raw_second_session` and `recentred_calibration` are equal to section 5 for all 27 runs.
+- `within_subject_recentred_runs.csv` (81 rows) and `within_subject_recentred_summary.csv`: the control job `within-subject-recentred`, with the variants `within_subject`, `within_subject_recentred` and `within_subject_stretched`. Its `within_subject` rows are equal to the rows of the Procrustes job for all 27 runs (largest difference 0).
 - `procrustes_alignment_summary.csv`: mean over the 3 seeds per variant and left-out subject, then `all`. `<model>_bias` is the mean of `|right_hand_share - 0.5|`.
 
 Balanced accuracy of the second session (each test set has 72 trials per class, so the accuracy is the same), mean over 3 seeds:
@@ -399,25 +404,60 @@ Balanced accuracy of the second session (each test set has 72 trials per class, 
 | SPDNet, stretched, calibration | 72.2 % | 50.9 % | 74.3 % | 64.1 % | 64.8 % | 68.3 % | 62.5 % | 83.8 % | 71.5 % | 68.1 % | 0.171 |
 | SPDNet, stretched, unsupervised | 85.6 % | 49.5 % | 95.8 % | 73.1 % | 65.5 % | 66.4 % | 64.8 % | 89.1 % | 74.5 % | 73.8 % | 0.027 |
 | SPDNet, rotated, calibration | 81.5 % | 54.2 % | 91.0 % | 57.2 % | 51.9 % | 68.8 % | 74.1 % | 94.9 % | 87.3 % | 73.4 % | 0.148 |
-| SPDNet, rotated, unsupervised | 88.9 % | 56.7 % | 97.0 % | 78.9 % | 49.1 % | 71.3 % | 74.8 % | 94.9 % | 89.4 % | **77.9 %** | 0.038 |
+| SPDNet, rotated, unsupervised | 88.9 % | 56.7 % | 97.0 % | 78.9 % | 49.1 % | 71.3 % | 74.8 % | 94.9 % | 89.4 % | 77.9 % | 0.038 |
 | SPDNet, within subject | 81.9 % | 53.7 % | 94.0 % | 72.9 % | 62.3 % | 71.5 % | 53.2 % | 95.8 % | 83.6 % | 74.3 % | 0.174 |
+| SPDNet, within subject, recentred | 88.9 % | 59.7 % | 97.5 % | 81.2 % | 66.0 % | 71.5 % | 88.0 % | 96.8 % | 85.0 % | **81.6 %** | 0.026 |
+| SPDNet, within subject, recentred and stretched | 91.0 % | 61.1 % | 97.2 % | 80.1 % | 63.9 % | 72.0 % | 84.7 % | 96.8 % | 87.0 % | 81.5 % | 0.027 |
 | MDM, raw | 56.2 % | 49.3 % | 78.5 % | 66.7 % | 50.0 % | 50.0 % | 67.4 % | 68.8 % | 51.4 % | 59.8 % | 0.359 |
 | MDM, recentred, calibration | 64.6 % | 52.1 % | 70.1 % | 70.1 % | 64.6 % | 64.6 % | 56.9 % | 71.5 % | 78.5 % | 65.9 % | 0.194 |
 | MDM, recentred, unsupervised | 72.2 % | 52.8 % | 83.3 % | 70.1 % | 60.4 % | 69.4 % | 69.4 % | 86.8 % | 78.5 % | 71.5 % | 0.032 |
 | MDM, stretched, calibration | 65.3 % | 51.4 % | 70.8 % | 70.8 % | 64.6 % | 66.7 % | 58.3 % | 73.6 % | 78.5 % | 66.7 % | 0.196 |
 | MDM, stretched, unsupervised | 72.9 % | 52.1 % | 84.0 % | 71.5 % | 63.2 % | 68.1 % | 72.2 % | 87.5 % | 79.9 % | 72.4 % | 0.034 |
 | MDM, rotated, calibration | 73.6 % | 56.9 % | 81.2 % | 71.5 % | 51.4 % | 73.6 % | 52.1 % | 92.4 % | 89.6 % | 71.4 % | 0.166 |
-| MDM, rotated, unsupervised | 90.3 % | 59.0 % | 95.1 % | 79.9 % | 49.3 % | 72.9 % | 72.9 % | 95.1 % | 89.6 % | **78.2 %** | 0.023 |
-| MDM, within subject | 83.3 % | 55.6 % | 86.1 % | 72.2 % | 53.5 % | 71.5 % | 51.4 % | 93.8 % | 91.0 % | 73.2 % | 0.137 |
+| MDM, rotated, unsupervised | 90.3 % | 59.0 % | 95.1 % | 79.9 % | 49.3 % | 72.9 % | 72.9 % | 95.1 % | 89.6 % | 78.2 % | 0.023 |
+| MDM, within subject | 83.3 % | 55.6 % | 86.1 % | 72.2 % | 53.5 % | 71.5 % | 51.4 % | 93.8 % | 91.0 % | 73.1 % | 0.137 |
+| MDM, within subject, recentred | 88.9 % | 57.6 % | 97.2 % | 72.2 % | 49.3 % | 71.5 % | 68.1 % | 95.8 % | 91.0 % | 76.9 % | 0.026 |
+| MDM, within subject, recentred and stretched | 88.9 % | 58.3 % | 97.2 % | 72.2 % | 49.3 % | 71.5 % | 68.1 % | 95.8 % | 91.0 % | 76.9 % | 0.027 |
 
 The standard deviation of the SPDNet mean over the 3 seeds is 0.35 point for `rotated_unsupervised` and 1.1 points or less for every variant. The MDM does not depend on the seed: its paired counts below are per subject (9).
 
-- Rotation is the step that helps most. Paired over the 27 runs (SPDNet) or the 9 subjects (MDM), `rotated_unsupervised` minus `recentred_unsupervised`: +5.5 points for the SPDNet (better in 24 of 27 runs), +6.8 points for the MDM (better for 8 of 9 subjects). `rotated_calibration` minus `recentred_calibration`: +5.3 points (20 of 27 runs) and +5.5 points (7 of 9 subjects).
+- Rotation adds +5 to +7 points on top of recentring. Paired by subject (mean of the 3 seeds), `rotated_unsupervised` minus `recentred_unsupervised` is +5.5 points for the SPDNet and +6.8 points for the MDM, better for 8 of 9 subjects for both models. Subject 5 is the exception (-16.7 and -11.1 points). The SPDNet is also better in 24 of 27 runs. `rotated_calibration` minus `recentred_calibration`: +5.3 points (7 of 9 subjects) for the SPDNet and +5.5 points (7 of 9 subjects) for the MDM. For the unsupervised variants, recentring alone gives more than the rotation that follows it: +6.4 (SPDNet) and +11.7 (MDM) points over `raw_second_session`, against +5.5 and +6.8 points for the rotation.
 - Stretching alone changes little: +1.4 points (SPDNet, unsupervised, 22 of 27 runs) and -0.05 point (SPDNet, calibration, 10 better and 13 worse of 27).
-- With rotation and unsupervised alignment of the second session, both cross-subject models are better than the within-subject models trained on the 144 labelled first-session trials: SPDNet 77.9 % against 74.3 % (19 of 27 runs better, mean +3.6 points), MDM 78.2 % against 73.2 % (7 of 9 subjects better, mean +5.1 points). Subject 5 is the exception for the rotated variants (49-52 %, below the recentred variants at 60-66 %).
+- The comparison of the cross-subject variants with the within-subject models is confounded, and the control below corrects it. `rotated_unsupervised` aligns the second session with its own unlabelled mean and dispersion. `within_subject` is trained on the first session and tested on the second session without any alignment, so it keeps the shift between the two sessions (mean AIRM distance 2.30 between the session means) and a bias of 0.17 (SPDNet) and 0.14 (MDM). With this baseline, `rotated_unsupervised` looks better than `within_subject` (first rows of the table in the next subsection). This is not a fair comparison.
 - Alignment of the second session by its own statistics is better than by the first-session statistics for every step (for example recentred: SPDNet +4.3 points, better in 18 and worse in 4 of 27 runs). The AIRM distance between the means of the two sessions is 2.30 in mean (1.45-3.61): the first-session mean does not remove the shift between the sessions (as in section 5). The unsupervised variants use the mean of a balanced test set, so section 9 applies: part of their gain can be the mechanical balance of the predictions, and their bias is 0.02-0.04 while the calibration variants keep 0.15-0.20.
 - The rotation uses labels of the first session. The alignment of `rotated_unsupervised` assumes that the class structure of the first session (after its own alignment) holds in the second session after its own alignment. The result is consistent with this assumption, but the job does not test it directly.
-- Every rotation matrix of TLRotate is orthogonal to 1e-15, with determinant -1: formally a reflection. R C Rᵀ is still an AIRM isometry. `rotation_distance_mean` is 6.67 in mean (about the value of a random orthogonal matrix of size 22, sqrt(44) = 6.63), so the rotations are large.
+- Every rotation matrix of TLRotate is orthogonal to 1e-15. The file stores only the smallest determinant of each run (`rotation_determinant_min`), and it is -1 in all 216 rows: at least one rotation per run has determinant -1, so it is formally a reflection. A reflection is harmless: C -> R C Rᵀ is an AIRM isometry for every orthogonal R. `rotation_distance_mean` is 6.67 in mean (about the value of a random orthogonal matrix of size 22, sqrt(44) = 6.63), so the rotations are large.
+
+### Control: within-subject models with the same alignment (`within_subject_recentred_*`)
+
+Job `within-subject-recentred`. It trains the within-subject models of job 10 again, with the same networks, seeds and settings (3 network seeds), and gives them the alignment of the cross-subject variants:
+
+- `within_subject_recentred`: the first session is whitened by its own Riemannian mean. The second session is whitened by its own mean (no label);
+- `within_subject_stretched`: the same, and each session is also stretched with its own dispersion (the alignment of `stretched_unsupervised`).
+
+No label of the second session is used to align it. The second session is the same balanced test set as before, so the caveat of section 9 applies to the cross-subject and the within-subject variants in the same way.
+
+Unit of comparison: the subject. The 3 network seeds of a subject classify the same 144 test trials, so the 27 runs are not independent. A subject counts once, with the mean of its 3 seeds (the MDM does not depend on the seed). The interval is a bootstrap percentile interval of the mean difference over the 9 subjects (10000 resamples, seed 0). The script is `scripts/sweeps/subject_comparison.py`. Differences are in points of balanced accuracy.
+
+| A minus B | Model | A | B | Mean difference (95 % interval) | Subjects with A better | Mean difference without subject 7 | Runs with A better |
+|---|---|---|---|---|---|---|---|
+| `rotated_unsupervised` minus `within_subject` (baseline without alignment) | SPDNet | 77.9 % | 74.3 % | +3.5 (-2.0 to +9.3) | 6 of 9 | +1.3 | 19 of 27 |
+| `rotated_unsupervised` minus `within_subject` (baseline without alignment) | MDM | 78.2 % | 73.1 % | +5.1 (+0.9 to +10.0) | 7 of 9 | +3.0 | 7 of 9 |
+| `rotated_unsupervised` minus `within_subject_recentred` | SPDNet | 77.9 % | 81.6 % | -3.7 (-8.3 to +0.0) | 1 of 9 | -2.5 | 5 of 27 |
+| `rotated_unsupervised` minus `within_subject_recentred` | MDM | 78.2 % | 76.9 % | +1.4 (-0.3 to +3.5) | 5 of 9 | +1.0 | 5 of 9 |
+| `rotated_unsupervised` minus `within_subject_stretched` | SPDNet | 77.9 % | 81.5 % | -3.7 (-7.3 to -0.7) | 1 of 9 | -2.9 | 7 of 27 |
+| `rotated_unsupervised` minus `within_subject_stretched` | MDM | 78.2 % | 76.9 % | +1.3 (-0.4 to +3.4) | 5 of 9 | +0.9 | 5 of 9 |
+| `rotated_calibration` minus `within_subject` | SPDNet | 73.4 % | 74.3 % | -0.9 (-6.7 to +5.8) | 3 of 9 | -3.6 | 10 of 27 |
+| `rotated_calibration` minus `within_subject` | MDM | 71.4 % | 73.1 % | -1.8 (-4.2 to +0.2) | 3 of 9 | -2.1 | 3 of 9 |
+
+Within-subject models without and with the alignment, subject-level: `within_subject_recentred` minus `within_subject` is +7.3 points for the SPDNet (2.5 to 14.7, better for 8 of 9 subjects) and +3.7 points for the MDM (0.1 to 7.9, better for 5 of 9 subjects). The bias goes from 0.17 and 0.14 to 0.03.
+
+- Without alignment of the baseline, the best cross-subject variant is not clearly better than the within-subject model. The mean gain of `rotated_unsupervised` over `within_subject` is +3.5 points (SPDNet) and +5.1 points (MDM), but the interval of the SPDNet includes 0 and the gain is positive for 6 and 7 of 9 subjects. Subject 7 has the largest gain (+21.5 points), because its within-subject model is near chance (53.2 % and 51.4 %). Without subject 7, the gain is +1.3 points (SPDNet) and +3.0 points (MDM). Subject 5 is worse in the rotated variant (-13.2 and -4.2 points).
+- With the same alignment, the advantage disappears. The SPDNet within-subject model aligned by its own statistics is better than `rotated_unsupervised` (-3.7 points for the cross-subject variant, which is better for 1 of 9 subjects). For the MDM, the two are not different (+1.4 points for the cross-subject variant, interval -0.3 to +3.5, better for 5 of 9 subjects). The cross-subject variant with only recentring is worse than the within-subject model with the same recentring: -9.2 points (SPDNet, better for 0 of 9 subjects) and -5.4 points (MDM, better for 2 of 9 subjects).
+- `rotated_unsupervised` is the maximum of the 8 variants of the first table, chosen on the 9 test subjects. The selection favours it, and the comparison does not correct for it. The test sets are balanced, which helps the unsupervised mean (section 9): all aligned variants use it, so the comparison between them is fair, and it does not show what happens with unbalanced classes.
+- `rotated_calibration` (aligned with the first session only, no use of the second session) is not better than `within_subject`: SPDNet 73.4 % against 74.3 % (better for 3 of 9 subjects, better in 10 of 27 runs), MDM 71.4 % against 73.1 % (better for 3 of 9 subjects). The mean differences are -0.9 and -1.8 points, and their intervals include 0.
+
+Conclusion of the control: the data do not show that a model trained on other subjects beats a model trained on the subject itself. When the second session is aligned by its own unlabelled statistics, the within-subject model with 144 labelled trials is not different from the best aligned cross-subject model for the MDM, and it is better for the SPDNet. What the data support: rotation improves the cross-subject models by about 5 to 7 points, and the alignment of the test session matters for both kinds of model.
 
 ## 11. MDM minimum margin with larger budgets (`mdm_minimum_margin_budget_*`)
 
@@ -515,4 +555,5 @@ Same question, protocols and mapping as section 12, for the SPDNet (seeds 42, 0,
 - Every SPDNet trains on the CPU with 2 threads. Notebooks 06 and 07 also ran on the CPU with the same PyTorch version, and the seed 42 results are identical.
 - Notebook 07 also tests a 3x budget and an iterative variant. The sweep runs only the 1x budget.
 - The leave-one-subject-out job uses the cross-subject network of notebook 06 (seed 42, 0 and 1), not the `channels=[4, 4]` setting of the reference repository.
+- The rotation of section 10 uses the default of `pyriemann.transfer.TLRotate`: the Euclidean distance between class means. The documentation of pyRiemann does not say which distance Rodrigues et al. use, so a deviation from the paper is possible. The option `metric="riemann"` was not run.
 - The SPDNet rank-one search of section 7 refines the bracket of the flip with batches of 16 points instead of a bisection, so that each batch is one forward pass of the network. The rule is the same (upper end of a bracket of at most the tolerance), and the unit tests compare it with the ray search of notebook 07.
