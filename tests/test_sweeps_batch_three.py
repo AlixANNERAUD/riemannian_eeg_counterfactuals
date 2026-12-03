@@ -172,6 +172,21 @@ class UnbalancedSummaryTests(unittest.TestCase):
         complete = summary[summary["variant"] == "raw_all_trials"].iloc[0]
         self.assertEqual(complete["requested_share"], "all")
 
+    def test_mdm_standard_deviation_counts_each_distinct_result_once(self):
+        rows = self.rows()
+        drawn = rows["variant"] == "unsupervised_all_sessions"
+        # The MDM result of a draw is the same for every network seed. The SPDNet result is not.
+        rows.loc[drawn, "mdm_balanced_accuracy"] = rows.loc[drawn, "draw"] * 0.1 + rows.loc[drawn, "test_subject"] * 0.01
+        rows.loc[drawn, "spdnet_balanced_accuracy"] = rows.loc[drawn, "network_seed"] * 0.001 + rows.loc[drawn, "draw"]
+        summary = pd.DataFrame(merge_results.summarise_unbalanced(rows))
+        row = summary[summary["variant"] == "unsupervised_all_sessions"].iloc[0]
+        distinct = rows[drawn].drop_duplicates(["test_subject", "draw"])
+        self.assertEqual(len(distinct), 4)
+        self.assertEqual(row["mdm_distinct_runs"], 4)
+        self.assertAlmostEqual(row["mdm_balanced_accuracy_std"], distinct["mdm_balanced_accuracy"].std())
+        self.assertAlmostEqual(row["spdnet_balanced_accuracy_std"], rows[drawn]["spdnet_balanced_accuracy"].std())
+        self.assertNotAlmostEqual(row["mdm_balanced_accuracy_std"], rows[drawn]["mdm_balanced_accuracy"].std())
+
     def test_complete_sets_are_compared_with_job_five(self):
         rows = self.rows()
         job_five = rows[rows["draw"] == -1].copy()

@@ -543,13 +543,18 @@ def summarise_unbalanced(rows: pd.DataFrame) -> list[dict]:
                "test_trials": int(group["test_trials"].iloc[0]),
                "test_right_hand_share_mean": group["test_right_hand_share"].mean(),
                "recentring_mean_distance_mean": group["recentring_mean_distance"].mean()}
+        # The MDM does not depend on the network seed: the rows of the 3 seeds repeat the same result.
+        # Its standard deviation uses each (test subject, draw) once.
+        distinct_mdm = group.drop_duplicates(["test_subject", "draw"])
+        row["mdm_distinct_runs"] = len(distinct_mdm)
         for model in MODELS:
             predicted = group[f"{model}_right_hand_share"]
             bias = predicted - group["test_right_hand_share"]
+            spread = distinct_mdm if model == "mdm" else group
             row.update({
                 f"{model}_accuracy": group[f"{model}_accuracy"].mean(),
                 f"{model}_balanced_accuracy": group[f"{model}_balanced_accuracy"].mean(),
-                f"{model}_balanced_accuracy_std": group[f"{model}_balanced_accuracy"].std(),
+                f"{model}_balanced_accuracy_std": spread[f"{model}_balanced_accuracy"].std(),
                 f"{model}_right_hand_share": predicted.mean(),
                 f"{model}_share_error": bias.mean(),
                 f"{model}_absolute_share_error": bias.abs().mean(),
