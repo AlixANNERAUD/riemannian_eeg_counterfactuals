@@ -1,4 +1,4 @@
-"""Subject-level comparison of two variants of the Procrustes and the within-subject jobs.
+"""Subject-level comparison of two variants of the Procrustes jobs and of the within-subject job.
 
 The 3 network seeds of a left-out subject classify the same test trials, so
 the 27 runs are not independent. The unit of this comparison is the subject:
@@ -32,12 +32,22 @@ BOOTSTRAP_RESAMPLES = 10000
 BOOTSTRAP_SEED = 0
 
 
+def combine_runs(procrustes: pd.DataFrame, control: pd.DataFrame, riemann: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Rows of jobs 10, 14 and (if given) 16; the ``within_subject`` rows shared by jobs 10 and 14 once."""
+    frames = [procrustes, control[control["variant"] != "within_subject"]]
+    if riemann is not None:
+        frames.append(riemann)
+    return pd.concat(frames, ignore_index=True)
+
+
 def read_runs(results_directory) -> pd.DataFrame:
-    """Rows of the Procrustes job and of the within-subject control (the shared ``within_subject`` rows once)."""
+    """Rows of the Procrustes jobs and of the within-subject control, from the merged tables."""
     directory = Path(results_directory)
     procrustes = pd.read_csv(directory / "procrustes_alignment_runs.csv")
     control = pd.read_csv(directory / "within_subject_recentred_runs.csv")
-    return pd.concat([procrustes, control[control["variant"] != "within_subject"]], ignore_index=True)
+    riemann_path = directory / "procrustes_alignment_riemann_runs.csv"
+    riemann = pd.read_csv(riemann_path) if riemann_path.exists() else None
+    return combine_runs(procrustes, control, riemann)
 
 
 def subject_accuracy(runs: pd.DataFrame, model: str, variant: str) -> pd.Series:
@@ -96,6 +106,17 @@ COMPARISONS = (
     ("within_subject_recentred", "within_subject"),
 )
 
+# Job 16: rotation with the AIRM distance against the default Frobenius distance and the controls.
+RIEMANN_COMPARISONS = (
+    ("rotated_riemann_calibration", "rotated_calibration"),
+    ("rotated_riemann_unsupervised", "rotated_unsupervised"),
+    ("rotated_riemann_unsupervised", "within_subject_recentred"),
+    ("rotated_riemann_unsupervised", "within_subject_stretched"),
+    ("rotated_riemann_unsupervised", "within_subject"),
+    ("rotated_riemann_calibration", "within_subject"),
+    ("rotated_riemann_unsupervised", "stretched_unsupervised"),
+)
+
 
 def main(arguments=None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -103,7 +124,10 @@ def main(arguments=None) -> None:
     parser.add_argument("--excluded-subject", type=int, default=7)
     options = parser.parse_args(arguments)
     runs = read_runs(options.results_directory)
-    for variant_a, variant_b in COMPARISONS:
+    comparisons = COMPARISONS
+    if "rotated_riemann_unsupervised" in set(runs["variant"]):
+        comparisons = COMPARISONS + RIEMANN_COMPARISONS
+    for variant_a, variant_b in comparisons:
         for model in MODELS:
             row = compare(runs, model, variant_a, variant_b, options.excluded_subject)
             print(f"{model:6s} {variant_a} - {variant_b}: {row['mean_a']:.1f} vs {row['mean_b']:.1f}, "
