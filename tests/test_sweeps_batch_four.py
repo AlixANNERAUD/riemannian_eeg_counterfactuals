@@ -6,7 +6,7 @@ from unittest.mock import patch
 import numpy as np
 import pandas as pd
 
-from scripts.sweeps import tasks
+from scripts.sweeps import merge_results, tasks
 from tests.test_sweeps import shifted_subjects
 from tests.test_sweeps_batch_three import fake_train_and_predict
 
@@ -35,6 +35,14 @@ class BatchFourTaskGridTests(unittest.TestCase):
         self.assertEqual(tasks.task_count("mdm-margin-limit"), 9 * 10)
         self.assertEqual(tasks.task_count("procrustes-alignment-riemann"), 9 * 3)
         self.assertEqual(tasks.task_count("spdnet-margin-limit"), 9 * 5 * 3)
+
+
+    def test_output_tables_belong_to_their_jobs(self):
+        self.assertEqual(merge_results._output_job("procrustes_alignment_riemann_runs.csv"),
+                         "procrustes-alignment-riemann")
+        self.assertEqual(merge_results._output_job("procrustes_alignment_runs.csv"), "procrustes-alignment")
+        self.assertEqual(merge_results._output_job("mdm_margin_limit_agreement.csv"), "mdm-margin-limit")
+        self.assertEqual(merge_results._output_job("spdnet_margin_limit_summary.csv"), "spdnet-margin-limit")
 
 
 class MarginLimitTests(unittest.TestCase):
@@ -129,7 +137,8 @@ class MarginLimitJobTests(unittest.TestCase):
         X, y = two_class_dataset(seed=2, n_per_class=20, n_channels=4)
         data = {"covariances": X, "labels": y, "subjects": np.ones(len(y), dtype=int)}
         with patch.object(job, "ASCENT_ITERATIONS", 5), patch.object(job, "MAX_ITERATIONS", 5):
-            cls.rows = pd.DataFrame(job.compute(data, subject=1, split_seed=0))
+            cls.rows = pd.DataFrame(job.compute(data, subject=1, split_seed=0)).assign(subject=1, split_seed=0)
+        cls.data = data
 
     def test_rows_and_consistency(self):
         rows = self.rows
@@ -145,6 +154,36 @@ class MarginLimitJobTests(unittest.TestCase):
         self.assertTrue((rows["best_supremum"] >= rows[["best_limit_positive", "best_limit_negative"]].min(axis=1)).all())
         self.assertLess(rows[["best_limit_axis_check_positive", "best_limit_axis_check_negative"]].abs().max().max(),
                         1e-10)
+
+
+    def test_merge_summary_agreement_and_comparison_with_job_eight(self):
+        from scripts.sweeps import mdm_minimum_margin as margin_job
+        budget = []
+        with patch.object(margin_job, "MAX_ITERATIONS", 5):
+            for kappa in (0.0, 0.25):
+                for multiplier in (1, 3):
+                    rows = margin_job.compute(self.data, subject=1, split_seed=0, minimum_margin=kappa,
+                                              budget_multiplier=multiplier)
+                    budget.append(pd.DataFrame(rows).assign(subject=1, split_seed=0, minimum_margin=kappa,
+                                                            budget_multiplier=multiplier))
+        budget = pd.concat(budget, ignore_index=True)
+        job_eight = budget[budget["budget_multiplier"] == 1]
+        check = merge_results.compare_limit_with_job_eight(self.rows, job_eight)
+        self.assertEqual(check["paired_trials"], len(self.rows))
+        self.assertTrue(check["gradient_same_failures"])
+        self.assertEqual(check["gradient_largest_difference"], 0.0)
+        tables = merge_results.merge_margin_limit(self.rows, job_eight, budget[budget["minimum_margin"] > 0])
+        agreement = tables["mdm_margin_limit_agreement.csv"].set_index("budget_multiplier")
+        self.assertEqual(agreement["measured_only"].sum(), 0)
+        self.assertEqual(agreement["trials"].iloc[0], len(self.rows))
+        self.assertLess(agreement["distance_largest_difference"].max(), 1e-5)
+        self.assertEqual(agreement["budget_largest_difference"].max(), 0.0)
+        summary = tables["mdm_margin_limit_summary.csv"].set_index("scope")
+        self.assertEqual(summary.loc["all", "trials"], len(self.rows))
+        self.assertGreaterEqual(summary.loc["all", "best_reach_0.25_any_budget"],
+                                summary.loc["all", "gradient_reach_0.25_any_budget"])
+        centres = tables["mdm_margin_limit_centres.csv"]
+        self.assertEqual(centres["trials"].sum(), len(self.rows))
 
 
 class ProcrustesRiemannJobTests(unittest.TestCase):
@@ -181,6 +220,38 @@ class ProcrustesRiemannJobTests(unittest.TestCase):
             self.assertLess(after, 1e-3)
 
 
+class ProcrustesRiemannMergeTests(unittest.TestCase):
+    def runs(self, variants, gains):
+        rows = []
+        for variant in variants:
+            for subject in (1, 2, 3, 7):
+                for seed in (42, 0, 1):
+                    accuracy = 0.6 + gains.get(variant, 0.0) * subject / 10
+                    rows.append({"variant": variant, "test_subject": subject, "network_seed": seed,
+                                 **{f"{model}_{name}": value for model in ("spdnet", "mdm")
+                                    for name, value in (("accuracy", accuracy), ("balanced_accuracy", accuracy),
+                                                        ("right_hand_share", 0.5))}})
+        return pd.DataFrame(rows)
+
+    def test_merge_writes_the_subject_level_comparisons(self):
+        from scripts.sweeps import subject_comparison
+        procrustes = self.runs(("rotated_calibration", "rotated_unsupervised", "stretched_unsupervised",
+                                "within_subject"), {"rotated_unsupervised": 0.1})
+        control = self.runs(("within_subject", "within_subject_recentred", "within_subject_stretched"), {})
+        riemann = self.runs(("rotated_riemann_calibration", "rotated_riemann_unsupervised"),
+                            {"rotated_riemann_unsupervised": 0.2})
+        tables = merge_results.merge_procrustes_riemann(riemann, procrustes, control)
+        comparisons = tables["procrustes_alignment_riemann_comparisons.csv"]
+        self.assertEqual(len(comparisons), 2 * len(subject_comparison.RIEMANN_COMPARISONS))
+        row = comparisons[(comparisons["a"] == "rotated_riemann_unsupervised")
+                          & (comparisons["b"] == "rotated_unsupervised") & (comparisons["model"] == "spdnet")].iloc[0]
+        self.assertAlmostEqual(row["mean_difference"], 10 * (1 + 2 + 3 + 7) / 4 / 10)
+        self.assertEqual(row["subjects_better"], 4)
+        self.assertEqual(row["runs"], 12)
+        summary = tables["procrustes_alignment_riemann_summary.csv"]
+        self.assertEqual(set(summary["variant"]), set(merge_results.RIEMANN_VARIANTS))
+
+
 @unittest.skipUnless(HAS_TORCH, "PyTorch is not installed")
 class SpdnetMarginLimitTests(unittest.TestCase):
     @classmethod
@@ -207,6 +278,15 @@ class SpdnetMarginLimitTests(unittest.TestCase):
         opposite = rows["opposite_signs"].astype(bool)
         np.testing.assert_allclose(rows.loc[opposite, "rank_two_slope"], rows.loc[opposite, "rank_two_predicted_slope"],
                                    rtol=1e-2, atol=1e-3)
+
+    def test_summary(self):
+        summary = merge_results.with_scopes(self.rows.assign(subject=1, split_seed=0, network_seed=0),
+                                            merge_results.summarise_spdnet_limit)
+        overall = summary[summary["scope"] == "all"].set_index("direction")
+        self.assertEqual(overall.loc["first_axis", "trials"], len(self.rows))
+        for direction in merge_results.SPDNET_LIMIT_DIRECTIONS:
+            self.assertEqual(overall.loc[direction, "growing_trials"] + overall.loc[direction, "converging_trials"],
+                             len(self.rows))
 
     def test_ray_matrices_follow_the_tangent_ray(self):
         from scripts.sweeps.spdnet_margin_limit import ray_matrices
