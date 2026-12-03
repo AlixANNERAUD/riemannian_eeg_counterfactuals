@@ -85,6 +85,21 @@ def failure_aware_ratio(distance: pd.Series, denominator: pd.Series) -> pd.Serie
     return ratio
 
 
+def require_ok_status(trials: pd.DataFrame, job: str) -> None:
+    """Stop the merge if a task wrote rows with a numerical error (``status`` other than ``ok``)."""
+    errors = int((~trials["status"].eq("ok")).sum())
+    if errors:
+        raise ValueError(f"{job}: {errors} trials with numerical errors; inspect them before merging")
+
+
+def both_success_ratio(distance: pd.Series, reference: pd.Series) -> pd.Series:
+    """``distance / reference`` on the trials where both distances are finite (failures removed)."""
+    distance = distance.astype(float)
+    reference = reference.astype(float)
+    both = np.isfinite(distance) & np.isfinite(reference)
+    return distance[both] / reference[both]
+
+
 def quantile(values, fraction: float) -> float:
     """Linear-interpolation quantile that accepts ``inf`` values.
 
@@ -146,8 +161,7 @@ def summarise_mdm_directions(trials: pd.DataFrame) -> list[dict]:
 
 
 def merge_mdm_directions(trials: pd.DataFrame) -> dict[str, pd.DataFrame]:
-    if not trials["status"].eq("ok").all():
-        print("mdm-directions: trials with numerical errors:", (~trials["status"].eq("ok")).sum())
+    require_ok_status(trials, "mdm-directions")
     if not (trials["initial_margin"] < 0).all():
         raise ValueError("mdm-directions: every initial margin must be negative")
     return {
@@ -253,8 +267,7 @@ def mdm_gradient_axis_on_same_splits(mdm_trials: pd.DataFrame, split_seeds) -> p
 
 
 def merge_spdnet_directions(trials: pd.DataFrame, mdm_trials: pd.DataFrame | None) -> dict[str, pd.DataFrame]:
-    if not trials["status"].eq("ok").all():
-        print("spdnet-directions: trials with numerical errors:", (~trials["status"].eq("ok")).sum())
+    require_ok_status(trials, "spdnet-directions")
     tables = {
         "spdnet_directions_trials.csv": trials,
         "spdnet_directions_summary.csv": with_scopes(trials, summarise_spdnet_directions),
@@ -386,8 +399,7 @@ def compare_first_axis_with_batch_one(trials: pd.DataFrame, batch_one: pd.DataFr
 
 
 def merge_rank_two(trials: pd.DataFrame, batch_one: pd.DataFrame | None) -> dict[str, pd.DataFrame]:
-    if not trials["status"].eq("ok").all():
-        print("spdnet-rank-two: trials with numerical errors:", (~trials["status"].eq("ok")).sum())
+    require_ok_status(trials, "spdnet-rank-two")
     check = compare_first_axis_with_batch_one(trials, batch_one)
     if check:
         print("spdnet-rank-two: comparison with spdnet-directions:", check)
@@ -433,8 +445,7 @@ def summarise_axis_optimisation(trials: pd.DataFrame) -> list[dict]:
 
 
 def merge_axis_optimisation(trials: pd.DataFrame) -> dict[str, pd.DataFrame]:
-    if not trials["status"].eq("ok").all():
-        print("spdnet-axis-optimisation: trials with numerical errors:", (~trials["status"].eq("ok")).sum())
+    require_ok_status(trials, "spdnet-axis-optimisation")
     return {
         "spdnet_axis_optimisation_trials.csv.gz": trials,
         "spdnet_axis_optimisation_summary.csv": with_scopes(trials, summarise_axis_optimisation),
@@ -470,7 +481,12 @@ def summarise_minimum_margin(trials: pd.DataFrame) -> list[dict]:
             "optimised_verified_rate": group["optimised_verified"].astype(bool).mean(),
             **quantiles(failure_aware_ratio(gradient, group["budget"]), "gradient_budget_fraction"),
             **quantiles(failure_aware_ratio(optimised, group["budget"]), "optimised_budget_fraction"),
-            **quantiles(failure_aware_ratio(optimised, gradient), "optimised_to_gradient"),
+            # Both axes fail on the same trials: compare them only where both succeed.
+            "both_success_trials": int((np.isfinite(gradient) & np.isfinite(optimised)).sum()),
+            **quantiles(both_success_ratio(optimised, gradient), "optimised_to_gradient"),
+            "optimised_gain_over_five_percent_share": (both_success_ratio(optimised, gradient) < 0.95).mean(),
+            **quantiles(both_success_ratio(gradient, group["gradient_distance_at_zero"]),
+                        "gradient_to_zero_margin_both_success"),
             **quantiles(failure_aware_ratio(gradient, group["gradient_distance_at_zero"]), "gradient_to_zero_margin"),
             **quantiles(failure_aware_ratio(optimised, group["margin_floor"]), "optimised_to_floor"),
             "initial_probability_median": quantile(group["initial_probability"], 0.5),
@@ -489,8 +505,7 @@ def summarise_minimum_margin(trials: pd.DataFrame) -> list[dict]:
 
 
 def merge_minimum_margin(trials: pd.DataFrame) -> dict[str, pd.DataFrame]:
-    if not trials["status"].eq("ok").all():
-        print("mdm-minimum-margin: trials with numerical errors:", (~trials["status"].eq("ok")).sum())
+    require_ok_status(trials, "mdm-minimum-margin")
     for axis in ("gradient", "optimised"):
         distance = trials[f"{axis}_distance"].astype(float)
         if not trials.loc[np.isfinite(distance), f"{axis}_verified"].astype(bool).all():

@@ -218,6 +218,20 @@ class FailureAwareRatioTests(unittest.TestCase):
         self.assertTrue(np.isinf(ratio[2]))
         self.assertTrue(np.isnan(ratio[3]))
 
+    def test_both_success_ratio_drops_failures_of_either_side(self):
+        distance = pd.Series([1.0, np.inf, 3.0, np.inf])
+        reference = pd.Series([2.0, 4.0, np.inf, np.inf])
+        ratio = merge_results.both_success_ratio(distance, reference)
+        self.assertEqual(list(ratio), [0.5])
+
+
+class StatusCheckTests(unittest.TestCase):
+    def test_error_rows_stop_the_merge(self):
+        trials = mdm_trials()
+        trials.loc[1, "status"] = "error"
+        with self.assertRaises(ValueError):
+            merge_results.merge_mdm_directions(trials)
+
 
 # ---------------------------------------------------------------------------
 # Batch 2
