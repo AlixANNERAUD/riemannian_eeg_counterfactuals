@@ -66,8 +66,11 @@ def rank_two_directions(gradient) -> tuple[dict, dict]:
     - ``second_axis``: ``lambda_2 u_2 u_2^T``, the second axis alone;
     - ``rank_two``: the sum of the two, with the signs and the weights of G.
 
-    To first order, ``rank_two`` is the steepest direction for the margin in
-    the plane of the two axes.
+    To first order, ``rank_two`` is the steepest direction for the margin among
+    all symmetric directions of rank at most two (Eckart-Young theorem: the
+    best rank-two approximation of G keeps its two strongest axes). The
+    distance at which the margin changes sign is a different question, and
+    this function does not answer it.
 
     Axes: ``eigenvalues`` (all, by decreasing magnitude), ``first_axis``,
     ``second_axis`` (unit vectors in the whitened coordinates).
@@ -101,18 +104,31 @@ def rank_two_power_factors(eigenvalues, distance: float) -> tuple[float, float]:
     return float(np.exp(first * distance / norm)), float(np.exp(second * distance / norm))
 
 
+def slopes_from_eigenvalues(eigenvalues) -> dict:
+    """First-order slope of the margin along each direction, from the eigenvalues of G.
+
+    The slope along D is ``<G, D> / ||D||``. For the four directions this gives
+    ``||G||``, ``|lambda_1|``, ``|lambda_2|`` and ``sqrt(lambda_1^2 + lambda_2^2)``.
+    The eigenvalues must be sorted by decreasing magnitude (see `signed_axes`).
+    """
+    eigenvalues = np.asarray(eigenvalues, dtype=float)
+    first, second = float(eigenvalues[0]), float(eigenvalues[1])
+    return {
+        "gradient": float(np.linalg.norm(eigenvalues)),
+        "first_axis": abs(first),
+        "second_axis": abs(second),
+        "rank_two": float(np.hypot(first, second)),
+    }
+
+
 def first_order_slopes(gradient) -> dict:
     """First-order slope of the margin along each direction: ``<G, D> / ||D||``.
 
     For the four directions this gives ``||G||``, ``|lambda_1|``,
     ``|lambda_2|`` and ``sqrt(lambda_1^2 + lambda_2^2)``.
     """
-    directions, _ = rank_two_directions(gradient)
-    gradient = directions["gradient"]
-    slopes = {}
-    for name, direction in directions.items():
-        slopes[name] = float(np.sum(gradient * direction) / np.linalg.norm(direction))
-    return slopes
+    eigenvalues, _ = signed_axes(gradient)
+    return slopes_from_eigenvalues(eigenvalues)
 
 
 # ---------------------------------------------------------------------------
@@ -131,23 +147,35 @@ def compare_rank_two_directions(matrices, targets, budgets, gradients, search_fu
     Each trial gives one row, also when a search fails. A failed search has
     ``<direction>_success = False`` and a NaN distance. A numerical error
     gives ``status = "error"`` and a message in ``error``, and the other
-    trials continue.
+    trials continue. After an error, all four directions of the row have
+    ``success = False`` and a NaN distance and margin, also the directions
+    that were searched before the error.
+
+    ``<direction>_margin`` is the margin of the model at the counterfactual
+    that the search returns (NaN for a failed search or a search function
+    that gives no margin). It is positive, and small when the bisection is
+    tight.
+
+    ``trial_indices`` has one item per trial. The function raises a
+    ``ValueError`` if its length differs from the length of ``matrices``.
     """
     count = len(matrices)
     if not (len(targets) == len(budgets) == len(gradients) == count):
         raise ValueError("matrices, targets, budgets and gradients must have the same length")
     if trial_indices is None:
         trial_indices = range(count)
+    elif len(trial_indices) != count:
+        raise ValueError("trial_indices must have one item per trial")
     rows = []
     for position, trial_index in enumerate(trial_indices):
         row = {"trial_index": int(trial_index), "target": targets[position],
                "budget": float(budgets[position]), "status": "ok", "error": ""}
         for name in RANK_TWO_DIRECTIONS:
-            row[f"{name}_success"], row[f"{name}_distance"] = False, np.nan
+            row[f"{name}_success"], row[f"{name}_distance"], row[f"{name}_margin"] = False, np.nan, np.nan
         try:
             directions, axes = rank_two_directions(gradients[position])
             eigenvalues = axes["eigenvalues"]
-            slopes = first_order_slopes(gradients[position])
+            slopes = slopes_from_eigenvalues(eigenvalues)
             row.update(
                 first_eigenvalue=float(eigenvalues[0]),
                 second_eigenvalue=float(eigenvalues[1]),
@@ -160,9 +188,14 @@ def compare_rank_two_directions(matrices, targets, budgets, gradients, search_fu
             for name, direction in directions.items():
                 result = search_function(matrices[position], direction, targets[position], budgets[position])
                 row[f"{name}_success"] = bool(result["success"])
-                row[f"{name}_distance"] = float(result["distance"]) if result["success"] else np.nan
+                if result["success"]:
+                    row[f"{name}_distance"] = float(result["distance"])
+                    margin = result.get("margin")
+                    row[f"{name}_margin"] = np.nan if margin is None else float(margin)
         except _COMPUTATION_ERRORS as error:
             row["status"], row["error"] = "error", f"{type(error).__name__}: {error}"
+            for name in RANK_TWO_DIRECTIONS:
+                row[f"{name}_success"], row[f"{name}_distance"], row[f"{name}_margin"] = False, np.nan, np.nan
         rows.append(row)
     return rows
 
