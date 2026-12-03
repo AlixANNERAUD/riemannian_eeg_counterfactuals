@@ -278,7 +278,7 @@ Mêmes essais qu'en 8.7. Le budget de recherche est multiplié par 1, 2, 3 ou 5 
 | 0,5 | 4,5 % | 29,7 % | 40,6 % | 46,4 % | 1,30 ×, au-delà du centre opposé |
 
 - Le gain ralentit fortement entre ×3 et ×5. Les sujets 2 et 5 n'atteignent jamais κ = 0,25 dans un budget ×5 ; ce sont, avec 4, 6 et 7, les sujets dont la marge de départ est la plus faible.
-- Explication probable (calcul, pas mesure) : le long d'un rayon de rang 1, chaque distance aux centres croît comme r plus un terme borné, donc la marge tend vers une limite finie. Un κ au-dessus de cette limite n'est atteignable avec aucun budget.
+- Raison : le long d'un rayon de rang 1, la marge tend vers une limite finie. La section 8.12 la calcule et la mesure.
 - Le gain de l'optimisation de l'axe augmente avec κ et le budget : 22,8 % plus court que l'axe du gradient pour κ = 0,5 à ×5 (1779 essais).
 
 ### 8.11 Axes de rang 1 d'un modèle entre sujets et d'un modèle par sujet (troisième lot)
@@ -289,6 +289,34 @@ Question : un modèle appris sur d'autres sujets (MDM ou SPDNet, recentré) expl
 - Le motif du MDM entre sujets se concentre sur la région centrale droite (FC4, C6, C4, C2, CP4 : 59 % de l'énergie du motif, CP4 en tête pour 97 % des essais), contre 44 % pour les modèles par sujet.
 - **SPDNet** (4405 essais) : aucun lien au-delà de la part commune des motifs d'un sujet. |cos| médian des axes les plus forts 0,12, pour 0,15 entre deux axes au hasard ; même signe pour 35 % des essais.
 - Conclusion : l'explication de rang 1 du SPDNet change avec les données d'entraînement (autres sujets ou sujet lui-même), comme elle change avec la graine (8.3). Le calcul ne dit pas laquelle est la bonne.
+
+### 8.12 Limite de la marge du MDM le long d'un rayon de rang 1 (quatrième lot)
+
+Le long du rayon C(r) = C^(1/2) exp(s r u uᵀ) C^(1/2), chaque distance à un centre M vaut r + log(uᵀ Q u) + (terme qui tend vers 0), avec Q = C^(s/2) M^(-s) C^(s/2). La marge tend donc vers une **limite finie** :
+
+L(u, s) = log( uᵀ Q_actuel u / uᵀ Q_visé u )
+
+- La mesure à r = 1000 confirme la formule (écart 0,0045 au plus, 3830 essais). La limite est positive pour tous les essais : médiane 0,521 pour l'axe du gradient, 0,579 pour l'axe optimisé.
+- La meilleure limite sur **tous** les axes ne dépend pas de l'essai : c'est la distance de Thompson entre les deux centres, log de la plus grande valeur propre de M_actuel^(-1/2) M_visé M_actuel^(-1/2) (ou de l'inverse de la plus petite, selon le signe).
+- Prédiction, pour chaque essai, de κ atteignable avec un budget infini, comparée aux mesures de 8.10 : elle tombe juste sur **chaque** essai, pour chaque κ et chaque budget.
+
+| κ | Atteignable, budget infini, axe du gradient | Mesuré, budget ×5 | Meilleur axe (limite de Thompson) |
+|---|---|---|---|
+| 0,25 | 80,5 % | 77,0 % | 84,0 % |
+| 0,5 | 50,7 % | 46,4 % | 52,4 % |
+
+- **Sujets 2 et 5** : la distance de Thompson entre leurs centres vaut au plus 0,198 et 0,208. Aucun rayon de rang 1 n'a de limite au-dessus de 0,25, et l'axe du gradient n'atteint jamais 0,25, à aucune distance. Un changement de rang plus élevé pourrait l'atteindre (distance AIRM entre les centres 0,33 à 0,43), mais aucun changement n'atteint 0,5 pour eux : par l'inégalité triangulaire, la marge ne dépasse jamais la distance AIRM entre les centres. Pourquoi leurs centres sont si proches n'est pas testé.
+
+### 8.13 Rotation de Procrustes avec la distance riemannienne (quatrième lot)
+
+- `TLRotate(metric="riemann")` ne change pas les résultats : SPDNet −0,8 point (calibration) et +0,1 point (sans étiquettes), dans la variation d'une graine à l'autre ; MDM identique pour les 9 sujets. Le MDM ne peut pas voir la différence : il n'utilise que les centres de classe tournés, et les deux rotations les placent aussi près des centres visés.
+- Aucune minimisation n'a convergé (limite de 10000 itérations), et les rotations trouvées diffèrent pour 7 sujets sur 9 avec la même perte.
+- La conclusion de 8.9 ne change pas : à alignement égal, le modèle par sujet reste meilleur (SPDNet) ou équivalent (MDM).
+
+### 8.14 Marge du SPDNet à grande distance (quatrième lot)
+
+- Pour le SPDNet, la marge croît **linéairement** le long de toute direction où elle monte (pente constante, mesurée jusqu'à r = 20, déduite au-delà). 99,2 % des essais ont au moins une telle direction.
+- Contrairement au MDM, aucune marge minimale n'est donc hors d'atteinte pour le réseau, à condition d'accepter un budget assez grand.
 
 ## 9. Ce qui est montré et ce qui ne l'est pas
 
@@ -301,6 +329,7 @@ Question : un modèle appris sur d'autres sujets (MDM ou SPDNet, recentré) expl
 - un contrefactuel de rang 2 fait basculer le SPDNet à environ 0,74 fois la distance du meilleur rang 1 trouvé ;
 - entre sujets, recentrer chaque sujet aide (+6,3 points pour le SPDNet, +12,5 pour le MDM, sur des sujets de test équilibrés), et la rotation de l'analyse de Procrustes ajoute 5 à 7 points ;
 - recentrer sur la moyenne du jeu de test, sans étiquettes, force des prédictions équilibrées : sur un jeu déséquilibré, la précision baisse (8.8).
+- le long d'un rayon de rang 1, la marge du MDM tend vers une limite calculable, et la meilleure limite possible est la distance de Thompson entre les deux centres (8.12).
 
 **Pas montré** :
 
@@ -310,13 +339,13 @@ Question : un modèle appris sur d'autres sujets (MDM ou SPDNet, recentré) expl
 - la stabilité des filtres et des motifs d'un tirage, d'une graine ou d'un sujet à l'autre ;
 - un budget justifié pour le SPDNet, qui n'a pas de centres de classe ;
 - qu'un modèle appris sur d'autres sujets fasse mieux qu'un modèle appris sur le sujet lui-même, à alignement égal (8.9) ;
-- qu'une marge κ = 0,5 soit atteignable pour la plupart des essais, même avec un budget 5 fois plus grand (8.10).
+- qu'aucun rayon de rang 1 n'atteigne κ = 0,25 pour les sujets 2 et 5 à une distance finie : c'est prouvé pour la limite et pour l'axe du gradient, pas pour tous les axes (8.12).
 
 ## 10. Travaux en cours
 
 Le détail et l'ordre de priorité sont dans l'issue [#1](https://github.com/AlixANNERAUD/riemannian_eeg_counterfactuals/issues/1).
 
-- **Marge minimale κ et budget** : à choisir avec l'encadrant. Avec un budget ×5, κ = 0,25 est atteignable pour 77 % des essais, κ = 0,5 pour 46 % (8.10).
+- **Marge minimale κ et budget** : à choisir avec l'encadrant. En rang 1, le MDM a un plafond par essai (8.12) : κ = 0,25 est atteignable pour 80,5 % des essais avec l'axe du gradient, κ = 0,5 pour 50,7 %, quel que soit le budget.
 - **Rang 2 dans les notebooks** : le rang 2 n'existe pour l'instant que dans les calculs sur le cluster.
 
 ## 11. Reproduire
