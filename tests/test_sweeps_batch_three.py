@@ -664,3 +664,18 @@ class SubjectComparisonTests(unittest.TestCase):
         from scripts.sweeps import subject_comparison
         with self.assertRaises(ValueError):
             subject_comparison.compare(self.runs(), "mdm", "variant_a", "missing")
+
+
+class RandomAxisReferenceTests(unittest.TestCase):
+    def test_medians_follow_the_beta_distributions(self):
+        from scipy.stats import beta
+
+        from scripts.sweeps.random_axis_reference import random_axis_reference
+        result = random_axis_reference(dimension=22, samples=200000, seed=0)
+        # cos^2 of two random unit axes ~ Beta(1/2, (d - 1) / 2); squared projection on a plane ~ Beta(1, (d - 2) / 2).
+        self.assertAlmostEqual(result["median_cosine"], float(np.sqrt(beta.median(0.5, 10.5))), places=2)
+        self.assertAlmostEqual(result["median_plane_projection"], float(np.sqrt(beta.median(1.0, 10.0))), places=2)
+
+    def test_the_seed_fixes_the_result(self):
+        from scripts.sweeps.random_axis_reference import random_axis_reference
+        self.assertEqual(random_axis_reference(5, 1000, 3), random_axis_reference(5, 1000, 3))
