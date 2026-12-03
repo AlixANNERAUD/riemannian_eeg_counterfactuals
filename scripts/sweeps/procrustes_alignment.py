@@ -109,13 +109,18 @@ def align_sources(matrices, groups) -> tuple[np.ndarray, np.ndarray, dict]:
     return recentred, stretched, dispersions
 
 
-def rotate_sources(sources, source_labels, source_groups, target, target_labels) -> tuple[np.ndarray, dict]:
+def rotate_sources(sources, source_labels, source_groups, target, target_labels,
+                   metric: str = "euclid", imaginary_tolerance: float = 1e-10,
+                   imaginary_parts: dict | None = None) -> tuple[np.ndarray, dict]:
     """Step 3 of RPA: rotate each source group to the class means of the target set.
 
-    Uses `pyriemann.transfer.TLRotate` with its default settings. TLRotate of
-    pyRiemann 0.12 returns complex matrices with a zero imaginary part: the
-    real part is kept, and an imaginary part above 1e-10 stops the task.
-    Returns the rotated sources and the rotation matrix of each group.
+    Uses `pyriemann.transfer.TLRotate` with its default settings, except
+    ``metric`` (job 10 uses the default ``"euclid"``, job 16 uses
+    ``"riemann"``). TLRotate of pyRiemann 0.12 can return complex matrices
+    with a zero imaginary part: the real part is kept, and an imaginary part
+    above ``imaginary_tolerance`` stops the task. If ``imaginary_parts`` is a
+    dictionary, it receives the largest absolute imaginary part of each
+    group. Returns the rotated sources and the rotation matrix of each group.
     """
     from pyriemann.transfer import TLRotate, encode_domains
 
@@ -124,16 +129,18 @@ def rotate_sources(sources, source_labels, source_groups, target, target_labels)
     X = np.concatenate([sources, target])
     y = np.concatenate([np.asarray(source_labels), np.asarray(target_labels)])
     X, y_encoded = encode_domains(X, y, domains)
-    rotation = TLRotate(target_domain=TARGET_DOMAIN).fit(X, y_encoded)
+    rotation = TLRotate(target_domain=TARGET_DOMAIN, metric=metric).fit(X, y_encoded)
     rotated = np.empty_like(sources)
     rotations = {}
     for group in np.unique(source_groups):
         mask = source_groups == group
         R = np.asarray(rotation.rotations_[f"source-{group}"])
-        if np.iscomplexobj(R):
-            if np.abs(R.imag).max() > 1e-10:
-                raise ValueError(f"rotation of group {group} has an imaginary part")
-            R = R.real
+        imaginary = float(np.abs(R.imag).max()) if np.iscomplexobj(R) else 0.0
+        if imaginary_parts is not None:
+            imaginary_parts[group] = imaginary
+        if imaginary > imaginary_tolerance:
+            raise ValueError(f"rotation of group {group} has an imaginary part")
+        R = R.real
         rotations[group] = R
         moved = R @ sources[mask] @ R.T
         rotated[mask] = (moved + np.swapaxes(moved, -1, -2)) / 2
