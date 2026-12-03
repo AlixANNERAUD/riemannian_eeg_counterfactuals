@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import subprocess
 import time
 from pathlib import Path
 
@@ -28,6 +29,33 @@ LR_STEP, LR_GAMMA = 20, 0.9
 
 DEFAULT_COVARIANCES = "sweep-data/covariances.npz"
 DEFAULT_RESULTS = "sweep-results"
+REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+COMMIT_FILE = "sweep-commit"
+
+
+def code_commit() -> str:
+    """Git commit of the code that computes a task.
+
+    Order: the ``SWEEP_COMMIT`` environment variable, then ``git rev-parse
+    HEAD`` (a ``-modified`` suffix marks uncommitted changes), then the file
+    ``sweep-commit`` at the repository root (written when the code is copied
+    to a machine without the git history), else ``unknown``.
+    """
+    value = os.environ.get("SWEEP_COMMIT")
+    if value:
+        return value
+    try:
+        commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPOSITORY_ROOT, capture_output=True,
+                                text=True, check=True).stdout.strip()
+        status = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=REPOSITORY_ROOT,
+                                capture_output=True, text=True, check=True).stdout.strip()
+        return f"{commit}-modified" if status else commit
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    path = REPOSITORY_ROOT / COMMIT_FILE
+    if path.is_file():
+        return path.read_text().strip() or "unknown"
+    return "unknown"
 
 
 def parse_task_arguments(job: str, description: str, arguments=None) -> tuple[argparse.Namespace, dict]:
@@ -86,17 +114,21 @@ def write_rows(rows: list[dict], path: Path) -> None:
 
 
 def run_task(job: str, description: str, compute, arguments=None) -> None:
-    """Common main function: parse, skip a finished task, compute, add the parameters, write."""
+    """Common main function: parse, skip a finished task, compute, add the parameters, write.
+
+    Each row also gets the job name (``job``) and the code commit (``commit``, see `code_commit`).
+    """
     options, parameters = parse_task_arguments(job, description, arguments)
     if options.output.exists() and not options.force:
         print(f"{options.output} already exists, nothing to do")
         return
     limit_threads(options.threads)
+    provenance = {"job": job, "commit": code_commit()}
     start = time.perf_counter()
     rows = compute(load_covariances(options.covariances), **parameters)
     seconds = time.perf_counter() - start
     for row in rows:
         row["task_seconds"] = seconds
         row["threads"] = options.threads
-    write_rows([{**parameters, **row} for row in rows], options.output)
+    write_rows([{**parameters, **row, **provenance} for row in rows], options.output)
     print(f"{job} task {options.task_index} {parameters}: {len(rows)} rows in {seconds:.0f} s -> {options.output}")

@@ -15,11 +15,17 @@ Conventions of the summaries (the same as notebooks 05 and 07):
   trials of the fraction of the 20 directions that flip the model, and the
   distance of a trial is the median distance of its successful directions.
 - Standard deviations use ``ddof=1`` (pandas default).
+
+The output directory also gets ``manifest.json``: for each job, the number
+of tasks with a result, the number of rows, the code commits found in the
+``commit`` column of the rows (``not recorded`` for the jobs computed before
+this column existed) and the merged tables of the job.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 
 import numpy as np
@@ -280,17 +286,254 @@ def summarise_leave_one_subject_out(rows: pd.DataFrame) -> pd.DataFrame:
 
 
 # ---------------------------------------------------------------------------
+# Job 5: leave one subject out with recentring
+# ---------------------------------------------------------------------------
+
+LOSO_COLUMNS = ["spdnet_accuracy", "spdnet_balanced_accuracy", "spdnet_right_hand_share",
+                "mdm_accuracy", "mdm_balanced_accuracy", "mdm_right_hand_share"]
+LOSO_VARIANTS = ("raw_all", "raw_second_session", "recentred_unsupervised", "recentred_calibration")
+
+
+def summarise_leave_one_subject_out_recentred(rows: pd.DataFrame) -> pd.DataFrame:
+    """One row per variant and test subject (mean over the network seeds), then ``all`` per variant."""
+    tables = []
+    for variant in LOSO_VARIANTS:
+        selected = rows[rows["variant"] == variant]
+        if selected.empty:
+            continue
+        table = summarise_leave_one_subject_out(selected)
+        table.insert(0, "variant", variant)
+        tables.append(table)
+    return pd.concat(tables, ignore_index=True)
+
+
+def compare_with_batch_one(recentred: pd.DataFrame, batch_one: pd.DataFrame | None) -> float:
+    """Largest absolute difference between ``raw_all`` and job 4 (0 when the training is reproducible)."""
+    if batch_one is None:
+        return np.nan
+    raw = recentred[recentred["variant"] == "raw_all"]
+    joined = raw.merge(batch_one, on=["test_subject", "network_seed"], suffixes=("", "_batch_one"))
+    if joined.empty:
+        return np.nan
+    return float(max((joined[column] - joined[f"{column}_batch_one"]).abs().max() for column in LOSO_COLUMNS))
+
+
+# ---------------------------------------------------------------------------
+# Job 6: SPDNet signed axes and rank two
+# ---------------------------------------------------------------------------
+
+RANK_TWO_DIRECTIONS = ("gradient", "first_axis", "second_axis", "rank_two")
+AXIS_COLUMNS = ("first_axis", "second_axis", "mdm_axis")
+TASK_KEYS = ["subject", "split_seed", "network_seed"]
+
+
+def summarise_rank_two(trials: pd.DataFrame) -> list[dict]:
+    """One row per direction: flip rate, distance / budget, distance / first-axis distance; sign statistics."""
+    first = direction_distance(trials, "first_axis")
+    matched = trials[trials["mdm_correct"].astype(bool)]
+    signs = {
+        "opposite_signs_share": trials["opposite_signs"].astype(bool).mean(),
+        "mdm_correct_trials": len(matched),
+        "matching_first_axis_share": (matched["matching_axis"] == 1).mean(),
+        "matching_axis_same_sign_share": matched["matching_axis_same_sign"].astype(bool).mean(),
+        "first_axis_same_sign_share": matched["first_axis_same_sign"].astype(bool).mean(),
+        "cosine_plane_median": quantile(matched["cosine_plane"], 0.5),
+    }
+    rows = []
+    for direction in RANK_TWO_DIRECTIONS:
+        success = direction_success(trials, direction)
+        distance = direction_distance(trials, direction)
+        rows.append({
+            "direction": direction,
+            "tasks": trials.groupby(TASK_KEYS).ngroups,
+            "trials": len(trials),
+            "flip_rate": success.mean(),
+            **quantiles(failure_aware_ratio(distance, trials["budget"]), "budget_fraction"),
+            **quantiles(failure_aware_ratio(distance, first), "ratio_to_first_axis"),
+            **quantiles(trials[f"{direction}_slope"], "slope"),
+            **signs,
+        })
+    return rows
+
+
+def sign_table(trials: pd.DataFrame) -> pd.DataFrame:
+    """Trials that both models classify correctly, by matching axis and by sign agreement with the MDM."""
+    matched = trials[trials["mdm_correct"].astype(bool)].copy()
+    matched["matching_cosine"] = np.where(matched["matching_axis"] == 1, matched["cosine_first_axis"],
+                                          matched["cosine_second_axis"])
+    rows = []
+    for threshold in (0.0, 0.5):
+        selected = matched[matched["matching_cosine"] > threshold]
+        for (axis, same_sign), group in selected.groupby(["matching_axis", "matching_axis_same_sign"]):
+            rows.append({"minimum_matching_cosine": threshold, "matching_axis": int(axis),
+                         "matching_axis_same_sign": bool(same_sign), "trials": len(group),
+                         "share": len(group) / len(selected),
+                         "matching_cosine_median": quantile(group["matching_cosine"], 0.5)})
+    return pd.DataFrame(rows)
+
+
+def compare_first_axis_with_batch_one(trials: pd.DataFrame, batch_one: pd.DataFrame | None) -> dict:
+    """Paired check: the first axis of job 6 is the ``gradient_rank1`` direction of job 3."""
+    if batch_one is None:
+        return {}
+    keys = TASK_KEYS + ["subject_trial_index"]
+    joined = trials.merge(batch_one[keys + ["gradient_rank1_distance", "cosine_first_axis"]], on=keys,
+                          suffixes=("", "_batch_one"))
+    distance = (joined["first_axis_distance"] - joined["gradient_rank1_distance"]).abs()
+    cosine = (joined["cosine_first_axis"] - joined["cosine_first_axis_batch_one"]).abs()
+    return {"paired_trials": len(joined), "batch_one_trials": len(batch_one),
+            "max_distance_difference": float(distance.max()), "max_cosine_difference": float(cosine.max())}
+
+
+def merge_rank_two(trials: pd.DataFrame, batch_one: pd.DataFrame | None) -> dict[str, pd.DataFrame]:
+    if not trials["status"].eq("ok").all():
+        print("spdnet-rank-two: trials with numerical errors:", (~trials["status"].eq("ok")).sum())
+    check = compare_first_axis_with_batch_one(trials, batch_one)
+    if check:
+        print("spdnet-rank-two: comparison with spdnet-directions:", check)
+    keys = TASK_KEYS + ["subject_trial_index"]
+    return {
+        "spdnet_rank_two_trials.csv.gz": trials.drop(columns=list(AXIS_COLUMNS)),
+        "spdnet_rank_two_axes.csv.gz": trials[keys + list(AXIS_COLUMNS)],
+        "spdnet_rank_two_summary.csv": with_scopes(trials, summarise_rank_two),
+        "spdnet_rank_two_signs.csv": sign_table(trials),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Job 7: SPDNet axis optimisation
+# ---------------------------------------------------------------------------
+
+def summarise_axis_optimisation(trials: pd.DataFrame) -> list[dict]:
+    """Optimised / gradient-axis distance, rotation of the axis, second start."""
+    gradient_axis = trials["gradient_initial_distance"].astype(float)
+    optimised = trials["gradient_distance"].astype(float)
+    second = trials["second_distance"].astype(float)
+    best = np.minimum(optimised, second)
+    ratio = failure_aware_ratio(optimised, gradient_axis)
+    matched = trials[trials["mdm_correct"].astype(bool)]
+    return [{
+        "trials": len(trials),
+        "gradient_axis_flip_rate": np.isfinite(gradient_axis).mean(),
+        "optimised_verified_rate": trials["gradient_verified"].astype(bool).mean(),
+        **quantiles(ratio, "optimised_to_gradient"),
+        "gain_above_5_percent_share": (ratio < 0.95).mean(),
+        "optimised_to_gradient_min": float(ratio.min()),
+        **quantiles(trials["gradient_cosine"], "cosine_to_start"),
+        "cosine_to_start_min": float(trials["gradient_cosine"].min()),
+        "iterations_median": quantile(trials["gradient_iterations"], 0.5),
+        "stop_max_iterations_share": (trials["gradient_stop_reason"] == "max_iterations").mean(),
+        "second_start_flip_rate": np.isfinite(trials["second_initial_distance"].astype(float)).mean(),
+        "second_optimised_better_share": (second < optimised * (1 - 1e-3)).mean(),
+        **quantiles(failure_aware_ratio(best, gradient_axis), "best_of_both_to_gradient"),
+        "cosine_trials": len(matched),
+        **quantiles(matched["cosine_gradient_mdm"], "cosine_gradient_mdm"),
+        **quantiles(matched["cosine_optimised_mdm"], "cosine_optimised_mdm"),
+    }]
+
+
+def merge_axis_optimisation(trials: pd.DataFrame) -> dict[str, pd.DataFrame]:
+    if not trials["status"].eq("ok").all():
+        print("spdnet-axis-optimisation: trials with numerical errors:", (~trials["status"].eq("ok")).sum())
+    return {
+        "spdnet_axis_optimisation_trials.csv.gz": trials,
+        "spdnet_axis_optimisation_summary.csv": with_scopes(trials, summarise_axis_optimisation),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Job 8: MDM minimum margin
+# ---------------------------------------------------------------------------
+
+MINIMUM_MARGIN_KEYS = ["subject", "split_seed", "subject_trial_index"]
+
+
+def add_zero_margin_distance(trials: pd.DataFrame) -> pd.DataFrame:
+    """Add ``gradient_distance_at_zero``: the gradient-axis distance of the same trial for kappa = 0."""
+    zero = trials.loc[trials["minimum_margin"] == 0, MINIMUM_MARGIN_KEYS + ["gradient_distance"]]
+    zero = zero.rename(columns={"gradient_distance": "gradient_distance_at_zero"})
+    return trials.merge(zero, on=MINIMUM_MARGIN_KEYS, how="left")
+
+
+def summarise_minimum_margin(trials: pd.DataFrame) -> list[dict]:
+    """One row per kappa: flip rates, distances, optimisation gain and probabilities."""
+    rows = []
+    for kappa, group in trials.groupby("minimum_margin"):
+        gradient = group["gradient_distance"].astype(float)
+        optimised = group["optimised_distance"].astype(float)
+        row = {
+            "minimum_margin": kappa,
+            "trials": len(group),
+            "gradient_flip_rate": np.isfinite(gradient).mean(),
+            "optimised_flip_rate": np.isfinite(optimised).mean(),
+            "gradient_verified_rate": group["gradient_verified"].astype(bool).mean(),
+            "optimised_verified_rate": group["optimised_verified"].astype(bool).mean(),
+            **quantiles(failure_aware_ratio(gradient, group["budget"]), "gradient_budget_fraction"),
+            **quantiles(failure_aware_ratio(optimised, group["budget"]), "optimised_budget_fraction"),
+            **quantiles(failure_aware_ratio(optimised, gradient), "optimised_to_gradient"),
+            **quantiles(failure_aware_ratio(gradient, group["gradient_distance_at_zero"]), "gradient_to_zero_margin"),
+            **quantiles(failure_aware_ratio(optimised, group["margin_floor"]), "optimised_to_floor"),
+            "initial_probability_median": quantile(group["initial_probability"], 0.5),
+        }
+        for axis in ("gradient", "optimised"):
+            probability = group.loc[np.isfinite(group[f"{axis}_distance"].astype(float)), f"{axis}_probability"]
+            row.update({
+                **quantiles(probability, f"{axis}_probability"),
+                f"{axis}_probability_p05": quantile(probability, 0.05),
+                f"{axis}_probability_p95": quantile(probability, 0.95),
+                f"{axis}_probability_linear_median": quantile(
+                    group.loc[np.isfinite(group[f"{axis}_distance"].astype(float)), f"{axis}_probability_linear"], 0.5),
+            })
+        rows.append(row)
+    return rows
+
+
+def merge_minimum_margin(trials: pd.DataFrame) -> dict[str, pd.DataFrame]:
+    if not trials["status"].eq("ok").all():
+        print("mdm-minimum-margin: trials with numerical errors:", (~trials["status"].eq("ok")).sum())
+    for axis in ("gradient", "optimised"):
+        distance = trials[f"{axis}_distance"].astype(float)
+        if not trials.loc[np.isfinite(distance), f"{axis}_verified"].astype(bool).all():
+            print(f"mdm-minimum-margin: {axis} counterfactuals that fail the pyRiemann check")
+    trials = add_zero_margin_distance(trials)
+    return {
+        "mdm_minimum_margin_trials.csv.gz": trials,
+        "mdm_minimum_margin_summary.csv": with_scopes(trials, summarise_minimum_margin),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Provenance
+# ---------------------------------------------------------------------------
+
+def job_manifest(job: str, table: pd.DataFrame | None, missing: int) -> dict:
+    """Tasks, rows and code commits of one job (``commit`` column of the result files)."""
+    entry = {"tasks": tasks.task_count(job), "tasks_with_result": tasks.task_count(job) - missing,
+             "rows": 0 if table is None else len(table), "commits": {}}
+    if table is not None:
+        if "commit" in table.columns:
+            counts = table["commit"].fillna("unknown").astype(str).value_counts()
+            entry["commits"] = {commit: int(count) for commit, count in counts.items()}
+        else:
+            entry["commits"] = {"not recorded": len(table)}
+    return entry
+
+
+# ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
 
-def merge_all(results_directory) -> dict[str, pd.DataFrame]:
+def merge_all(results_directory) -> tuple[dict[str, pd.DataFrame], dict]:
+    """Merged tables by file name, and the manifest (one entry per job)."""
     tables = {}
     loaded = {}
+    manifest = {}
     for job in tasks.JOBS:
         table, missing = read_job(results_directory, job)
         total = tasks.task_count(job)
         print(f"{job}: {total - missing} / {total} tasks")
         loaded[job] = table
+        manifest[job] = job_manifest(job, table, missing)
     if loaded["mdm-directions"] is not None:
         tables.update(merge_mdm_directions(loaded["mdm-directions"]))
     if loaded["spdnet-cross-validation"] is not None:
@@ -300,7 +543,42 @@ def merge_all(results_directory) -> dict[str, pd.DataFrame]:
     if loaded["leave-one-subject-out"] is not None:
         tables["leave_one_subject_out_runs.csv"] = loaded["leave-one-subject-out"]
         tables["leave_one_subject_out.csv"] = summarise_leave_one_subject_out(loaded["leave-one-subject-out"])
-    return tables
+    recentred = loaded["leave-one-subject-out-recentred"]
+    if recentred is not None:
+        difference = compare_with_batch_one(recentred, loaded["leave-one-subject-out"])
+        print(f"leave-one-subject-out-recentred: largest difference of raw_all with job 4: {difference}")
+        tables["leave_one_subject_out_recentred_runs.csv"] = recentred
+        tables["leave_one_subject_out_recentred.csv"] = summarise_leave_one_subject_out_recentred(recentred)
+    if loaded["spdnet-rank-two"] is not None:
+        tables.update(merge_rank_two(loaded["spdnet-rank-two"], loaded["spdnet-directions"]))
+    if loaded["spdnet-axis-optimisation"] is not None:
+        tables.update(merge_axis_optimisation(loaded["spdnet-axis-optimisation"]))
+    if loaded["mdm-minimum-margin"] is not None:
+        tables.update(merge_minimum_margin(loaded["mdm-minimum-margin"]))
+    for job, entry in manifest.items():
+        entry["outputs"] = sorted(name for name in tables if _output_job(name) == job)
+    return tables, manifest
+
+
+_OUTPUT_PREFIXES = {
+    "mdm_directions_": "mdm-directions",
+    "mdm_gradient_axis_same_splits": "spdnet-directions",
+    "spdnet_cross_validation_": "spdnet-cross-validation",
+    "spdnet_directions_": "spdnet-directions",
+    "leave_one_subject_out_recentred": "leave-one-subject-out-recentred",
+    "leave_one_subject_out": "leave-one-subject-out",
+    "spdnet_rank_two_": "spdnet-rank-two",
+    "spdnet_axis_optimisation_": "spdnet-axis-optimisation",
+    "mdm_minimum_margin_": "mdm-minimum-margin",
+}
+
+
+def _output_job(name: str) -> str | None:
+    """Job that produces a merged table (the first matching prefix)."""
+    for prefix, job in _OUTPUT_PREFIXES.items():
+        if name.startswith(prefix):
+            return job
+    return None
 
 
 def main(arguments=None) -> None:
@@ -310,9 +588,16 @@ def main(arguments=None) -> None:
     options = parser.parse_args(arguments)
     output = Path(options.output_directory)
     output.mkdir(parents=True, exist_ok=True)
-    for name, table in merge_all(options.results_directory).items():
-        table.to_csv(output / name, index=False, float_format=FLOAT_FORMAT)
+    tables, manifest = merge_all(options.results_directory)
+    for name, table in tables.items():
+        # Fixed gzip time stamp, so that the same table gives the same file.
+        compression = {"method": "gzip", "mtime": 0} if name.endswith(".gz") else None
+        table.to_csv(output / name, index=False, float_format=FLOAT_FORMAT, compression=compression)
         print(f"written {output / name} ({len(table)} rows)")
+    with open(output / "manifest.json", "w") as file:
+        json.dump(manifest, file, indent=2, sort_keys=True)
+        file.write("\n")
+    print(f"written {output / 'manifest.json'}")
 
 
 if __name__ == "__main__":

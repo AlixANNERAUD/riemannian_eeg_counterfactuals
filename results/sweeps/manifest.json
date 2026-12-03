@@ -1,0 +1,102 @@
+{
+  "leave-one-subject-out": {
+    "commits": {
+      "not recorded": 27
+    },
+    "outputs": [
+      "leave_one_subject_out.csv",
+      "leave_one_subject_out_runs.csv"
+    ],
+    "rows": 27,
+    "tasks": 27,
+    "tasks_with_result": 27
+  },
+  "leave-one-subject-out-recentred": {
+    "commits": {
+      "a3b8d55bed11b738a2a70248cee84aa7db059559": 108
+    },
+    "outputs": [
+      "leave_one_subject_out_recentred.csv",
+      "leave_one_subject_out_recentred_runs.csv"
+    ],
+    "rows": 108,
+    "tasks": 27,
+    "tasks_with_result": 27
+  },
+  "mdm-directions": {
+    "commits": {
+      "not recorded": 3830
+    },
+    "outputs": [
+      "mdm_directions_summary.csv",
+      "mdm_directions_trials.csv"
+    ],
+    "rows": 3830,
+    "tasks": 90,
+    "tasks_with_result": 90
+  },
+  "mdm-minimum-margin": {
+    "commits": {
+      "a3b8d55bed11b738a2a70248cee84aa7db059559": 19150
+    },
+    "outputs": [
+      "mdm_minimum_margin_summary.csv",
+      "mdm_minimum_margin_trials.csv.gz"
+    ],
+    "rows": 19150,
+    "tasks": 450,
+    "tasks_with_result": 450
+  },
+  "spdnet-axis-optimisation": {
+    "commits": {
+      "a3b8d55bed11b738a2a70248cee84aa7db059559": 6032
+    },
+    "outputs": [
+      "spdnet_axis_optimisation_summary.csv",
+      "spdnet_axis_optimisation_trials.csv.gz"
+    ],
+    "rows": 6032,
+    "tasks": 135,
+    "tasks_with_result": 135
+  },
+  "spdnet-cross-validation": {
+    "commits": {
+      "not recorded": 135
+    },
+    "outputs": [
+      "spdnet_cross_validation_folds.csv",
+      "spdnet_cross_validation_subjects.csv"
+    ],
+    "rows": 135,
+    "tasks": 135,
+    "tasks_with_result": 135
+  },
+  "spdnet-directions": {
+    "commits": {
+      "not recorded": 6032
+    },
+    "outputs": [
+      "mdm_gradient_axis_same_splits.csv",
+      "spdnet_directions_summary.csv",
+      "spdnet_directions_tasks.csv",
+      "spdnet_directions_trials.csv"
+    ],
+    "rows": 6032,
+    "tasks": 135,
+    "tasks_with_result": 135
+  },
+  "spdnet-rank-two": {
+    "commits": {
+      "a3b8d55bed11b738a2a70248cee84aa7db059559": 6032
+    },
+    "outputs": [
+      "spdnet_rank_two_axes.csv.gz",
+      "spdnet_rank_two_signs.csv",
+      "spdnet_rank_two_summary.csv",
+      "spdnet_rank_two_trials.csv.gz"
+    ],
+    "rows": 6032,
+    "tasks": 135,
+    "tasks_with_result": 135
+  }
+}

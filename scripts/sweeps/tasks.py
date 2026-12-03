@@ -41,6 +41,24 @@ JOBS = {
         "module": "scripts.sweeps.leave_one_subject_out",
         "parameters": {"test_subject": SUBJECTS, "network_seed": (42, 0, 1)},
     },
+    # Batch 2.
+    "leave-one-subject-out-recentred": {
+        "module": "scripts.sweeps.leave_one_subject_out_recentred",
+        "parameters": {"test_subject": SUBJECTS, "network_seed": (42, 0, 1)},
+    },
+    "spdnet-rank-two": {
+        "module": "scripts.sweeps.spdnet_rank_two",
+        "parameters": {"subject": SUBJECTS, "split_seed": tuple(range(5)), "network_seed": (42, 0, 1)},
+    },
+    "spdnet-axis-optimisation": {
+        "module": "scripts.sweeps.spdnet_axis_optimisation",
+        "parameters": {"subject": SUBJECTS, "split_seed": tuple(range(5)), "network_seed": (42, 0, 1)},
+    },
+    "mdm-minimum-margin": {
+        "module": "scripts.sweeps.mdm_minimum_margin",
+        "parameters": {"subject": SUBJECTS, "split_seed": tuple(range(10)),
+                       "minimum_margin": (0.0, 0.05, 0.1, 0.25, 0.5)},
+    },
 }
 
 _FILE_NAME_LABELS = {
@@ -49,6 +67,7 @@ _FILE_NAME_LABELS = {
     "split_seed": "split",
     "fold": "fold",
     "network_seed": "network-seed",
+    "minimum_margin": "minimum-margin",
 }
 
 
@@ -88,8 +107,15 @@ def result_file_name(job: str, parameters: dict) -> str:
     expected = list(_job(job)["parameters"])
     if list(parameters) != expected:
         raise ValueError(f"expected parameters {expected}, got {list(parameters)}")
-    parts = [f"{_FILE_NAME_LABELS[name]}-{value:02d}" for name, value in parameters.items()]
+    parts = [f"{_FILE_NAME_LABELS[name]}-{_format_value(value)}" for name, value in parameters.items()]
     return "_".join(parts) + ".csv"
+
+
+def _format_value(value) -> str:
+    """Integers on two digits (``03``), other numbers in the shortest form (``0.05``)."""
+    if isinstance(value, int) and not isinstance(value, bool):
+        return f"{value:02d}"
+    return f"{value:g}"
 
 
 def result_path(results_directory, job: str, index: int) -> Path:

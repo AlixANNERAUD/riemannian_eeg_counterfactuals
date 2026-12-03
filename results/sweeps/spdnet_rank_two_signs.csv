@@ -1,0 +1,6 @@
+minimum_matching_cosine,matching_axis,matching_axis_same_sign,trials,share,matching_cosine_median
+0,1,False,12,0.002451982,0.052203919
+0,1,True,2251,0.45995096,0.8561061
+0,2,True,2631,0.53759706,0.8095394
+0.5,1,True,2191,0.47901181,0.85883716
+0.5,2,True,2383,0.52098819,0.82702093
