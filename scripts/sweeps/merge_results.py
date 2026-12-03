@@ -724,6 +724,129 @@ def merge_budget(trials: pd.DataFrame, minimum_margin: pd.DataFrame | None) -> d
 
 
 # ---------------------------------------------------------------------------
+# Jobs 12 and 13: rank-one axes of the cross-subject and within-subject models
+# ---------------------------------------------------------------------------
+
+AXIS_PROTOCOLS = ("other_session", "split_0")
+REGION_NAMES = ("c3", "c4", "cz", "other")
+
+
+def parse_vectors(column: pd.Series) -> np.ndarray:
+    """Space-separated numbers of each row as one matrix (one row per vector)."""
+    return np.array([np.array(text.split(), dtype=float) for text in column])
+
+
+def shuffled_cosine(trials: pd.DataFrame, first: str, second: str) -> pd.Series:
+    """``|cos|`` between the ``first`` pattern of a trial and the ``second`` pattern of another trial.
+
+    Baseline for the pattern cosines. Inside each group of trials with the
+    same subject, protocol and target class (and network seed, if present),
+    each trial is paired with the next trial of the group (the last with the
+    first). Groups with one trial are skipped.
+    """
+    keys = [key for key in ("test_subject", "network_seed", "protocol", "target_class") if key in trials.columns]
+    values = []
+    for _, group in trials.groupby(keys):
+        if len(group) < 2:
+            continue
+        own = parse_vectors(group[first])
+        other = np.roll(parse_vectors(group[second]), 1, axis=0)
+        values.extend(np.abs(np.sum(own * other, axis=1)) / (
+            np.linalg.norm(own, axis=1) * np.linalg.norm(other, axis=1)))
+    return pd.Series(values, dtype=float)
+
+
+def region_means(group: pd.DataFrame, prefix: str) -> dict:
+    return {f"{prefix}_share_{region}_mean": group[f"{prefix}_share_{region}"].mean() for region in REGION_NAMES}
+
+
+def summarise_mdm_axes(trials: pd.DataFrame) -> list[dict]:
+    """One row per protocol: cosines, signs, electrodes and transfer of the axes."""
+    rows = []
+    for protocol, group in trials.groupby("protocol"):
+        within_own = group["within_own_distance"].astype(float)
+        within_cross = group["within_cross_axis_distance"].astype(float)
+        cross_own = group["cross_own_distance"].astype(float)
+        cross_within = group["cross_within_axis_distance"].astype(float)
+        rows.append({
+            "protocol": protocol,
+            "trials": len(group),
+            **quantiles(group["cosine_pattern"], "cosine_pattern"),
+            **quantiles(shuffled_cosine(group, "cross_pattern", "within_pattern"), "cosine_pattern_shuffled"),
+            **quantiles(group["cosine_axis"], "cosine_axis"),
+            "cosine_axis_without_mapping_median": quantile(group["cosine_axis_without_mapping"], 0.5),
+            "cosine_pattern_above_half_share": (group["cosine_pattern"] > 0.5).mean(),
+            "same_sign_share": group["same_sign"].astype(bool).mean(),
+            "top_electrode_agreement_share": group["top_electrode_agreement"].astype(bool).mean(),
+            **region_means(group, "cross"),
+            **region_means(group, "within"),
+            "within_own_flip_rate": np.isfinite(within_own).mean(),
+            "within_cross_axis_flip_rate": np.isfinite(within_cross).mean(),
+            "within_transfer_trials": int((np.isfinite(within_own) & np.isfinite(within_cross)).sum()),
+            **quantiles(both_success_ratio(within_cross, within_own), "within_cross_to_own"),
+            "cross_own_flip_rate": np.isfinite(cross_own).mean(),
+            "cross_within_axis_flip_rate": np.isfinite(cross_within).mean(),
+            "cross_transfer_trials": int((np.isfinite(cross_own) & np.isfinite(cross_within)).sum()),
+            **quantiles(both_success_ratio(cross_within, cross_own), "cross_within_to_own"),
+            "rotation_orthogonality_error_max": float(group["rotation_orthogonality_error"].max()),
+        })
+    return rows
+
+
+def summarise_spdnet_axes(trials: pd.DataFrame) -> list[dict]:
+    """One row per protocol: cosines of the first, positive and negative axes, signs and electrodes."""
+    rows = []
+    for protocol, group in trials.groupby("protocol"):
+        row = {"protocol": protocol, "trials": len(group),
+               "first_same_sign_share": group["first_same_sign"].astype(bool).mean(),
+               **quantiles(group["cosine_plane"], "cosine_plane"),
+               **quantiles(shuffled_cosine(group, "cross_first_pattern", "within_first_pattern"),
+                           "cosine_first_pattern_shuffled")}
+        for axis in ("first", "positive", "negative"):
+            row.update(quantiles(group[f"cosine_{axis}_axis"], f"cosine_{axis}_axis"))
+            row.update(quantiles(group[f"cosine_{axis}_pattern"], f"cosine_{axis}_pattern"))
+            row[f"{axis}_top_electrode_agreement_share"] = (
+                group[f"cross_{axis}_top_electrode"] == group[f"within_{axis}_top_electrode"]).mean()
+            row.update(region_means(group, f"cross_{axis}"))
+            row.update(region_means(group, f"within_{axis}"))
+        row["rotation_orthogonality_error_max"] = float(group["rotation_orthogonality_error"].max())
+        rows.append(row)
+    return rows
+
+
+def axis_accuracies(trials: pd.DataFrame) -> pd.DataFrame:
+    """Accuracy of the cross and within models, and the number of trials kept, per task and protocol."""
+    keys = [key for key in ("test_subject", "network_seed", "protocol", "session") if key in trials.columns]
+    return trials.groupby(keys).agg(cross_accuracy=("cross_accuracy", "first"),
+                                    within_accuracy=("within_accuracy", "first"),
+                                    protocol_trials=("protocol_trials", "first"),
+                                    both_correct_trials=("both_correct_trials", "first")).reset_index()
+
+
+def merge_mdm_axes(trials: pd.DataFrame) -> dict[str, pd.DataFrame]:
+    require_ok_status(trials, "cross-subject-axes-mdm")
+    keys = ["test_subject", "protocol", "subject_trial_index"]
+    return {
+        "cross_subject_axes_mdm_trials.csv.gz": trials.drop(columns=["cross_pattern", "within_pattern"]),
+        "cross_subject_axes_mdm_patterns.csv.gz": trials[keys + ["cross_pattern", "within_pattern"]],
+        "cross_subject_axes_mdm_summary.csv": with_scopes(trials, summarise_mdm_axes, by="test_subject"),
+        "cross_subject_axes_mdm_accuracy.csv": axis_accuracies(trials),
+    }
+
+
+def merge_spdnet_axes(trials: pd.DataFrame) -> dict[str, pd.DataFrame]:
+    require_ok_status(trials, "cross-subject-axes-spdnet")
+    keys = ["test_subject", "network_seed", "protocol", "subject_trial_index"]
+    return {
+        "cross_subject_axes_spdnet_trials.csv.gz": trials.drop(
+            columns=["cross_first_pattern", "within_first_pattern"]),
+        "cross_subject_axes_spdnet_patterns.csv.gz": trials[keys + ["cross_first_pattern", "within_first_pattern"]],
+        "cross_subject_axes_spdnet_summary.csv": with_scopes(trials, summarise_spdnet_axes, by="test_subject"),
+        "cross_subject_axes_spdnet_accuracy.csv": axis_accuracies(trials),
+    }
+
+
+# ---------------------------------------------------------------------------
 # Provenance
 # ---------------------------------------------------------------------------
 
@@ -782,6 +905,10 @@ def merge_all(results_directory) -> tuple[dict[str, pd.DataFrame], dict]:
         tables.update(merge_procrustes(loaded["procrustes-alignment"], recentred))
     if loaded["mdm-minimum-margin-budget"] is not None:
         tables.update(merge_budget(loaded["mdm-minimum-margin-budget"], loaded["mdm-minimum-margin"]))
+    if loaded["cross-subject-axes-mdm"] is not None:
+        tables.update(merge_mdm_axes(loaded["cross-subject-axes-mdm"]))
+    if loaded["cross-subject-axes-spdnet"] is not None:
+        tables.update(merge_spdnet_axes(loaded["cross-subject-axes-spdnet"]))
     for job, entry in manifest.items():
         entry["outputs"] = sorted(name for name in tables if _output_job(name) == job)
     return tables, manifest
@@ -801,6 +928,8 @@ _OUTPUT_PREFIXES = {
     # Before "mdm_minimum_margin_": the first matching prefix wins.
     "mdm_minimum_margin_budget_": "mdm-minimum-margin-budget",
     "mdm_minimum_margin_": "mdm-minimum-margin",
+    "cross_subject_axes_mdm_": "cross-subject-axes-mdm",
+    "cross_subject_axes_spdnet_": "cross-subject-axes-spdnet",
 }
 
 

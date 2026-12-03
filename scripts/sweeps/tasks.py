@@ -68,6 +68,14 @@ JOBS = {
         "module": "scripts.sweeps.procrustes_alignment",
         "parameters": {"test_subject": SUBJECTS, "network_seed": (42, 0, 1)},
     },
+    "cross-subject-axes-spdnet": {
+        "module": "scripts.sweeps.cross_subject_axes_spdnet",
+        "parameters": {"test_subject": SUBJECTS, "network_seed": (42, 0, 1)},
+    },
+    "cross-subject-axes-mdm": {
+        "module": "scripts.sweeps.cross_subject_axes_mdm",
+        "parameters": {"test_subject": SUBJECTS},
+    },
     "mdm-minimum-margin-budget": {
         "module": "scripts.sweeps.mdm_minimum_margin_budget",
         "parameters": {"subject": SUBJECTS, "split_seed": tuple(range(10)),
