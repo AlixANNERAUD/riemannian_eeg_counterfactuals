@@ -198,7 +198,7 @@ Chaque modèle apprend sur les 8 autres sujets et est testé sur le sujet laiss�
 - Le recentrage sans étiquettes améliore le SPDNet sur 8 sujets sur 9 et le MDM sur les 9. L'écart entre les deux modèles passe de 7,3 à 1,1 point.
 - Le biais vers une seule classe disparaît : la part de réponses « main droite » reste entre 0,43 et 0,58 pour chaque exécution. L'écart moyen de cette part à 0,5 passe de 0,236 à 0,032 (SPDNet) et de 0,398 à 0,019 (MDM).
 - La calibration sur la première session aide moins : sur la seconde session, de 66,0 % à 68,1 % (SPDNet) et de 59,8 % à 65,9 % (MDM). Le biais reste à 0,18-0,19.
-- Interprétation : le biais vient surtout d'un décalage des covariances propre à chaque sujet. La distance AIRM est invariante quand on transforme à la fois les essais et les centres, mais les centres appris restent fixes. **Limite** : chaque sujet de test a exactement 50 % de chaque classe, et la moyenne sans étiquettes en profite. Un test avec des classes déséquilibrées séparerait les deux effets.
+- Interprétation : un décalage des covariances propre à chaque sujet explique une partie du biais. La distance AIRM est invariante quand on transforme à la fois les essais et les centres, mais les centres appris restent fixes. **Limite** : chaque sujet de test a exactement 50 % de chaque classe, et la moyenne sans étiquettes en profite. La section 8.8 teste des classes déséquilibrées : une partie de la disparition du biais est mécanique.
 
 ### 8.5 Signe des axes du SPDNet et rang 2 (mêmes 6032 essais qu'en 8.3)
 
@@ -231,6 +231,65 @@ Un contrefactuel doit maintenant dépasser la frontière d'au moins κ : d(centr
 - Le gain de l'optimisation de l'axe augmente avec κ : 1 % à κ = 0, 5 % à κ = 0,25, 8 % à κ = 0,5.
 - Un seuil sur la marge n'est pas un seuil sur la probabilité : à κ = 0,25, la probabilité du contrefactuel va de 0,76 à 0,89 (5 % à 95 % des essais). `predict_proba` utilise les distances au carré, donc la même marge donne une probabilité qui dépend de la somme des deux distances.
 
+### 8.8 Recentrage avec des classes déséquilibrées (troisième lot)
+
+Le sujet de test est sous-échantillonné pour avoir 10 %, 25 %, 50 %, 75 % ou 90 % d'essais « main droite » (10 tirages par proportion, 80 essais de la seconde session). Moyenne sur 270 exécutions (9 sujets × 3 graines × 10 tirages), SPDNet :
+
+| Part réelle « main droite » | 0,1 | 0,25 | 0,5 | 0,75 | 0,9 |
+|---|---|---|---|---|---|
+| Sans étiquettes : part prédite | 0,52 | 0,50 | 0,51 | 0,53 | 0,53 |
+| Sans étiquettes : précision | 55,2 % | 65,3 % | 73,4 % | 67,3 % | 58,9 % |
+| Sans étiquettes : précision équilibrée | 68,4 % | 70,5 % | 73,4 % | 71,4 % | 69,1 % |
+| Calibration (session 1) : part prédite | 0,44 | 0,49 | 0,58 | 0,67 | 0,72 |
+| Calibration : précision équilibrée | 68,4 % | 68,3 % | 68,4 % | 67,7 % | 68,7 % |
+
+- Avec la moyenne sans étiquettes, la part prédite reste entre 0,47 et 0,53 quelle que soit la part réelle (les deux modèles). Recentrer sur la moyenne du jeu de test **force** des prédictions équilibrées. La disparition du biais en 8.4 est donc au moins en partie mécanique : sur un jeu équilibré, des prédictions équilibrées sont justes.
+- Plus le jeu est déséquilibré, plus sa moyenne s'éloigne de celle du sujet (distance AIRM 0,345 pour 0,1 et 0,9, contre 0,137 pour 0,5), et plus la précision baisse.
+- La calibration sur une session équilibrée garde l'information des classes : sa part prédite suit la part réelle, et sa précision équilibrée ne dépend pas de la proportion. Mais elle garde le biais de 8.4.
+- Les deux recentrages restent meilleurs que l'absence de recentrage, pour toutes les proportions (précision équilibrée, MDM : +10 à +12,5 points ; SPDNet : +2,5 à +6,3 points). Les données ne séparent pas la part du décalage entre sujets et la part de l'équilibre forcé.
+
+### 8.9 Analyse de Procrustes riemannienne entre sujets (troisième lot)
+
+Trois étapes (Rodrigues et al., 2019) : recentrage, étirement (C devient C^p, pour que la dispersion autour de la moyenne vaille 1) et rotation (C devient R C Rᵀ, R orthogonale, pour rapprocher les centres de classe des sujets d'entraînement de ceux du sujet de test). La rotation utilise les étiquettes de la **première** session du sujet de test seulement ; le test porte sur la seconde session (144 essais équilibrés). Précision équilibrée, moyenne sur 3 graines :
+
+| Variante | SPDNet | MDM |
+|---|---|---|
+| Entre sujets, sans alignement | 66,0 % | 59,8 % |
+| Entre sujets, recentré sur la session 2 (sans étiquettes) | 72,4 % | 71,5 % |
+| Entre sujets, recentré, étiré et tourné, session 2 sans étiquettes | 77,9 % | 78,2 % |
+| Entre sujets, recentré, étiré et tourné, session 2 alignée sur la session 1 | 73,4 % | 71,4 % |
+| Par sujet (appris sur la session 1), sans alignement | 74,3 % | 73,1 % |
+| Par sujet, chaque session recentrée sur sa propre moyenne (témoin) | **81,6 %** | 76,9 % |
+
+- La rotation apporte 5 à 7 points de plus que le recentrage, pour 8 sujets sur 9 avec les deux modèles. Le sujet 5 fait exception. L'étirement change peu.
+- Le modèle entre sujets tourné semble battre le modèle par sujet (+3,5 points pour le SPDNet, +5,1 pour le MDM), mais la comparaison est **biaisée** : seul le premier aligne la session 2 sur ses propres statistiques. Avec le même alignement (témoin), le modèle par sujet est meilleur pour le SPDNet (−3,7 points pour le modèle entre sujets, meilleur pour 1 sujet sur 9) et équivalent pour le MDM (+1,4 point, intervalle à 95 % de −0,3 à +3,5).
+- L'unité de comparaison est le sujet (moyenne des 3 graines), car les graines d'un sujet partagent les mêmes essais de test. Le sujet 7 pèse lourd : son modèle par sujet sans alignement est presque au hasard.
+- La meilleure variante est le maximum de 8 variantes, choisi sur les sujets de test, et les jeux de test sont équilibrés (ce qui favorise l'alignement sans étiquettes, section 8.8).
+- Conclusion : les données ne montrent pas qu'un modèle appris sur d'autres sujets bat un modèle appris sur le sujet lui-même. Elles montrent que la rotation aide les modèles entre sujets, et que l'alignement de la session de test compte pour les deux types de modèle.
+
+### 8.10 Marge minimale κ avec des budgets plus grands (troisième lot)
+
+Mêmes essais qu'en 8.7. Le budget de recherche est multiplié par 1, 2, 3 ou 5 (le budget ×1 est la distance au centre opposé).
+
+| κ | ×1 | ×2 | ×3 | ×5 | Distance médiane à ×5 (essais qui atteignent κ) |
+|---|---|---|---|---|---|
+| 0,1 | 81,7 % | 96,5 % | 98,6 % | 99,4 % | 0,59 × la distance au centre opposé |
+| 0,25 | 36,5 % | 64,9 % | 72,2 % | 77,0 % | 0,91 × |
+| 0,5 | 4,5 % | 29,7 % | 40,6 % | 46,4 % | 1,30 ×, au-delà du centre opposé |
+
+- Le gain ralentit fortement entre ×3 et ×5. Les sujets 2 et 5 n'atteignent jamais κ = 0,25 dans un budget ×5 ; ce sont, avec 4, 6 et 7, les sujets dont la marge de départ est la plus faible.
+- Explication probable (calcul, pas mesure) : le long d'un rayon de rang 1, chaque distance aux centres croît comme r plus un terme borné, donc la marge tend vers une limite finie. Un κ au-dessus de cette limite n'est atteignable avec aucun budget.
+- Le gain de l'optimisation de l'axe augmente avec κ et le budget : 22,8 % plus court que l'axe du gradient pour κ = 0,5 à ×5 (1779 essais).
+
+### 8.11 Axes de rang 1 d'un modèle entre sujets et d'un modèle par sujet (troisième lot)
+
+Question : un modèle appris sur d'autres sujets (MDM ou SPDNet, recentré) explique-t-il un essai avec le même motif spatial qu'un modèle appris sur le sujet lui-même ? Le motif du modèle entre sujets est ramené dans l'espace des électrodes de l'essai d'origine (le recentrage est une congruence, qui conserve la distance AIRM).
+
+- **MDM** (1510 essais) : les motifs se ressemblent (|cos| médian 0,86), mais deux essais différents du même sujet et de la même classe se ressemblent déjà autant (0,82). La ressemblance est propre au sujet, pas à l'essai : seuls 56 % des essais dépassent cette référence. Même signe pour 76 % des essais, mais ce chiffre dépend surtout de la classe visée (le signe du modèle entre sujets suit la classe visée). Les sujets diffèrent beaucoup : le sujet 1 a des signes opposés sur tous ses essais.
+- Le motif du MDM entre sujets se concentre sur la région centrale droite (FC4, C6, C4, C2, CP4 : 59 % de l'énergie du motif, CP4 en tête pour 97 % des essais), contre 44 % pour les modèles par sujet.
+- **SPDNet** (4405 essais) : aucun lien au-delà de la part commune des motifs d'un sujet. |cos| médian des axes les plus forts 0,12, pour 0,15 entre deux axes au hasard ; même signe pour 35 % des essais.
+- Conclusion : l'explication de rang 1 du SPDNet change avec les données d'entraînement (autres sujets ou sujet lui-même), comme elle change avec la graine (8.3). Le calcul ne dit pas laquelle est la bonne.
+
 ## 9. Ce qui est montré et ce qui ne l'est pas
 
 **Montré** :
@@ -240,7 +299,8 @@ Un contrefactuel doit maintenant dépasser la frontière d'au moins κ : d(centr
 - le SPDNet classe au moins aussi bien que le MDM sur chacun des 9 sujets, en moyenne sur 5 graines ;
 - l'axe du MDM est presque dans le plan des deux axes les plus forts du gradient du SPDNet, et c'est l'axe de même signe qui lui ressemble (99,75 %) ;
 - un contrefactuel de rang 2 fait basculer le SPDNet à environ 0,74 fois la distance du meilleur rang 1 trouvé ;
-- entre sujets, le biais vers une seule classe vient surtout d'un décalage propre au sujet : un recentrage sans étiquettes le supprime et gagne 6,3 points (SPDNet) et 12,5 points (MDM) (sur des sujets de test équilibrés).
+- entre sujets, recentrer chaque sujet aide (+6,3 points pour le SPDNet, +12,5 pour le MDM, sur des sujets de test équilibrés), et la rotation de l'analyse de Procrustes ajoute 5 à 7 points ;
+- recentrer sur la moyenne du jeu de test, sans étiquettes, force des prédictions équilibrées : sur un jeu déséquilibré, la précision baisse (8.8).
 
 **Pas montré** :
 
@@ -248,14 +308,15 @@ Un contrefactuel doit maintenant dépasser la frontière d'au moins κ : d(centr
 - la plus courte modification de rang 1 possible : l'optimisation trouve un minimum local, et le plancher |marge| / 2 est trop loin pour borner ce qui reste à gagner ;
 - la plausibilité physiologique des covariances modifiées : les basculements sont pile sur la frontière (marge de l'ordre de 10⁻⁷), donc fragiles ;
 - la stabilité des filtres et des motifs d'un tirage, d'une graine ou d'un sujet à l'autre ;
-- un budget justifié pour le SPDNet, qui n'a pas de centres de classe.
+- un budget justifié pour le SPDNet, qui n'a pas de centres de classe ;
+- qu'un modèle appris sur d'autres sujets fasse mieux qu'un modèle appris sur le sujet lui-même, à alignement égal (8.9) ;
+- qu'une marge κ = 0,5 soit atteignable pour la plupart des essais, même avec un budget 5 fois plus grand (8.10).
 
 ## 10. Travaux en cours
 
 Le détail et l'ordre de priorité sont dans l'issue [#1](https://github.com/AlixANNERAUD/riemannian_eeg_counterfactuals/issues/1).
 
-- **Marge minimale κ et budget** : à choisir avec l'encadrant. Un calcul avec un budget plus grand dira si κ = 0,25 et 0,5 sont atteignables.
-- **Recentrage avec des sujets de test déséquilibrés** (par exemple 90 / 10), pour séparer l'effet du décalage entre sujets de celui de l'équilibre des classes.
+- **Marge minimale κ et budget** : à choisir avec l'encadrant. Avec un budget ×5, κ = 0,25 est atteignable pour 77 % des essais, κ = 0,5 pour 46 % (8.10).
 - **Rang 2 dans les notebooks** : le rang 2 n'existe pour l'instant que dans les calculs sur le cluster.
 
 ## 11. Reproduire
