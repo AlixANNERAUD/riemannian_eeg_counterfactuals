@@ -2,7 +2,7 @@
 
 Ce document résume les résultats des notebooks 01 à 08 et des calculs sur le cluster, pour la rédaction du rapport et des comptes rendus. Chaque chiffre vient de la version commitée du notebook indiqué (exécution sur CPU). Les notebooks donnent le détail, les figures et le code.
 
-État au 2 décembre 2026. Les travaux en cours sont listés en section 10 et dans l'issue [#1](https://github.com/AlixANNERAUD/riemannian_eeg_counterfactuals/issues/1).
+État au 7 décembre 2026. Les travaux en cours sont listés en section 10 et dans l'issue [#1](https://github.com/AlixANNERAUD/riemannian_eeg_counterfactuals/issues/1).
 
 ## 1. Question
 
@@ -332,6 +332,31 @@ L(u, s) = log( uᵀ Q_actuel u / uᵀ Q_visé u )
 - Pour le SPDNet, la marge croît **linéairement** le long de toute direction où elle monte (pente constante, mesurée jusqu'à r = 20, déduite au-delà). 99,2 % des essais ont au moins une telle direction.
 - Contrairement au MDM, aucune marge minimale n'est donc hors d'atteinte pour le réseau, à condition d'accepter un budget assez grand.
 
+### 8.15 Nombre minimal de composantes de rang 1 (cinquième lot)
+
+Question : combien de composantes de rang 1 faut-il pour faire basculer un essai ? Mêmes essais qu'en 8.1 (MDM, 3830) et 8.3 (SPDNet, 6032), κ = 0 et κ = 0,1. Trois façons de classer les composantes :
+
+- **gradient tronqué** : on garde les k axes du gradient de la marge de plus grande |λ|, avec leur signe ;
+- **contrefactuel de rang plein tronqué** : un contrefactuel X* obtenu par une montée itérative de la marge (pas AIRM de 0,005, gradient recalculé à chaque pas, arrêt au premier basculement, comme PGD mais sans boule de rayon fixé). On décompose son déplacement S* = log(C^-1/2 X* C^-1/2) et on garde ses k composantes les plus fortes, classées par |λ| ou par contribution au premier ordre à la marge.
+
+Pour chaque k de 1 à 22, on cherche le basculement sur le rayon de la troncature, jusqu'à 3 budgets. k_min est le plus petit k qui bascule. Pour k = 1, 2 et 22, les distances sont exactement celles des lots précédents.
+
+| | MDM, κ = 0 | MDM, κ = 0,1 | SPDNet, κ = 0 et 0,1 |
+|---|---|---|---|
+| k_min = 1 dans le budget (gradient tronqué) | 97,7 % | 81,7 % | 100 % |
+| k_min = 1 dans le budget (X* tronqué) | 99,2 % | 87,2 % | 100 % |
+| Plus petit k à 10 % de la distance du rang plein, médiane | 5 (4-7) | 5 (4-7) | 6 (5 à 8) |
+| Coût du rang 1 : distance de l'axe du gradient / distance de X*, médiane | 1,74 | 1,83 (borne inférieure) | 1,94 |
+| Rang effectif de S*, médiane | 7,1 | 7,0 | 8,0 |
+
+- **Une composante suffit presque toujours pour basculer dans le budget.** Avec 3 budgets, c'est 100 % des essais du MDM à κ = 0. k_min mesure donc surtout le budget.
+- **Une composante ne suffit pas pour aller au plus court.** Le rang 1 bascule 1,74 fois (MDM) et 1,94 fois (SPDNet) plus loin que X*, sur les 9 sujets des deux modèles. Il faut 5 à 6 composantes pour s'approcher à 10 % de la distance de rang plein. X* n'est pas un contrefactuel de petit rang caché : son rang effectif vaut 7 à 8.
+- **Les sujets 2 et 5** (centres les plus proches, 8.12) ont besoin de plus d'une composante à κ = 0,1 : 19 % et 48 % de leurs essais seulement basculent avec une. C'est une association avec le sujet, pas une cause testée.
+- **Classer par contribution à la marge ne réduit pas k** par rapport au classement par |λ|.
+- **Le SPDNet est presque linéaire le long de ces rayons** : X* est à 0,99997 fois la distance du gradient complet, et le k à 10 % près est le nombre de composantes qui portent 83 % de ||G||².
+- **Fragilité** : le réseau d'origine en float32 ne confirme que 3049 à 3091 des 6032 contrefactuels à κ = 0. À κ = 0,1, il confirme la classe des 6032, mais sa marge dépasse 0,1 pour la moitié seulement.
+- **Limites** : k_min est une borne supérieure propre à ces constructions (valeurs propres fixées, rayons droits). Un contrefactuel de rang k optimisé pourrait être plus court. X* est la fin d'une courbe de montée, pas le contrefactuel le plus proche : le coût du rang 1 est donc probablement sous-estimé.
+
 ## 9. Ce qui est montré et ce qui ne l'est pas
 
 **Montré** :
@@ -344,6 +369,7 @@ L(u, s) = log( uᵀ Q_actuel u / uᵀ Q_visé u )
 - entre sujets, recentrer chaque sujet aide (+6,3 points pour le SPDNet, +12,5 pour le MDM, sur des sujets de test équilibrés), et la rotation de l'analyse de Procrustes ajoute 5 à 7 points ;
 - recentrer sur la moyenne du jeu de test, sans étiquettes, force des prédictions équilibrées : sur un jeu déséquilibré, la précision baisse (8.8).
 - le long d'un rayon de rang 1, la marge du MDM tend vers une limite calculable, et la meilleure limite possible est la distance de Thompson entre les deux centres (8.12).
+- une seule composante de rang 1 suffit à faire basculer presque tous les essais dans le budget, mais elle coûte 1,7 à 1,9 fois la distance d'un contrefactuel de rang plein, et il en faut 5 à 6 pour s'en approcher à 10 % (8.15).
 
 **Pas montré** :
 
