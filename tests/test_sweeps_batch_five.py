@@ -231,6 +231,63 @@ class MarginAscentTests(unittest.TestCase):
             margin_ascent(margins, gradient, C, step=0.1, max_steps=2, minimum_margin=-10.0)
 
 
+
+class TrialRowBranchTests(unittest.TestCase):
+    """Branches of `trial_row` that the sweeps did not reach: nothing flips, or a flip only after the budget."""
+
+    def setUp(self):
+        from utilities.counterfactuals import whitened_log
+        model, X, y = fitted_mdm()
+        self.C, self.target, self.margins, self.gradient_function, self.independent = correct_trial(model, X, y)
+        centre = model.covmeans_[list(model.classes_).index(self.target)]
+        self.budget = float(np.linalg.norm(whitened_log(self.C, centre)))
+
+    def row(self, budget):
+        from scripts.sweeps.minimal_rank_rows import trial_row
+        return trial_row(self.C, self.target, budget, self.gradient_function(self.C), margin_function=self.margins,
+                         gradient_function=self.gradient_function, independent_check=self.independent)
+
+    def test_nothing_flips(self):
+        # A budget of 1e-4 allows one ascent step and rays of 3e-4: no search reaches the boundary.
+        from scripts.sweeps.minimal_rank_rows import METHODS
+        row = self.row(1e-4)
+        self.assertFalse(row["ascent_success"])
+        self.assertFalse(row["ascent_check_passed"])
+        self.assertTrue(np.isnan(row["ascent_check_spd"]))
+        self.assertEqual(row["counterfactual_eigenvalues"], "")
+        self.assertTrue(np.isnan(row["counterfactual_effective_rank_entropy"]))
+        for method in METHODS:
+            self.assertTrue(np.isnan(row[f"{method}_k01_distance"]), method)
+            self.assertTrue(np.isnan(row[f"{method}_k04_distance"]), method)
+            for limit in ("1x", "3x"):
+                self.assertTrue(np.isnan(row[f"{method}_kmin_{limit}"]), method)
+                self.assertFalse(row[f"{method}_kmin_{limit}_check_passed"], method)
+            self.assertTrue(np.isnan(row[f"{method}_k_within_10_percent"]), method)
+
+    def test_flip_between_one_and_three_budgets(self):
+        # With a budget of 0.6 times the shortest flip distance, no truncation flips within 1 budget,
+        # and at least one flips within 3 budgets.
+        first = self.row(self.budget)
+        distances = np.array([first[f"gradient_k{rank:02d}_distance"] for rank in range(1, 5)], dtype=float)
+        budget = 0.6 * np.nanmin(distances)
+        row = self.row(budget)
+        self.assertTrue(np.isnan(row["gradient_kmin_1x"]))
+        self.assertFalse(row["gradient_kmin_1x_check_passed"])
+        self.assertTrue(np.isfinite(row["gradient_kmin_3x"]))
+        self.assertTrue(row["gradient_kmin_3x_check_passed"])
+        distance = row[f"gradient_k{int(row['gradient_kmin_3x']):02d}_distance"]
+        self.assertGreater(distance, budget)
+        self.assertLessEqual(distance, 3 * budget)
+
+
+class SummaryFailureTests(unittest.TestCase):
+    def test_rank_distribution_counts_a_missing_rank_as_infinite(self):
+        row = minimal_rank_summary.rank_distribution(pd.Series([1.0, 2.0, np.nan, 5.0]), "kmin")
+        self.assertEqual(row["kmin_trials"], 4)
+        for label in ("1", "2", "4_or_more", "none"):
+            self.assertAlmostEqual(row[f"kmin_share_{label}"], 0.25, msg=label)
+        self.assertAlmostEqual(row["kmin_share_3"], 0.0)
+
 class MdmMinimalRankJobTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -305,6 +362,29 @@ class MdmMinimalRankJobTests(unittest.TestCase):
         self.assertTrue((checks["passed"] == checks["counterfactuals"]).all())
         comparisons = tables["mdm_minimal_rank_comparisons.csv"]
         self.assertEqual(set(comparisons["minimum_margin"]), {0.0, 0.1})
+
+    def test_summary_with_failed_searches(self):
+        # One trial where no truncation of the gradient flips and the ascent fails: the shares count it as
+        # "none", and the ratios use only the trials where both distances are finite.
+        rows = self.rows[self.rows["minimum_margin"] == 0].copy()
+        failed = rows.index[0]
+        for rank in range(1, 5):
+            rows.loc[failed, f"gradient_k{rank:02d}_distance"] = np.nan
+        for column in ("gradient_kmin_1x", "gradient_kmin_3x", "gradient_k_within_10_percent",
+                       "gradient_k_within_25_percent"):
+            rows.loc[failed, column] = np.nan
+        rows.loc[failed, "ascent_success"] = False
+        method = minimal_rank_summary.summarise_method(rows, "gradient")
+        self.assertEqual(method["trials"], len(rows))
+        self.assertAlmostEqual(method["kmin_1x_share_none"], rows["gradient_kmin_1x"].isna().mean())
+        self.assertGreaterEqual(method["kmin_1x_share_none"], 1 / len(rows))
+        distances = minimal_rank_summary.rank_distances(rows, "gradient")
+        both = np.isfinite(distances.iloc[:, 0]) & np.isfinite(distances.iloc[:, -1])
+        self.assertEqual(method["ratio_to_full_k01_trials"], int(both.sum()))
+        self.assertLess(method["ratio_to_full_k01_trials"], len(rows))
+        ascent = minimal_rank_summary.summarise_ascent(rows)
+        self.assertLess(ascent["ascent_success_rate"], 1.0)
+        self.assertLess(ascent["rank_one_cost_trials"], len(rows))
 
     def test_merge_all_writes_the_tables(self):
         import tempfile
