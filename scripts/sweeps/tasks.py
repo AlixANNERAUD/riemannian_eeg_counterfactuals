@@ -99,6 +99,17 @@ JOBS = {
         "module": "scripts.sweeps.spdnet_margin_limit",
         "parameters": {"subject": SUBJECTS, "split_seed": tuple(range(5)), "network_seed": (42, 0, 1)},
     },
+    # Batch 5. The minimum margin is the first parameter, so the tasks of
+    # kappa = 0 come first in the task order and start first.
+    "mdm-minimal-rank": {
+        "module": "scripts.sweeps.mdm_minimal_rank",
+        "parameters": {"minimum_margin": (0.0, 0.1), "subject": SUBJECTS, "split_seed": tuple(range(10))},
+    },
+    "spdnet-minimal-rank": {
+        "module": "scripts.sweeps.spdnet_minimal_rank",
+        "parameters": {"minimum_margin": (0.0, 0.1), "subject": SUBJECTS, "split_seed": tuple(range(5)),
+                       "network_seed": (42, 0, 1)},
+    },
 }
 
 _FILE_NAME_LABELS = {
