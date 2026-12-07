@@ -1,0 +1,11 @@
+minimum_margin,statistic,a,b,mean_a,mean_b,mean_difference,interval_low,interval_high,subjects_a_larger,subjects_a_smaller,subjects,differences
+0,share of k_min (1x) = 1,gradient,magnitude,1,1,0,0,0,0,0,9,1:0.0000 2:0.0000 3:0.0000 4:0.0000 5:0.0000 6:0.0000 7:0.0000 8:0.0000 9:0.0000
+0,share of k_min (1x) = 1,magnitude,contribution,1,1,0,0,0,0,0,9,1:0.0000 2:0.0000 3:0.0000 4:0.0000 5:0.0000 6:0.0000 7:0.0000 8:0.0000 9:0.0000
+0,mean smallest k within 10 % of k = n,gradient,magnitude,6.1811613,6.1806335,0.00052784376,0,0.0015835313,1,0,9,1:0.0000 2:0.0000 3:0.0048 4:0.0000 5:0.0000 6:0.0000 7:0.0000 8:0.0000 9:0.0000
+0,mean smallest k within 10 % of k = n,magnitude,contribution,6.1806335,6.1806335,0,0,0,0,0,9,1:0.0000 2:0.0000 3:0.0000 4:0.0000 5:0.0000 6:0.0000 7:0.0000 8:0.0000 9:0.0000
+0,median log(rank-one gradient distance / ascent distance),gradient_k01,ascent,,,0.67604066,0.62473271,0.72169289,9,0,9,1:0.6680 2:0.6877 3:0.5166 4:0.7499 5:0.7776 6:0.6867 7:0.6568 8:0.6025 9:0.7385
+0.1,share of k_min (1x) = 1,gradient,magnitude,1,1,0,0,0,0,0,9,1:0.0000 2:0.0000 3:0.0000 4:0.0000 5:0.0000 6:0.0000 7:0.0000 8:0.0000 9:0.0000
+0.1,share of k_min (1x) = 1,magnitude,contribution,1,1,0,0,0,0,0,9,1:0.0000 2:0.0000 3:0.0000 4:0.0000 5:0.0000 6:0.0000 7:0.0000 8:0.0000 9:0.0000
+0.1,mean smallest k within 10 % of k = n,gradient,magnitude,6.1811613,6.1805007,0.00066059299,0,0.0017162805,2,0,9,1:0.0000 2:0.0000 3:0.0048 4:0.0000 5:0.0000 6:0.0000 7:0.0000 8:0.0012 9:0.0000
+0.1,mean smallest k within 10 % of k = n,magnitude,contribution,6.1805007,6.1805007,0,0,0,0,0,9,1:0.0000 2:0.0000 3:0.0000 4:0.0000 5:0.0000 6:0.0000 7:0.0000 8:0.0000 9:0.0000
+0.1,median log(rank-one gradient distance / ascent distance),gradient_k01,ascent,,,0.67607678,0.62477328,0.72171913,9,0,9,1:0.6681 2:0.6878 3:0.5167 4:0.7499 5:0.7776 6:0.6868 7:0.6569 8:0.6025 9:0.7385

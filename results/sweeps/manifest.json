@@ -77,6 +77,21 @@
     "tasks": 90,
     "tasks_with_result": 90
   },
+  "mdm-minimal-rank": {
+    "commits": {
+      "b20806d67e6ff3ba4e5575105fa4ee392f26bcc3": 7660
+    },
+    "outputs": [
+      "mdm_minimal_rank_agreement.csv",
+      "mdm_minimal_rank_checks.csv",
+      "mdm_minimal_rank_comparisons.csv",
+      "mdm_minimal_rank_summary.csv",
+      "mdm_minimal_rank_trials.csv.gz"
+    ],
+    "rows": 7660,
+    "tasks": 180,
+    "tasks_with_result": 180
+  },
   "mdm-minimum-margin": {
     "commits": {
       "a3b8d55bed11b738a2a70248cee84aa7db059559": 19150
@@ -175,6 +190,21 @@
     "rows": 6032,
     "tasks": 135,
     "tasks_with_result": 135
+  },
+  "spdnet-minimal-rank": {
+    "commits": {
+      "b20806d67e6ff3ba4e5575105fa4ee392f26bcc3": 12064
+    },
+    "outputs": [
+      "spdnet_minimal_rank_agreement.csv",
+      "spdnet_minimal_rank_checks.csv",
+      "spdnet_minimal_rank_comparisons.csv",
+      "spdnet_minimal_rank_summary.csv",
+      "spdnet_minimal_rank_trials.csv.gz"
+    ],
+    "rows": 12064,
+    "tasks": 270,
+    "tasks_with_result": 270
   },
   "spdnet-rank-two": {
     "commits": {

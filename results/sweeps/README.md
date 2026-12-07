@@ -74,6 +74,17 @@ sbatch --dependency=afterany:<first job> --job-name=sweeps-batch-4-resume --time
 
 Run on 3 December 2026 with commit `8893769`, Slurm job 3418206. All 252 tasks completed without errors in 6 minutes 12 seconds of wall-clock time. The chained job 3418207 found no pending task. The merge (commit `da486af`) gives the same files as before for every earlier table, except `manifest.json` (the new jobs) and `mdm_minimum_margin_summary.csv` (kept with its committed digits, see above).
 
+Batch 5 (section 17) uses the same script and allocation:
+
+```bash
+sbatch --job-name=sweeps-batch-5 --time=02:00:00 scripts/sweeps/slurm/sweep_jobs.sbatch \
+    spdnet-minimal-rank mdm-minimal-rank
+sbatch --dependency=afterany:<first job> --job-name=sweeps-batch-5-resume --time=01:30:00 \
+    scripts/sweeps/slurm/sweep_jobs.sbatch spdnet-minimal-rank mdm-minimal-rank
+```
+
+Run on 7 December 2026 with commit `b20806d`, Slurm job 3448539. All 450 tasks completed without errors in 9 minutes 2 seconds of wall-clock time (2.5 to 4 minutes per task). The chained job 3448540 found no pending task. Before this run, Slurm job 3448532 computed 4 tasks with the same commit (MDM subjects 1 and 9, SPDNet subject 1 with kappa 0 and 0.1) in a separate directory, `sweep-results-smoke-batch-5`, to measure the time and check the step size. The merge does not use these 4 files. The merge of all jobs gives the same files as before for every earlier table, except `manifest.json` (the new jobs) and `mdm_minimum_margin_summary.csv` (kept with its committed digits, see above).
+
 Provenance: each result row of batch 2 has the columns `job` and `commit`. The code on the cluster is a copy without the git history, so the commit comes from the file `sweep-commit` at the repository root (see `code_commit` in `scripts/sweeps/common.py`). `merge_results` writes `manifest.json`: for each job, the tasks with a result, the number of rows, the commits found in the rows (`not recorded` for batch 1) and the merged tables. Large trial tables of batch 2 are gzip files (`*.csv.gz`); pandas reads them directly.
 
 Reproducibility: the re-merge of batch 1 gives the same files. The merge with batch 3 gives the same files for batches 1 and 2, except `mdm_minimum_margin_summary.csv`: its committed version has 17 significant digits instead of the 8 of `merge_results` (same values to 1e-7 relative), and it was kept. The batch 2 jobs train the networks of batch 1 again with the same seeds and threads, and they give the same results: the `raw_all` rows of section 5 are equal to job 4, and the first-axis distance of section 6 is equal to job 3 on all 6032 trials (the `|cos|` on the 4894 trials where job 3 defines it).
@@ -99,6 +110,8 @@ Seeds and splits (`scripts/sweeps/tasks.py`):
 | `mdm-margin-limit` | 9 subjects x 80/20 splits 0-9 | 90 |
 | `procrustes-alignment-riemann` | 9 left-out subjects x network seeds 42, 0, 1 | 27 |
 | `spdnet-margin-limit` | 9 subjects x 80/20 splits 0-4 x network seeds 42, 0, 1 | 135 |
+| `mdm-minimal-rank` | kappa 0, 0.1 x 9 subjects x 80/20 splits 0-9 | 180 |
+| `spdnet-minimal-rank` | kappa 0, 0.1 x 9 subjects x 80/20 splits 0-4 x network seeds 42, 0, 1 | 270 |
 
 The network seed goes to both `build_spdnet` and `train_spdnet`, as in notebooks 06 and 07. Seed 42 is the seed of the notebooks. The random rank-one directions use seed 0 in every task, as in the notebooks.
 
@@ -705,6 +718,121 @@ Columns: margins at 1, 2 and 5 budgets and at r = 5, 10, 15, 20; for a growing d
 - 99.2 % of the trials have at least one unbounded direction among the three. The two axes have opposite signs on 98.5 % of the trials (section 6), so one of them grows. The 50 other trials have two negative eigenvalues: every direction converges, to a limit of 40.1 in median for the rank-two direction.
 - The rank-two slope is the predicted slope (weight of the positive axis times the slope of that axis) to 0.05 % on all 5943 trials with opposite signs (ratio 1.000005 to 1.000542). This checks the derivation. The rank-two slope over [10, 15] differs from the slope over [15, 20] by more than 1 % on 2019 trials. A probable reason (not tested): the shrinking axis converges with the rate e^(-|a| r), with a weight |a| below 1, so its effect is not negligible at r = 10.
 - Difference with the MDM: the AIRM distance to a centre grows like r for every rank-one ray, so the MDM margin, a difference of two distances, stays bounded. The SPDNet logits are linear in the matrix logarithm after the BiMap and batch-normalisation layers, so a growing eigenvalue gives a linear term with a slope set by the linear layer. The observed slopes are all positive, so the network gets more confident without limit when the power along the growing axis increases. This is a property of the trained networks, measured up to r = 20 and derived beyond, not of all SPDNets.
+
+## 17. Smallest number of rank-one components of a counterfactual (`mdm_minimal_rank_*`, `spdnet_minimal_rank_*`)
+
+Question: how many rank-one components does a counterfactual need? Same MDM, splits, trials (3830) and budget as section 1, and same networks, splits, trials (6032) and budget as section 6. Each job runs for kappa = 0 and kappa = 0.1 (a counterfactual must reach a margin above kappa; MDM margin: d(current centre) - d(target centre); SPDNet margin: logit(target) - logit(current)). Code: `utilities/minimal_rank.py`, `scripts/sweeps/minimal_rank_rows.py` (the computation of one trial and the list of columns), `scripts/sweeps/mdm_minimal_rank.py`, `scripts/sweeps/spdnet_minimal_rank.py`, `scripts/sweeps/minimal_rank_summary.py` (the merged tables).
+
+Definitions. A symmetric direction S in the whitened coordinates of the trial C has the eigen-decomposition S = sum_i lambda_i u_i u_iᵀ, with signed eigenvalues (no singular value decomposition). Each term is a rank-one component: it changes the power of one virtual signal, up for a positive lambda_i and down for a negative one. The truncation S_k keeps k components. Along its ray C(r) = C^1/2 exp(r S_k / ||S_k||) C^1/2, the change C(r) - C has rank k. The smallest flipping rank k_min is the smallest k whose ray reaches kappa within the budget (`kmin_1x`) or within 3 budgets (`kmin_3x`). A trial with no such k has no k_min (NaN in the trials, infinite in the medians).
+
+Search. Every ray uses a grid with the step of the 65-point grid of the budget, up to 3 budgets (192 points), then a bisection to 1e-6 (`first_crossing`, `ray_grid`). The 1x grid is a subset of this grid, so a distance at most the budget is the result of the 1x search of sections 1 and 6.
+
+Three methods give the flip distances of k = 1, ..., 22:
+
+- `gradient`: S = G, the margin gradient at C, and S_k keeps the k components with the largest `|lambda_i|`. k = 1 is the gradient axis of sections 1 and 6, k = 2 the rank-two direction of section 6, k = 22 the full gradient.
+- `magnitude` and `contribution`: S = S* = `whitened_log(C, X*)`, with X* an iterative full-rank counterfactual (below). `magnitude` keeps the k components of S* with the largest `|lambda_i|`. `contribution` keeps the k components with the largest first-order contribution to the margin, lambda_i u_iᵀ G u_i (the contributions add up to <S*, G>, so the components that lower the margin to first order come last).
+
+Iterative full-rank counterfactual (`margin_ascent`). Riemannian gradient ascent of the margin: at the current point X_t, the margin gradient G_t in the whitened coordinates of X_t (the Riemannian gradient for the AIRM metric), then a step of AIRM length 0.005 along G_t / ||G_t||: X_t+1 = X_t^1/2 exp(0.005 G_t / ||G_t||) X_t^1/2. The gradient is computed again at each step. The ascent stops at the first point above kappa, and a bisection on the last step (to 1e-6) finds the crossing on this step. There is no ball around C, as in projected gradient descent with a fixed radius: the only limit is the step count, ceil(3 x budget / 0.005), so the path is at most 3 budgets plus one step long. Its end point X* is a point of a discretised steepest-ascent curve. It is not the closest counterfactual in general. Step-size check: every trial runs again with the step 0.00125 (`ascent_fine_*`). The check compares two step sizes; it does not give an order of convergence. The distances differ by at most 2.9e-4 (MDM, relative) and 2e-5 (SPDNet), and the effective rank (entropy) by at most 9e-4 (MDM) and 5e-6 (SPDNet). The strongest axis is the same with both steps for every trial except one (MDM, kappa 0.1, subject 8, `ascent_fine_first_axis_cosine` 3.4e-5, probably two near-equal eigenvalues). For the SPDNet, the path is almost a geodesic, so both steps land on the same bisection points and the median difference is exactly 0: the check is weak for this model.
+
+Columns of `<model>_minimal_rank_trials.csv.gz` (one row per trial and kappa; the docstring of `scripts/sweeps/minimal_rank_rows.py` gives the details):
+
+- `<method>_k<kk>_distance` for kk = 01 to 22 (NaN when the ray does not reach kappa within 3 budgets), `<method>_kmin_1x`, `<method>_kmin_3x`, and `<method>_k_within_10_percent`, `<method>_k_within_25_percent`: the smallest k whose distance is at most 1.1 and 1.25 times the distance of k = 22;
+- `gradient_eigenvalues` (the 22 signed eigenvalues of G by decreasing magnitude), `gradient_first_share` = `|lambda_1| / ||G||`;
+- `ascent_*`: success, AIRM distance from C to X*, path length, steps, margin, and the same with the fine step (`ascent_fine_*`, with `ascent_fine_first_axis_cosine`, the `|cos|` between the strongest axes of the two S*);
+- `counterfactual_*`: for S*, its eigenvalues, `effective_rank_entropy` (exp of the entropy of lambda_i^2 / sum lambda^2: 1 for one component, 22 for 22 equal components), `effective_rank_threshold` (components with `|lambda_i|` above 1 % of `|lambda_1|`), `first_share`, `first_axis_gradient_cosine` (`|cos|` between the strongest axes of S* and G), `gradient_cosine` (<S*, G> / (||S*|| ||G||)), `negative_contributions`; `orderings_same_first_axis`;
+- `<name>_check_*` for the counterfactuals at `<method>_kmin_1x`, `<method>_kmin_3x` and for X* (`ascent`): see the checks below. These columns hold booleans and NaN (no counterfactual): filter on `notna()` before `astype(bool)`, because `astype(bool)` turns NaN into True.
+
+Tables: `<model>_minimal_rank_summary.csv` (per scope, kappa and method, `ascent` for the iterative counterfactual), `<model>_minimal_rank_checks.csv`, `<model>_minimal_rank_agreement.csv`, `<model>_minimal_rank_comparisons.csv` (subject-level comparisons). Distance ratios use the trials where both distances are finite, and the tables give their count.
+
+Agreement with the earlier jobs (`<model>_minimal_rank_agreement.csv`). With kappa = 0 and the 1x budget, k = 1 and k = 22 of the MDM give the same successes and the same distances as the `gradient_rank1` and `gradient` directions of job 1 on all 3830 trials (difference 0, 3741 and 3829 successes). For the SPDNet, k = 1, 2 and 22 are equal to the `first_axis`, `rank_two` and `gradient` directions of job 6 and to the directions of job 3 on all 6032 trials (difference 0). The budgets are equal (difference 0). The MDM gradient axis also agrees with job 8 (kappa 0 and 0.1, 1x) and job 11 (kappa 0.1, 3x): same successes on all 3830 trials and distances within 9.7e-7. These jobs use another search code (`utilities/rank_one_optimization.py`), so their distances differ by less than the bisection tolerance.
+
+Checks (`<model>_minimal_rank_checks.csv`). Each counterfactual at k_min is rebuilt without a matrix exponential: C + sum_i (exp(r lambda_i / ||lambda||) - 1) v_i v_iᵀ with the patterns v_i = C^1/2 u_i (`rebuild_on_ray`). Then `verify_counterfactual` checks the SPD matrix, the rank of the change (at most k, singular values above 1e-10 ||C||), the AIRM distance (equal to the reported distance to 1e-6) and the prediction. For the MDM, the prediction and the margin of the rebuilt matrix come from the pyRiemann MDM, the model of the search: this check confirms the matrix and the threshold, not the model. For the SPDNet, they come from the frozen float64 network, and the original float32 network gives a second prediction and margin (the only check that does not use the code path of the search). X* is checked as it is (its change has full rank).
+
+| Model, kappa | Counterfactuals checked | Passed | Largest rebuild difference / max\|C\| | Float32 network predicts the target | Float32 margin above kappa |
+|---|---|---|---|---|---|
+| MDM, 0 | 26810 (7 x 3830) | 26810 | 5.7e-13 | | |
+| MDM, 0.1 | 26807 | 26805 | 3.7e-11 | | |
+| SPDNet, 0, k_min | 6032 per method | 6032 | 1.4e-14 | 3091 (gradient), 3049 (magnitude, contribution) | the same |
+| SPDNet, 0, X* | 6032 | 6032 | | 3086 | 3085 |
+| SPDNet, 0.1, k_min | 6032 per method | 6032 | 1.4e-14 | 6032 | 3149 (gradient), 3116 (magnitude, contribution) |
+| SPDNet, 0.1, X* | 6032 | 6032 | | 6032 | 3126 |
+
+- Every SPD, rank and distance check passes (largest distance error 2.7e-9). The rank of the change at k_min is 1 in median, as k_min.
+- MDM, kappa 0.1: 3 trials have no `gradient_kmin_1x` (3827 counterfactuals). Two counterfactuals at 3 budgets fail the strict test margin > kappa: subject 2, `gradient_kmin_3x` (k = 2) and `magnitude_kmin_3x` (k = 1), at 2.05 and 2.54 budgets, with a pyRiemann margin of 0.099999991 and 0.099999999. The search places the counterfactual on the threshold, and the two margin computations differ at the level of the tolerance, as in section 11.
+- SPDNet, kappa 0: the float32 network predicts the target class for about half of the counterfactuals only (3049 to 3091 of 6032), as in notebook 09. The float64 margin at the counterfactual is about 1e-6, and the float32 margin differs from the float64 margin by 9e-5 in median (6e-3 at most). With kappa = 0.1, the float32 network predicts the target class for all 6032 counterfactuals of every method, but its margin is above 0.1 for about half of them only, for the same reason. A minimum margin removes the class change caused by float32 rounding, but the float32 margin still sits on the threshold.
+
+### Results, MDM (3830 trials)
+
+| | kappa 0 | kappa 0.1 |
+|---|---|---|
+| Rank one (gradient axis) reaches kappa within 1x / 3x | 97.7 % / 100 % | 81.7 % / 98.6 % |
+| `gradient`: k_min (1x) = 1 / 2 / 3 / 4 or more / none | 97.7 / 1.8 / 0.4 / 0.1 / 0 % | 81.7 / 13.4 / 2.7 / 2.2 / 0.1 % |
+| `gradient`: k_min (1x), median (q1-q3), largest | 1 (1-1), 6 | 1 (1-1), 18 |
+| `gradient`: k_min (3x) = 1 | 100 % | 98.6 % (others 2 or 3) |
+| `magnitude`: k_min (1x) = 1 / 2 / 3 / 4 or more | 99.2 / 0.8 / 0 / 0 % | 87.2 / 10.1 / 2.1 / 0.7 % |
+| `contribution`: k_min (1x) = 1 / 2 / 3 / 4 or more | 99.0 / 1.0 / 0 / 0 % | 86.4 / 10.7 / 2.2 / 0.7 % |
+| `gradient`: smallest k within 10 % of k = 22, median (q1-q3) | 5 (4-7) | 5 (4-7) |
+| `gradient`: smallest k within 25 % of k = 22, median (q1-q3) | 3 (2-4) | 3 (2-4) |
+| `gradient`: distance of k = 1, 2, 3, 5, 10 / k = 22, median | 1.68, 1.31, 1.19, 1.08, 1.014 | 1.72, 1.31, 1.18, 1.07, 1.013 |
+| `gradient_first_share`, median (q1-q3) | 0.58 (0.54-0.62) | |
+| X* within 1x | 100 % | 100 % |
+| X* / full gradient (k = 22), median (q1-q3) | 0.986 (0.962-0.996) | 0.952 (0.919-0.973) |
+| X* closer than the full gradient | 99.2 % | 100 % |
+| Rank-one cost: gradient axis / X*, median (q1-q3; 5 %-95 %) | 1.74 (1.62-1.88; 1.52-2.26), 3830 trials | 1.83 (1.68-2.09; 1.54-3.36), 3775 trials (lower bound) |
+| Effective rank of S* (entropy), median (q1-q3) | 7.1 (6.2-9.5) | 7.0 (6.2-9.4) |
+| `\|cos\|` strongest axis of S* / gradient axis, median (q1) | 0.9987 (0.9954) | 0.9954 (0.9874) |
+| Same strongest component in both orders | 97.5 % | 96.4 % |
+| Step 0.00125 against 0.005: relative distance difference, median (largest) | 7e-5 (2.4e-4) | 1.2e-4 (2.9e-4) |
+
+Per subject (`gradient`, `magnitude` for k_min with the iterative counterfactual):
+
+| Subject | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+|---|---|---|---|---|---|---|---|---|---|
+| Trials | 481 | 303 | 529 | 420 | 310 | 386 | 403 | 548 | 450 |
+| `gradient` k_min (1x) = 1, kappa 0 | 97.9 % | 94.4 % | 99.6 % | 100 % | 99.4 % | 100 % | 100 % | 97.6 % | 90.0 % |
+| `gradient` k_min (1x) = 1, kappa 0.1 | 95.0 % | 19.1 % | 91.9 % | 85.2 % | 48.1 % | 93.8 % | 97.8 % | 90.0 % | 82.4 % |
+| `magnitude` k_min (1x) = 1, kappa 0.1 | 99.4 % | 26.1 % | 97.9 % | 90.7 % | 51.9 % | 98.2 % | 98.8 % | 99.1 % | 89.1 % |
+| `gradient` k within 10 % of k = 22, median | 3 | 8 | 4 | 7 | 7 | 8 | 5 | 4 | 5 |
+| `gradient_first_share`, median | 0.64 | 0.45 | 0.58 | 0.54 | 0.49 | 0.56 | 0.61 | 0.61 | 0.62 |
+| Rank-one cost, median, kappa 0 | 1.53 | 2.25 | 1.76 | 1.85 | 2.05 | 1.78 | 1.62 | 1.65 | 1.65 |
+| Rank-one cost, median, kappa 0.1 | 1.57 | 3.46 | 1.83 | 2.08 | 2.66 | 1.94 | 1.71 | 1.72 | 1.72 |
+
+- **Within the budget, one component is almost always enough.** With kappa 0, the strongest gradient axis reaches the boundary within the budget for 97.7 % of the trials, and within 3 budgets for all of them. The 89 other trials need 2 to 6 components of the gradient (69 need 2), and 45 of them are trials of subject 9. The strongest component of S* does a little better (99.2 %, the others need 2). So k_min mostly measures the budget, not the structure of the counterfactual: with 3 budgets, k_min is 1 for 100 % of the trials.
+- **A minimum margin needs more components within the same budget.** With kappa 0.1, k_min (1x) is 1 for 81.7 % of the trials (gradient). Subjects 2 and 5 need more than one component for most trials (19.1 % and 48.1 % with k_min = 1): these are the subjects whose class centres are closest (section 14), and the rank-one margin limit is lowest for them. With 3 budgets, 98.6 % of the trials need one component again. This is an association with the subject; the job does not test a cause.
+- **The distance, not the flip, needs several components.** The rank-one counterfactual is 1.68 times further than the full gradient in median. The smallest k within 10 % of the full-gradient distance is 5 in median (4-7), and within 25 % it is 3 (2-4). It depends on the subject (median 3 for subject 1, 8 for subjects 2 and 6) and goes with the share of the strongest component: correlation -0.73 between `gradient_first_share` and this k (3830 trials, association).
+- **The first-order estimate explains the distance ratios.** With an almost linear margin along each ray, the distance of S_k is about |margin| / slope, and the slope of S_k is ||(lambda_1, ..., lambda_k)||. So d_k / d_22 is about ||lambda|| / ||(lambda_1, ..., lambda_k)||. The measured ratio is 0.98 to 0.99 times this estimate in median for k = 1, 2, 3 and 5 (kappa 0).
+- **Cost of the rank-one constraint.** The iterative counterfactual X* is a little closer than the full gradient step (0.986 in median, closer for 99.2 % of the trials), and its strongest axis is the gradient axis (median `|cos|` 0.9987). The rank-one gradient axis is 1.74 times further than X* in median (1.52 to 2.26 for 90 % of the trials), and 1.83 times with kappa 0.1 (3775 trials where both reach kappa within 3 budgets). With kappa 0.1 this is a lower bound: the 55 trials where the rank-one ray does not reach kappa within 3 budgets have the largest cost and are not in the ratio. The cost is above 1 on every subject (subject-level bootstrap interval of the mean of the median log-ratio: 0.51 to 0.66 at kappa 0). It is the largest for subjects 2 and 5.
+- **S* is not low-rank.** Its effective rank (entropy) is 7.1 in median, and 21 of its 22 components are above 1 % of the strongest in median. The truncations of S* give the same picture as the truncations of G: the strongest component carries 0.59 of the length of S* in median (0.58 for G).
+- **The two orders give almost the same k.** The magnitude and the contribution orders choose the same strongest component for 97.5 % of the trials. Subject-level differences (bootstrap 95 % intervals, 9 subjects): the share of trials with k_min (1x) = 1 is 0.2 points larger with the magnitude order (0 to 0.5 points, 3 subjects larger, none smaller), and the k within 10 % is 0.015 smaller (0.006 to 0.026). The contribution order does not give smaller explanations. The truncated gradient gives slightly smaller k within 10 % than the truncated S* (5.69 against 5.88 in subject mean, interval of the difference -0.28 to -0.11). The two references differ: each method uses its own k = 22, the full gradient for `gradient` and X* for `magnitude` and `contribution`, and X* is 1.4 % closer (4.8 % with kappa 0.1). So this difference does not compare the explanation sizes against one common distance, and a smaller share of k_min = 1 (97.7 % against 99.2 % of the trials; subject-level difference -1.5 points, interval -2.6 to -0.5), because its rank-one axis is a little further than the strongest axis of S*.
+- **The distance is not monotone in k for the MDM.** For 2754 of 3830 trials (kappa 0), one more component of the gradient makes the flip a little further at some k (median largest increase 0.04 %, at most 10 %, above 1 % for 186 trials). A probable reason (not tested): each truncation has a larger first-order slope than the previous one, but the MDM margin is not linear. With kappa 0.1, 3585 trials are not monotone (largest increase above 1 % for 350 trials, at most 12.5 %). For 3 trials (all of subject 9), a k flips within the budget and k + 1 does not (15 trials with kappa 0.1, also of subject 9). k_min is the smallest k, not a threshold above which every k flips.
+
+### Results, SPDNet (6032 trials)
+
+| | kappa 0 | kappa 0.1 |
+|---|---|---|
+| k_min (1x) = 1, all methods | 100 % | 100 % |
+| `gradient`: smallest k within 10 % of k = 22, median (q1-q3), values | 6 (6-6), 5 to 8 | the same |
+| `gradient`: smallest k within 25 % of k = 22, median (q1-q3) | 4 (3-4) | the same |
+| `gradient`: distance of k = 1, 2, 3, 5, 10 / k = 22, median | 1.94, 1.44, 1.27, 1.12, 1.016 | the same to 3e-4 |
+| `gradient_first_share`, median (q1-q3) | 0.52 (0.48-0.55) | |
+| X* / full gradient, median (q1-q3) | 0.99997 (0.99990-0.99999) | 0.99997 |
+| Rank-one cost: gradient axis / X*, median (q1-q3; 5 %-95 %) | 1.94 (1.83-2.07; 1.66-2.25) | 1.94 |
+| Effective rank of S* (entropy), median (q1-q3) | 8.0 (7.5-8.8) | 8.0 |
+| `\|cos\|` strongest axis of S* / gradient axis, median | 0.999996 | 0.999995 |
+| Step 0.00125 against 0.005: largest relative distance difference | 2e-5 | 1.4e-5 |
+
+- Every method flips every trial with one component within the budget, for both kappa values. The SPDNet margin starts at -2.48 in median, so kappa = 0.1 moves the threshold by little for most trials. The medians of the ratios d_k / d_22, the shares of k_min = 1 and the k within 10 % are the same as with kappa 0 (ratios to 3e-4 in median, 3.9e-3 at most per trial). The distances themselves are 4 % larger in median, and much larger for trials whose initial margin is near 0 (up to 110 times).
+- The steepest-ascent curve is the gradient ray: X* is at 0.99997 times the full-gradient distance, its strongest axis is the gradient axis (`|cos|` 0.999996), and S* has the components of G. So the magnitude and contribution orders give the same k as the truncated gradient, within 0.001 in subject mean. This suggests that the SPDNet margin is almost linear in the whitened coordinates of the trial over the budget distances. It is inferred from X*, not measured (section 16 finds slopes that change by more than 1 % at larger distances).
+- The distance ratios are the first-order estimate ||lambda|| / ||(lambda_1, ..., lambda_k)|| (measured / estimated 1.0003, 1.0001, 1.0 and 1.0 in median for k = 1, 2, 3, 5), and the distance decreases with k on every trial. The smallest k within 10 % of the full gradient is therefore the number of components that carry 1 / 1.1^2 = 83 % of ||G||^2 for 6027 of 6032 trials (the 5 others differ by one component): 6 in median (5 to 8), 6 or 7 in median for every subject.
+- Cost of the rank-one constraint: 1.94 in median, 1.68 to 2.18 in median per subject (subject-level bootstrap interval of the mean of the median log-ratio: 0.62 to 0.72). The rank-two direction of section 6 removes a large part of it (1.44 times the full gradient).
+
+### Limits
+
+- k_min depends on the budget. Within the budget (distance to the opposite MDM centre), one component flips almost every trial of both models, so the answer "one component" is an answer about this budget. The distance-based sizes (smallest k within 10 % or 25 % of the full-rank distance) depend on the chosen tolerance.
+- X* is the end of a discretised steepest-ascent curve, not the closest counterfactual of any rank. A closer full-rank counterfactual would make the rank-one cost larger. The step check (0.005 against 0.00125) shows that the curve is resolved, not that it is optimal.
+- The truncations keep the eigenvalues of S* or G and follow a ray. Other rank-k counterfactuals (for example with optimised weights or axes, as in section 7) can be closer, so k_min is an upper bound of the smallest rank that flips within the budget along these constructions.
+- For the MDM, the independent check uses the same pyRiemann model as the search. For the SPDNet, the float32 network does not confirm half of the counterfactuals at kappa 0, and it confirms the class but not the margin at kappa 0.1.
+- The SPDNet seeds and splits share test trials. The subject-level comparisons use the 9 subjects as units; the per-trial shares and medians pool all the trials.
 
 ## Deviations from the notebooks
 

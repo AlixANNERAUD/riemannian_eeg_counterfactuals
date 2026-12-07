@@ -27,7 +27,8 @@ from scripts.sweeps import common
 def prepare_spdnet_task(data, subject: int, split_seed: int, network_seed: int) -> dict:
     """Train the SPDNet and the MDM of one task, freeze the SPDNet in float64.
 
-    Returns the frozen network (``model``), the MDM (``mdm``), the label
+    Returns the frozen network (``model``), the trained float32 network
+    (``network``, not modified by the freeze), the MDM (``mdm``), the label
     encoder, the test trials (``X_test``, ``y_test``, ``y_test_int``,
     ``test_index``), the MDM test predictions, the MDM centres by integer
     class (``centres``) and the task columns of the result rows.
@@ -70,7 +71,7 @@ def prepare_spdnet_task(data, subject: int, split_seed: int, network_seed: int) 
         "test_trials": len(test_index),
     }
     return {
-        "model": model, "mdm": mdm, "encoder": encoder, "X_test": X_test, "y_test": y_test,
+        "model": model, "network": network, "mdm": mdm, "encoder": encoder, "X_test": X_test, "y_test": y_test,
         "y_test_int": y_test_int, "test_index": test_index, "mdm_predictions": mdm_predictions,
         "float64_predictions": float64_predictions, "centres": centres, "task_columns": task_columns,
     }
