@@ -1,0 +1,7 @@
+minimum_margin,comparison,trials,paired_trials,successes,earlier_successes,same_success,both_success,largest_difference,within_tolerance
+0,"k=1, job 1 gradient_rank1",3830,3830,3741,3741,3830,3741,0,3741
+0,"k=22, job 1 gradient",3830,3830,3829,3829,3830,3829,0,3829
+0,job 1 budget,3830,3830,,,,,0,3830
+0,"k=1, mdm-minimum-margin gradient axis (1x)",3830,3830,3741,3741,3830,3741,9.6912578e-07,3741
+0.1,"k=1, mdm-minimum-margin gradient axis (1x)",3830,3830,3128,3128,3830,3128,9.6290161e-07,3128
+0.1,"k=1, mdm-minimum-margin-budget gradient axis (3x)",3830,3830,3775,3775,3830,3775,9.6290161e-07,3775

@@ -1,0 +1,7 @@
+minimum_margin,comparison,trials,paired_trials,successes,earlier_successes,same_success,both_success,largest_difference,within_tolerance
+0,"k=1, job 6 first_axis",6032,6032,6032,6032,6032,6032,0,6032
+0,"k=2, job 6 rank_two",6032,6032,6032,6032,6032,6032,0,6032
+0,"k=22, job 6 gradient",6032,6032,6032,6032,6032,6032,0,6032
+0,job 6 budget,6032,6032,,,,,0,6032
+0,"k=1, job 3 gradient_rank1",6032,6032,6032,6032,6032,6032,0,6032
+0,"k=22, job 3 gradient",6032,6032,6032,6032,6032,6032,0,6032
