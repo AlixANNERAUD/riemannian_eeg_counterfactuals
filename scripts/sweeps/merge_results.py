@@ -31,7 +31,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from scripts.sweeps import tasks
+from scripts.sweeps import minimal_rank_summary, tasks
 
 MDM_DIRECTIONS = ("reference", "dominant", "dominant_flipped", "gradient", "gradient_rank1", "random")
 SPDNET_DIRECTIONS = ("reference", "gradient", "gradient_rank1", "gradient_rank1_flipped", "random")
@@ -1194,6 +1194,11 @@ def merge_all(results_directory) -> tuple[dict[str, pd.DataFrame], dict]:
                                                loaded["procrustes-alignment"], loaded["within-subject-recentred"]))
     if loaded["spdnet-margin-limit"] is not None:
         tables.update(merge_spdnet_limit(loaded["spdnet-margin-limit"], loaded["spdnet-rank-two"]))
+    earlier = {job: loaded[job] for job in ("mdm-directions", "mdm-minimum-margin", "mdm-minimum-margin-budget",
+                                            "spdnet-directions", "spdnet-rank-two")}
+    for model in ("mdm", "spdnet"):
+        if loaded[f"{model}-minimal-rank"] is not None:
+            tables.update(minimal_rank_summary.merge_minimal_rank(model, loaded[f"{model}-minimal-rank"], earlier))
     for job, entry in manifest.items():
         entry["outputs"] = sorted(name for name in tables if _output_job(name) == job)
     return tables, manifest
@@ -1220,6 +1225,8 @@ _OUTPUT_PREFIXES = {
     "cross_subject_axes_spdnet_": "cross-subject-axes-spdnet",
     "mdm_margin_limit_": "mdm-margin-limit",
     "spdnet_margin_limit_": "spdnet-margin-limit",
+    "mdm_minimal_rank_": "mdm-minimal-rank",
+    "spdnet_minimal_rank_": "spdnet-minimal-rank",
 }
 
 
