@@ -2,7 +2,7 @@
 
 Ce document résume les résultats des notebooks 01 à 08 et des calculs sur le cluster, pour la rédaction du rapport et des comptes rendus. Chaque chiffre vient de la version commitée du notebook indiqué (exécution sur CPU). Les notebooks donnent le détail, les figures et le code.
 
-État au 7 décembre 2026. Les travaux en cours sont listés en section 10 et dans l'issue [#1](https://github.com/AlixANNERAUD/riemannian_eeg_counterfactuals/issues/1).
+État au 10 décembre 2026. Les travaux en cours sont listés en section 10 et dans l'issue [#1](https://github.com/AlixANNERAUD/riemannian_eeg_counterfactuals/issues/1).
 
 ## 1. Question
 
@@ -55,6 +55,7 @@ Le protocole reprend deux travaux antérieurs :
 - Les sujets 2 et 5 restent difficiles pour les deux modèles.
 - **Entre sujets**, le MDM tombe au hasard et répond presque toujours la même classe pour un sujet donné. Le SPDNet garde 81,2 % sur le sujet 8 mais reste au hasard sur le sujet 2. Apprendre sur d'autres personnes coûte 11 à 14 points aux sujets 6 et 8. C'est pourquoi le reste du projet travaille **par sujet**.
 - Coût sur CPU : environ 1 min par entraînement du SPDNet sur un sujet, 9 min entre sujets.
+- Les codes d'origine d'Océane et de Dimitri, rejoués sur les 9 sujets, sont en 8.16 : le MDM d'Océane est identique au nôtre, le protocole de Dimitri tel qu'écrit donne 89,3 % contre 79,7 % pour notre SPDNet.
 
 ## 5. Contrefactuels de rang 1 du MDM (notebook 05)
 
@@ -357,6 +358,68 @@ Pour chaque k de 1 à 22, on cherche le basculement sur le rayon de la troncatur
 - **Fragilité** : le réseau d'origine en float32 ne confirme que 3049 à 3091 des 6032 contrefactuels à κ = 0. À κ = 0,1, il confirme la classe des 6032, mais sa marge dépasse 0,1 pour la moitié seulement.
 - **Limites** : k_min est une borne supérieure propre à ces constructions (valeurs propres fixées, rayons droits). Un contrefactuel de rang k optimisé pourrait être plus court. X* est la fin d'une courbe de montée, pas le contrefactuel le plus proche : le coût du rang 1 est donc probablement sous-estimé.
 
+### 8.16 Code d'Océane et de Dimitri rejoué (calcul local)
+
+Question : quelle précision donnent les codes d'origine des deux étudiants sur BNCI2014_001 (main gauche contre main droite, 9 sujets), et comment se comparent-ils à nos modèles ? Les scripts sont dans `scripts/baselines/`, les tableaux dans `results/baselines/`. La figure est `15-comparaison-dimitri-oceane.png` (hors du dépôt).
+
+**Chiffres déjà présents dans leurs sorties enregistrées.**
+
+- Océane : aucun. Le fichier `all_subjects_results_BNCI2014_001_MDM.pkl` contient les marges des contrefactuels (58 essais du sujet 1, un tirage), pas de précision. `statistics.xlsx` est un fichier CSV de statistiques de basculement. `computing_scores.py` affiche le score d'un tirage sans graine et sans stratification, et ne l'enregistre pas.
+- Dimitri : `train.ipynb` montre le sujet 1 en 3 plis, pli 1 à 85,4 % (époque 56) et pli 2 à 87,5 % (époque 55). Le pli 3 est interrompu (91,7 % à l'époque 4). Les autres sorties sont des modèles entre sujets. La cellule 9 contient trois listes de 9 scores écrites à la main (moyennes 73,9 %, 73,9 % et 72,0 %), sans protocole indiqué. Je ne les utilise pas.
+
+**Précision par sujet** (BNCI2014_001, 288 essais par sujet, moyennes ; graines 0 à 4 pour Dimitri, tirages 0 à 9 pour Océane).
+
+| Sujet | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | Moyenne |
+|---|---|---|---|---|---|---|---|---|---|---|
+| MDM, tirage 80 / 20, code d'Océane | 82,9 | 52,2 | 91,2 | 72,4 | 53,4 | 66,6 | 69,5 | 94,5 | 77,6 | 73,4 |
+| MDM, même protocole, notre code | 82,9 | 52,2 | 91,2 | 72,4 | 53,4 | 66,6 | 69,5 | 94,5 | 77,6 | 73,4 |
+| SPDNet, code de Dimitri, meilleure époque du pli de test | 92,6 | 80,3 | 98,9 | 88,1 | 80,3 | 85,2 | 92,6 | 98,4 | 87,3 | 89,3 |
+| SPDNet, code de Dimitri, dernière époque entraînée | 88,9 | 75,4 | 97,9 | 83,8 | 72,5 | 79,3 | 89,9 | 96,9 | 83,9 | 85,4 |
+| SPDNet, code de Dimitri, réseau neuf à chaque pli, meilleure époque | 87,0 | 67,9 | 97,4 | 82,3 | 64,8 | 72,9 | 86,6 | 96,7 | 81,9 | 82,0 |
+| SPDNet, code de Dimitri, réseau neuf à chaque pli, dernière époque | 84,4 | 64,9 | 95,8 | 79,4 | 60,9 | 69,3 | 84,7 | 95,3 | 79,0 | 79,3 |
+| SPDNet, notre code, 3 plis (8.2) | 86,1 | 60,4 | 96,9 | 76,0 | 63,1 | 72,7 | 82,1 | 96,4 | 83,1 | 79,7 |
+| MDM, notre code, 3 plis (8.2) | 83,0 | 53,8 | 93,4 | 72,6 | 55,6 | 66,0 | 68,8 | 95,1 | 77,4 | 74,0 |
+
+Protocoles :
+
+- **Océane** : `FilterBankMotorImagery` 7-35 Hz, `train_test_split(stratify=y, test_size=0.2, random_state=i)`, `Covariances()`, `MDM()`. 230 essais d'apprentissage, 58 de test, sessions mélangées.
+- **Dimitri, tel qu'écrit** (lignes 3 et 4) : `StratifiedKFold(3, shuffle=True, random_state=42)`, 90 époques au plus, taux d'apprentissage 1e-3, lots de 8, StepLR(20, 0,9). Le même réseau passe d'un pli au suivant. La précision d'un pli est la meilleure précision sur le pli de test. L'entraînement d'un pli s'arrête 21 époques après la dernière amélioration de la précision de test : en moyenne 31 époques sur 90 sont entraînées. La « dernière époque » est donc l'époque de l'arrêt, pas l'époque 90.
+- **Dimitri, réseau neuf** (lignes 5 et 6) : mêmes plis, un réseau initialisé de nouveau à chaque pli, 90 époques sans arrêt anticipé. La dernière époque est l'époque 90. C'est le protocole de 8.2 avec le code de Dimitri.
+- **Notre code** : réseau neuf à chaque pli, 90 époques, précision de la dernière époque, moyenne de 5 graines.
+
+Les valeurs sont des moyennes sur 3 plis de 96 essais, puis sur 5 graines. L'écart-type entre graines de la moyenne des 9 sujets est de 0,3 point pour le code de Dimitri tel qu'écrit. Par sujet, il va de 0,3 à 1,4 points. Un sujet n'a que 288 essais : l'erreur d'échantillonnage d'une précision est de l'ordre de 2 à 3 points.
+
+**Ce que les chiffres montrent.**
+
+- **Le MDM d'Océane est identique au nôtre.** Sur les 90 couples (sujet, tirage), le tirage est le même et les 58 prédictions de test sont les mêmes. La moyenne des 9 sujets vaut 73,4 % pour les deux, et 82,9 % pour le sujet 1, comme au notebook 04. Il n'y avait donc rien à chercher : les deux codes calculent la même chose.
+- **Le code de Dimitri donne 89,3 % en moyenne, contre 79,7 % pour notre SPDNet** (+9,6 points). Le SPDNet de Dimitri bat le nôtre sur les 9 sujets. Ce n'est pas une meilleure méthode, c'est le protocole :
+  - **Le réseau gardé d'un pli à l'autre a déjà vu le pli de test.** Les plis 2 et 3 atteignent 92,9 % (époque 1 déjà élevée), contre 82,1 % pour le pli 1, le seul qui part d'un réseau neuf. Avec un réseau neuf à chaque pli, les trois plis donnent 82,5 %, 80,6 % et 82,7 % (meilleure époque). Le pli 1 est le même dans les deux cas.
+  - **Le choix de la meilleure époque sur le pli de test ajoute 2,7 points** (82,0 % contre 79,3 % à la dernière époque, réseau neuf).
+  - **L'arrêt anticipé, décidé sur le pli de test, coupe l'entraînement du réseau gardé avant ses dernières améliorations** : sans arrêt, la meilleure époque donne 91,0 % (au lieu de 89,3 %) et la dernière 85,1 %.
+- **Avec un réseau neuf et la dernière époque, le code de Dimitri donne 79,3 %, contre 79,7 % pour notre SPDNet.** Les deux réseaux sont équivalents dans le protocole de 8.2, à 0,4 point près, malgré les différences d'implémentation (softmax en plus, fenêtre de 3 s, voir plus bas). Par sujet l'écart va de -4,1 à +4,5 points.
+- **Les sorties enregistrées de Dimitri ne correspondent pas à son code publié.** Son pli 2 commence à 62,5 % à l'époque 1 et atteint 87,5 %, et son pli 1 s'entraîne 90 époques sans arrêt, alors que le code publié donne 89,6 % à l'époque 1 du pli 2 (graine 0) et arrête le pli 1 vers l'époque 41. Les valeurs enregistrées sont proches de celles du réseau neuf (pli 2 : 87,9 % en moyenne sur 5 graines). Je n'ai pas trouvé la version du code qui les a produites.
+
+**Changements faits pour exécuter leur code** (aucun fichier des deux dépôts n'est modifié ; `sys.dont_write_bytecode` évite d'y écrire du bytecode).
+
+Océane :
+
+1. `counterfactual_MDM.py` ne s'exécute pas : il importe un paquet `src` absent du dépôt, et il n'enregistre aucune précision. J'ai recopié les lignes du pipeline (chargement, tirage, covariances, MDM) dans `scripts/baselines/oceane_mdm.py` et ajouté un appel `clf.score(C_test, y_test)`. Tirages 0 à 9, un sujet par processus.
+2. Le même script entraîne notre MDM sur le même tirage et compare les prédictions essai par essai.
+
+Dimitri (`scripts/baselines/dimitri_spdnet.py`, qui importe son code depuis un clone en lecture seule) :
+
+1. `include_covariances=True`. Sa cellule construit le modèle sans cette option, mais `get_loader_subjects` renvoie les signaux bruts (288, 22, 1001) : le modèle échoue avec une erreur de forme dans `BiMap`. Sa cellule entre sujets passe `True`. Sa classe `Covariances` retire la première seconde (250 échantillons) et divise par 1000 (longueur avant la coupe) : le réseau de Dimitri voit donc 3 s de signal, le nôtre 4 s.
+2. Une graine (`torch.manual_seed`, de 0 à 4). Son code n'en a pas : chaque exécution donne d'autres chiffres.
+3. Un enregistreur autour de `accuracy_score` et de `RiemannianAdam` dans `SPDNet.model`, pour garder la précision de chaque époque. `train` ne renvoie que la meilleure précision de chaque pli. La meilleure précision recalculée est égale à celle que renvoie `train` pour les 135 plis de chaque variante.
+4. Un dossier de travail dans `~/.cache/`, parce que `train` écrit `models/` et `data/` dans le dossier courant.
+5. Un gradient défini pour les valeurs propres égales. `BatchNormSPD` démarre avec l'identité comme poids et en prend la racine carrée avec `geoopt.linalg.sym_sqrtm`. Sur cette machine (PyTorch 2.14.1 CPU, aarch64, geoopt 0.5.1), le gradient automatique de la décomposition en valeurs propres divise par zéro : le gradient du poids vaut `nan` dès le premier pas et l'entraînement échoue. `symmetric_function` calcule le même gradient en utilisant la dérivée de la fonction sur les valeurs propres égales. Pour des valeurs propres distinctes, l'écart avec le gradient automatique est de l'ordre de 1e-16. Je n'ai pas pu tester sa version de PyTorch.
+
+Les variantes « réseau neuf » et « sans arrêt anticipé » ne sont pas son protocole. Elles sont activées par `--fresh-network` et `--no-early-stopping`. Pour la seconde, le script copie son `model.py` dans le dossier de travail en désactivant la ligne `if e - last_best_epoch > 20: break`.
+
+**Ce qui est montré** : le MDM d'Océane est celui du projet ; le protocole de Dimitri tel qu'écrit gonfle la précision de 9,6 points par rapport à 8.2, surtout par la réutilisation du réseau entre plis ; avec un réseau neuf, son code et le nôtre donnent la même précision à 0,4 point près.
+
+**Ce qui n'est pas montré** : la précision que Dimitri a obtenue en réalité, puisque ses sorties enregistrées viennent d'une autre version du code ; l'effet de la fenêtre de 3 s et du softmax en plus (les deux sont mélangés dans le réseau neuf de Dimitri, qui ne les isole pas) ; que le correctif de gradient (changement 5) ne change rien à son entraînement, faute de pouvoir exécuter la version d'origine ; la précision d'Océane avec `computing_scores.py`, dont le tirage n'a pas de graine.
+
 ## 9. Ce qui est montré et ce qui ne l'est pas
 
 **Montré** :
@@ -368,6 +431,7 @@ Pour chaque k de 1 à 22, on cherche le basculement sur le rayon de la troncatur
 - un contrefactuel de rang 2 fait basculer le SPDNet à environ 0,74 fois la distance du meilleur rang 1 trouvé ;
 - entre sujets, recentrer chaque sujet aide (+6,3 points pour le SPDNet, +12,5 pour le MDM, sur des sujets de test équilibrés), et la rotation de l'analyse de Procrustes ajoute 5 à 7 points ;
 - recentrer sur la moyenne du jeu de test, sans étiquettes, force des prédictions équilibrées : sur un jeu déséquilibré, la précision baisse (8.8).
+- le MDM d'Océane et le nôtre donnent les mêmes prédictions sur les 90 couples (sujet, tirage) ; le protocole de Dimitri (même réseau d'un pli à l'autre, meilleure époque du pli de test) gonfle la précision de 9,6 points (8.16) ;
 - le long d'un rayon de rang 1, la marge du MDM tend vers une limite calculable, et la meilleure limite possible est la distance de Thompson entre les deux centres (8.12).
 - une seule composante de rang 1 suffit à faire basculer presque tous les essais dans le budget, mais elle coûte 1,7 à 1,9 fois la distance d'un contrefactuel de rang plein, et il en faut 5 à 6 pour s'en approcher à 10 % (8.15).
 
@@ -398,3 +462,13 @@ uv run jupyter lab                                    # puis exécuter les noteb
 Le script `scripts/start-jupyter-netbird.sh` lance un serveur Jupyter sur une machine distante (par exemple avec GPU), accessible seulement par le réseau NetBird.
 
 Les calculs sur le cluster se relancent avec les scripts de `scripts/sweeps/slurm/` ; `results/sweeps/README.md` donne les commandes.
+
+La comparaison avec les codes d'Océane et de Dimitri (8.16) tourne en local, un sujet par processus (environ 2 Go de mémoire). Elle demande `geoopt`, absent de l'environnement du projet, et un clone de `spdnet-adversarial-attacks` en lecture seule :
+
+```bash
+uv pip install --target ~/.cache/geoopt --no-deps geoopt
+uv run python -m scripts.baselines.oceane_mdm --subjects 1 --output results/baselines/oceane_mdm_subject1.csv
+PYTHONPATH=~/.cache/geoopt uv run python -m scripts.baselines.dimitri_spdnet --subject 1 --seed 0 \
+    --working-directory ~/.cache/baselines-work --output sortie.csv      # --no-early-stopping, --fresh-network : variantes
+uv run python -m scripts.baselines.summarise_dimitri --input-directory <dossier des sorties> --output-directory results/baselines
+```
