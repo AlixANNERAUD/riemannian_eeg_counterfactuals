@@ -364,8 +364,8 @@ Question : quelle précision donnent les codes d'origine des deux étudiants sur
 
 **Chiffres déjà présents dans leurs sorties enregistrées.**
 
-- Océane : aucun. Le fichier `all_subjects_results_BNCI2014_001_MDM.pkl` contient les marges des contrefactuels (58 essais du sujet 1, un tirage), pas de précision. `statistics.xlsx` est un fichier CSV de statistiques de basculement. `computing_scores.py` affiche le score d'un tirage sans graine et sans stratification, et ne l'enregistre pas.
-- Dimitri : `train.ipynb` montre le sujet 1 en 3 plis, pli 1 à 85,4 % (époque 56) et pli 2 à 87,5 % (époque 55). Le pli 3 est interrompu (91,7 % à l'époque 4). Les autres sorties sont des modèles entre sujets. La cellule 9 contient trois listes de 9 scores écrites à la main (moyennes 73,9 %, 73,9 % et 72,0 %), sans protocole indiqué. Je ne les utilise pas.
+- Océane : aucun. Le fichier `all_subjects_results_BNCI2014_001_MDM.pkl` contient les marges des contrefactuels (9 sujets, un tirage de 58 essais pour chacun), pas de précision. `statistics.xlsx` est un fichier CSV de statistiques de basculement. `computing_scores.py` affiche le score d'un tirage sans graine et sans stratification, et ne l'enregistre pas.
+- Dimitri : `train.ipynb` montre le sujet 1 en 3 plis, pli 1 à 85,4 % (époque 56) et pli 2 à 87,5 % (époque 55). Le pli 3 est interrompu (91,7 % à l'époque 4). Les autres sorties sont des modèles entre sujets. La cellule 9 contient trois listes de 9 scores écrites à la main (moyennes 73,9 %, 73,9 % et 72,0 %), sans protocole indiqué. Elles ne sont pas utilisées ici.
 
 **Précision par sujet** (BNCI2014_001, 288 essais par sujet, moyennes ; graines 0 à 4 pour Dimitri, tirages 0 à 9 pour Océane).
 
@@ -387,7 +387,9 @@ Protocoles :
 - **Dimitri, réseau neuf** (lignes 5 et 6) : mêmes plis, un réseau initialisé de nouveau à chaque pli, 90 époques sans arrêt anticipé. La dernière époque est l'époque 90. C'est le protocole de 8.2 avec le code de Dimitri.
 - **Notre code** : réseau neuf à chaque pli, 90 époques, précision de la dernière époque, moyenne de 5 graines.
 
-Les valeurs sont des moyennes sur 3 plis de 96 essais, puis sur 5 graines. L'écart-type entre graines de la moyenne des 9 sujets est de 0,3 point pour le code de Dimitri tel qu'écrit. Par sujet, il va de 0,3 à 1,4 points. Un sujet n'a que 288 essais : l'erreur d'échantillonnage d'une précision est de l'ordre de 2 à 3 points.
+Versions des logiciels : Dimitri (sortie de la cellule 1 de `train.ipynb`) moabb 1.2.0, Python 3.12 ; Océane (`requirements.txt`) moabb 1.5.0, pyriemann 0.11, torch 2.12 ; ici moabb 1.7.2, pyriemann 0.12, torch 2.14.1.
+
+Les valeurs sont des moyennes sur 3 plis de 96 essais, puis sur 5 graines. L'écart-type entre graines de la moyenne des 9 sujets est de 0,3 point pour le code de Dimitri tel qu'écrit. Par sujet, il va de 0,3 à 1,4 point. Un sujet n'a que 288 essais : l'erreur d'échantillonnage d'une précision est de l'ordre de 2 à 3 points.
 
 **Ce que les chiffres montrent.**
 
@@ -403,7 +405,7 @@ Les valeurs sont des moyennes sur 3 plis de 96 essais, puis sur 5 graines. L'éc
 
 Océane :
 
-1. `counterfactual_MDM.py` ne s'exécute pas : il importe un paquet `src` absent du dépôt, et il n'enregistre aucune précision. J'ai recopié les lignes du pipeline (chargement, tirage, covariances, MDM) dans `scripts/baselines/oceane_mdm.py` et ajouté un appel `clf.score(C_test, y_test)`. Tirages 0 à 9, un sujet par processus.
+1. `counterfactual_MDM.py` ne s'exécute pas : il importe un paquet `src` absent du dépôt, et il n'enregistre aucune précision. Les lignes du pipeline (chargement, tirage, covariances, MDM) sont recopiées dans `scripts/baselines/oceane_mdm.py`, avec un appel `clf.score(C_test, y_test)` ajouté. Tirages 0 à 9, un sujet par processus.
 2. Le même script entraîne notre MDM sur le même tirage et compare les prédictions essai par essai.
 
 Dimitri (`scripts/baselines/dimitri_spdnet.py`, qui importe son code depuis un clone en lecture seule) :
@@ -431,7 +433,7 @@ Les variantes « réseau neuf » et « sans arrêt anticipé » ne sont pas son 
 - un contrefactuel de rang 2 fait basculer le SPDNet à environ 0,74 fois la distance du meilleur rang 1 trouvé ;
 - entre sujets, recentrer chaque sujet aide (+6,3 points pour le SPDNet, +12,5 pour le MDM, sur des sujets de test équilibrés), et la rotation de l'analyse de Procrustes ajoute 5 à 7 points ;
 - recentrer sur la moyenne du jeu de test, sans étiquettes, force des prédictions équilibrées : sur un jeu déséquilibré, la précision baisse (8.8).
-- le MDM d'Océane et le nôtre donnent les mêmes prédictions sur les 90 couples (sujet, tirage) ; le protocole de Dimitri (même réseau d'un pli à l'autre, meilleure époque du pli de test) gonfle la précision de 9,6 points (8.16) ;
+- le MDM d'Océane et le nôtre donnent les mêmes prédictions sur les 90 couples (sujet, tirage) ; le protocole de Dimitri (même réseau d'un pli à l'autre, meilleure époque du pli de test) gonfle la précision de 9,6 points (8.16).
 - le long d'un rayon de rang 1, la marge du MDM tend vers une limite calculable, et la meilleure limite possible est la distance de Thompson entre les deux centres (8.12).
 - une seule composante de rang 1 suffit à faire basculer presque tous les essais dans le budget, mais elle coûte 1,7 à 1,9 fois la distance d'un contrefactuel de rang plein, et il en faut 5 à 6 pour s'en approcher à 10 % (8.15).
 
