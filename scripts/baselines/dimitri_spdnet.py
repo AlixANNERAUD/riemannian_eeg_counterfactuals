@@ -53,7 +53,13 @@ Dependencies: ``geoopt`` (not in the project environment), ``torch``, ``moabb``.
 Run one subject per process to limit the memory:
 
     python -m scripts.baselines.dimitri_spdnet --subject 1 --seed 0 \\
-        --working-directory ~/.cache/riemannian-eeg-counterfactuals-scratch-baselines/work
+        --working-directory ~/.cache/riemannian-eeg-counterfactuals-scratch-baselines/work \\
+        --output ~/.cache/riemannian-eeg-counterfactuals-scratch-baselines/outputs/as-written_seed0_subject1.csv
+
+The name of the output file must be ``<variant>_seed<seed>_subject<subject>.csv``, with the
+variant ``as-written`` (no option), ``full-epochs`` (``--no-early-stopping``) or
+``fresh-network`` (``--no-early-stopping --fresh-network``). ``summarise_dimitri.py`` reads the
+variant, the seed and the subject from this name.
 """
 
 from __future__ import annotations
