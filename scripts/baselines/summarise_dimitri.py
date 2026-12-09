@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import re
+import sys
 from pathlib import Path
 
 import pandas as pd
@@ -67,10 +68,13 @@ def main(arguments=None) -> None:
     for path in sorted(Path(options.input_directory).glob("*.csv")):
         match = PATTERN.match(path.name)
         if match is None:
+            print(f"warning: skipped {path.name}: the name does not match <variant>_seed<seed>_subject<subject>.csv", file=sys.stderr)
             continue
         frame = pd.read_csv(path)
         frame.insert(0, "variant", match["variant"])
         frames.append(frame)
+    if not frames:
+        sys.exit(f"error: no file named <variant>_seed<seed>_subject<subject>.csv in {options.input_directory}")
     folds = pd.concat(frames, ignore_index=True)
     output = Path(options.output_directory)
     output.mkdir(parents=True, exist_ok=True)
