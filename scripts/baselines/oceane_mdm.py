@@ -92,8 +92,9 @@ def main(arguments=None) -> None:
     for subject in options.subjects:
         data, labels, _ = paradigm.get_data(dataset=dataset, subjects=[subject])
         labels = np.asarray(labels)
-        # The project computes its covariances from the same epochs, in microvolts squared.
-        project_covariances = compute_covariances(np.asarray(data, dtype=float).reshape(len(labels), 22, -1) * 1e6)
+        # The project computes its covariances from the same epochs. ``compute_covariances``
+        # converts volts to microvolts itself, so the covariances are in microvolts squared.
+        project_covariances = compute_covariances(np.asarray(data, dtype=float).reshape(len(labels), 22, -1))
         for draw in range(options.draws):
             score, predictions, train, test = oceane_pipeline(data, labels, draw)
             own_score, own_predictions, own_train, own_test = project_pipeline(project_covariances, labels, draw)
