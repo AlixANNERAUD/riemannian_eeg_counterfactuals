@@ -29,11 +29,17 @@ Changes needed to run his code (the same five for every subject):
    ``data/`` in it.
 5. A gradient that is defined for repeated eigenvalues. ``BatchNormSPD`` starts with the
    identity matrix as weight and takes its matrix square root with ``geoopt.linalg.sym_sqrtm``.
-   The automatic gradient of the eigendecomposition divides by the difference of two equal
-   eigenvalues. On this machine (PyTorch 2.14, CPU, aarch64) the gradient of the weight is
-   ``nan`` at the first step, and the weight is ``nan`` after it. ``symmetric_function`` below
-   computes the same gradient with the derivative of the function on the repeated eigenvalues.
-   It gives the same gradient as the automatic one when the eigenvalues differ.
+   The automatic gradient of the eigendecomposition divides by the difference of two
+   eigenvalues. The eigenvalues of the identity are exactly equal, so with PyTorch 2.14.1
+   (the version tested here) the gradient of the weight is ``nan`` at the first step, and the
+   weight is ``nan`` after it. This is probably not specific to this machine (CPU, aarch64).
+   The identity weight was added in his commit 09981f8, after the date of his saved outputs,
+   so his published version may never have trained in its final form.
+   ``symmetric_function`` below computes the same gradient with the derivative of the function
+   on the repeated eigenvalues. When the eigenvalues differ, it gives the same gradient as the
+   automatic one (relative difference below 1e-13). Where rounding makes two eigenvalues
+   slightly different, the automatic gradient is finite but noisy, and the effect of this
+   difference on the training is not measured.
 
 Two options go beyond his protocol, to measure what each of his choices changes. Both are off by
 default, and the default run is his protocol:
