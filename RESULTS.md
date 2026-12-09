@@ -480,6 +480,16 @@ La comparaison avec les codes d'Océane et de Dimitri (8.16) tourne en local, un
 uv pip install --target ~/.cache/geoopt --no-deps geoopt
 uv run python -m scripts.baselines.oceane_mdm --subjects 1 --output results/baselines/oceane_mdm_subject1.csv
 PYTHONPATH=~/.cache/geoopt uv run python -m scripts.baselines.dimitri_spdnet --subject 1 --seed 0 \
-    --working-directory ~/.cache/baselines-work --output sortie.csv      # --no-early-stopping, --fresh-network : variantes
-uv run python -m scripts.baselines.summarise_dimitri --input-directory <dossier des sorties> --output-directory results/baselines
+    --working-directory ~/.cache/baselines-work --output ~/.cache/baselines-outputs/as-written_seed0_subject1.csv
+uv run python -m scripts.baselines.summarise_dimitri --input-directory ~/.cache/baselines-outputs --output-directory results/baselines
 ```
+
+Le nom du fichier de sortie de `dimitri_spdnet` suit la règle `<variante>_seed<graine>_subject<sujet>.csv`. `summarise_dimitri` lit la variante, la graine et le sujet dans ce nom. Il signale chaque fichier `.csv` dont le nom ne suit pas la règle, puis l'ignore. Il s'arrête avec un message si aucun fichier ne convient. Les trois variantes :
+
+| Variante | Options de `dimitri_spdnet` |
+|---|---|
+| `as-written` (protocole de Dimitri tel qu'écrit) | aucune |
+| `full-epochs` (sans arrêt anticipé) | `--no-early-stopping` |
+| `fresh-network` (réseau neuf à chaque pli, sans arrêt anticipé) | `--no-early-stopping --fresh-network` |
+
+Un processus lance un sujet et une graine (sujets 1 à 9, graines 0 à 4).
