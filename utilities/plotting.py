@@ -116,3 +116,27 @@ def plot_scalp_maps(maps: dict, info, *, title=None, panel_size: float = 3.2):
     if title is not None:
         fig.suptitle(title)
     return fig, axes
+
+
+def plot_traces(times, traces: dict, *, ylabel: str, xlabel: str = "Temps (s)", ncols: int = 1,
+                panel_size=(12, 1.8), title=None):
+    """Draw one signal per panel, with a shared time axis.
+
+    `traces` maps a panel title to a signal with one value per entry of
+    `times`. The panels fill a grid of `ncols` columns, row after row.
+    """
+    n_panels = len(traces)
+    n_rows = -(-n_panels // ncols)
+    fig, axes = plt.subplots(
+        n_rows, ncols, figsize=(panel_size[0], panel_size[1] * n_rows), sharex=True,
+        constrained_layout=True, squeeze=False,
+    )
+    for ax, (name, signal) in zip(axes.flat, traces.items()):
+        sns.lineplot(x=times, y=signal, ax=ax, linewidth=0.8, estimator=None)
+        ax.set_title(name, fontsize=10)
+        ax.set_ylabel(ylabel)
+    for ax in axes[-1]:
+        ax.set_xlabel(xlabel)
+    if title is not None:
+        fig.suptitle(title)
+    return fig, axes

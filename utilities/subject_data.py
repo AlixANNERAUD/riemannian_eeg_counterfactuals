@@ -105,14 +105,18 @@ def load_all_subjects(filter_band, events: dict, dataset=None) -> AllSubjectsDat
     return AllSubjectsData(covariances, labels, subjects)
 
 
-def split_reference(covariances, labels, test_size: float = 0.2, random_state: int = 0) -> ReferenceSplit:
-    """Stratified split of the trials of one subject (see `split_stratified`)."""
+def split_reference(trials, labels, test_size: float = 0.2, random_state: int = 0) -> ReferenceSplit:
+    """Stratified split of the trials of one subject (see `split_stratified`).
+
+    `trials` is an array with one row per trial, for example the covariance
+    matrices or the signal.
+    """
     train_index, test_index = split_stratified(labels, test_size=test_size, random_state=random_state)
     return ReferenceSplit(
         train_index=train_index,
         test_index=test_index,
-        X_train=covariances[train_index],
-        X_test=covariances[test_index],
+        X_train=trials[train_index],
+        X_test=trials[test_index],
         y_train=labels[train_index],
         y_test=labels[test_index],
     )

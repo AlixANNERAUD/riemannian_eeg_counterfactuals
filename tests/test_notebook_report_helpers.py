@@ -26,6 +26,7 @@ from utilities.plotting import (
     plot_matrix_maps,
     plot_ratio_boxplot,
     plot_scalp_maps,
+    plot_traces,
     plot_weight_distribution,
 )
 from utilities.reporting import axis_profiles, direction_summary, quantile_table, reading_table
@@ -158,6 +159,13 @@ class PlottingTests(unittest.TestCase):
         plot_diagonal_scatter(data, "x", "y", axes[0], hue="hue")
         weights = np.full((4, 3), 1 / 3)
         plot_weight_distribution(weights, ["a", "a", "b", "b"], ["P", "Q", "R"], axes[1], ylabel="y", title="t")
+
+    def test_traces_fill_the_grid_row_by_row(self):
+        times = np.arange(5)
+        traces = {name: np.arange(5.0) for name in ("a", "b", "c")}
+        fig, axes = plot_traces(times, traces, ylabel="µV", ncols=2)
+        self.assertEqual(axes.shape, (2, 2))
+        self.assertEqual(axes[1, 0].get_title(), "c")
 
     def test_scalp_maps_use_the_electrode_positions(self):
         names = ["Fz", "Cz", "Pz", "C3", "C4"]
