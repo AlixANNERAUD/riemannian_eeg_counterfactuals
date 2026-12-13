@@ -88,7 +88,8 @@ def plot_pattern_filter_bars(C, axes: dict, channel_names, *, figsize=(13, 7)):
         pattern_profile, filter_profile = normalised_profiles(C, u)
         for vector_name, profile in (("motif v", pattern_profile), ("filtre w", filter_profile)):
             for electrode, weight in zip(channel_names, profile):
-                rows.append({"électrode": electrode, "axe": axis_name, "vecteur": vector_name, "poids": weight})
+                row = {"électrode": electrode, "axe": axis_name, "vecteur": vector_name, "poids": weight}
+                rows.append(row)
     frame = pd.DataFrame(rows)
     fig, panels = plt.subplots(2, 1, figsize=figsize, constrained_layout=True, sharex=True)
     for ax, vector_name in zip(panels, ("motif v", "filtre w")):
