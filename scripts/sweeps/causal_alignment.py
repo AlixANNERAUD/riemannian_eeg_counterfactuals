@@ -77,7 +77,7 @@ Limit of the stretching power on the first trials. The mean of a few trials
 is close to those trials, so the dispersion around it is small, and the power
 is larger than its settled value. In the results, the median power of the
 ``rotated`` model with an identity start is 0.71, 0.59, 0.57 and 0.53 on the
-trials 3 to 6, and about 0.4 from trial 20. The computation is not changed,
+trials 3 to 6 (counted from 1), and about 0.4 from trial 20. The computation is not changed,
 because that would change the published results.
 
 One row per model, alignment and trial of the second session. The merge
