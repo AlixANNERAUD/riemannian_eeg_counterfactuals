@@ -536,3 +536,31 @@ def _compare_directions_on_trial(model, C, target, rng, n_random, search) -> dic
     row['random_median_distance'] = float(np.median(random_distances)) if random_distances else np.nan
     row['random_min_distance'] = float(np.min(random_distances)) if random_distances else np.nan
     return row
+
+
+# ---------------------------------------------------------------------------
+# 6. Centres et budget d'un essai
+# ---------------------------------------------------------------------------
+
+def centres_by_label(model) -> dict:
+    """Associe chaque étiquette de classe d'un MDM ajusté à son centre."""
+    return dict(zip(model.classes_, model.covmeans_))
+
+
+def centres_by_code(model, classes) -> dict:
+    """Associe le code entier de chaque classe (sa position dans ``classes``) à son centre MDM."""
+    by_label = centres_by_label(model)
+    return {code: by_label[label] for code, label in enumerate(classes)}
+
+
+def other_class(classes, label):
+    """Renvoie l'autre classe d'un problème à deux classes."""
+    others = [candidate for candidate in classes if candidate != label]
+    if len(others) != 1:
+        raise ValueError("other_class needs exactly two classes")
+    return others[0]
+
+
+def distance_to_centre(C, centre) -> float:
+    """Distance AIRM entre un essai et un centre : le budget d'un contrefactuel vers ce centre."""
+    return float(np.linalg.norm(whitened_log(C, centre)))

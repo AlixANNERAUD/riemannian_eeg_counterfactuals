@@ -3,8 +3,26 @@
 import numpy as np
 import pandas as pd
 
-from utilities.classification.metrics import classification_metrics
 from utilities.rank_two import normalised_profiles, top_electrodes
+
+
+def quantile(values, fraction: float) -> float:
+    """Linear-interpolation quantile that accepts ``inf`` values.
+
+    `np.quantile` and `pandas.Series.quantile` return NaN when they interpolate
+    next to an infinite value (they multiply ``inf`` by a zero weight). Here an
+    exact position returns its value, and an interpolation toward ``inf``
+    returns ``inf``. The function returns NaN when `values` is empty or holds a NaN.
+    """
+    ordered = np.sort(np.asarray(values, dtype=float))
+    if ordered.size == 0 or np.isnan(ordered).any():
+        return np.nan
+    position = fraction * (ordered.size - 1)
+    lower, upper = int(np.floor(position)), int(np.ceil(position))
+    if lower == upper or ordered[lower] == ordered[upper]:
+        return float(ordered[lower])
+    weight = position - lower
+    return float(ordered[lower] + weight * (ordered[upper] - ordered[lower]))
 
 
 def quantile_table(columns: dict, decimals: int | None = None) -> pd.DataFrame:
@@ -17,12 +35,13 @@ def quantile_table(columns: dict, decimals: int | None = None) -> pd.DataFrame:
     """
     rows = {}
     for name, series in columns.items():
+        kept = series.dropna()
         rows[name] = {
-            "médiane": series.median(),
-            "Q1": series.quantile(0.25),
-            "Q3": series.quantile(0.75),
-            "min": series.min(),
-            "max": series.max(),
+            "médiane": quantile(kept, 0.5),
+            "Q1": quantile(kept, 0.25),
+            "Q3": quantile(kept, 0.75),
+            "min": kept.min(),
+            "max": kept.max(),
         }
     table = pd.DataFrame(rows).T
     if decimals is None:
@@ -101,70 +120,3 @@ def reading_table(profiles: dict, channel_names, count: int = 4) -> pd.DataFrame
                 "poids (%)": round(100 * share),
             })
     return pd.DataFrame(rows).set_index(["axe", "vecteur"])
-
-
-def accuracy_summary(y_true, y_pred) -> str:
-    """Return the accuracy and the balanced accuracy of a prediction as a short text, for example `accuracy 89.7%, balanced accuracy 89.7%`."""
-    scores = classification_metrics(y_true, y_pred)
-    accuracy = scores["accuracy"]
-    balanced_accuracy = scores["balanced_accuracy"]
-    return f"accuracy {accuracy:.1%}, balanced accuracy {balanced_accuracy:.1%}"
-
-
-def percent_text(scores) -> str:
-    """Format accuracy scores (fractions) as percentages.
-
-    One score gives `89.7 %`. Several scores give `mean ± standard deviation %`.
-    The standard deviation divides by the number of scores, as `numpy.std`.
-    """
-    values = np.asarray(scores, dtype=float)
-    mean = 100 * values.mean()
-    if len(values) == 1:
-        return f"{mean:.1f} %"
-    deviation = 100 * values.std()
-    return f"{mean:.1f} ± {deviation:.1f} %"
-
-
-def scores_by_group(y_true, predictions: dict, groups, positive_label: str) -> pd.DataFrame:
-    """Balanced accuracy and share of `positive_label` answers of each model, for each group of trials.
-
-    `predictions` maps a model name to its predicted labels. A group is for
-    example a subject. The result has one row per group and model, with the
-    columns `balanced accuracy (%)` and `réponses « droite » (%)`.
-    """
-    rows = []
-    for group in np.unique(groups):
-        mask = groups == group
-        for model_name, predicted in predictions.items():
-            group_scores = classification_metrics(y_true[mask], predicted[mask])
-            balanced = 100 * group_scores["balanced_accuracy"]
-            share = 100 * np.mean(predicted[mask] == positive_label)
-            rows.append(
-                {
-                    "sujet": group,
-                    "modèle": model_name,
-                    "balanced accuracy (%)": balanced,
-                    "réponses « droite » (%)": share,
-                }
-            )
-    return pd.DataFrame(rows).set_index(["sujet", "modèle"])
-
-
-def class_counts_text(labels) -> str:
-    """Count the trials of each class, for example `25 depuis left_hand, 27 depuis right_hand`."""
-    parts = []
-    for label in sorted(set(labels)):
-        count = int(np.sum(np.asarray(labels) == label))
-        parts.append(f"{count} depuis {label}")
-    return ", ".join(parts)
-
-
-def electrode_share_text(profile, channel_names, count: int = 4) -> str:
-    """Name the `count` heaviest electrodes of a profile with their share, for example `C1 51%, FC2 9%`."""
-    order = np.argsort(profile)[::-1][:count]
-    parts = []
-    for position in order:
-        name = channel_names[position]
-        share = profile[position]
-        parts.append(f"{name} {share:.0%}")
-    return ", ".join(parts)

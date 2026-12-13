@@ -1,13 +1,12 @@
-"""Figures that several notebooks draw: matrices, confusion matrix, ratios and scalp maps."""
+"""Figures that several notebooks draw: matrices, confusion matrix, ratios and bar plots."""
 
 import matplotlib.pyplot as plt
-import mne
 import numpy as np
 import pandas as pd
 import seaborn as sns
 from sklearn.metrics import ConfusionMatrixDisplay
 
-from utilities.counterfactuals import pattern_and_filter
+from utilities.rank_two import normalised_profiles
 
 
 def plot_matrix_maps(matrices: dict, channel_names, colorbar_label: str, *, panel_size=(6.5, 6), title=None):
@@ -77,73 +76,6 @@ def plot_ratio_boxplot(ratios: dict, ax, ylabel: str, title: str):
     ax.set(xlabel="", ylabel=ylabel, title=title)
 
 
-def plot_weight_distribution(weights, groups, channel_names, ax, *, ylabel: str, title: str):
-    """Bar plot of the weight of each electrode, per group of trials.
-
-    `weights` has one row per trial and one column per electrode. `groups[i]`
-    is the group of trial `i`. A bar is the mean over the trials of a group and
-    a line goes from the 25th to the 75th percentile.
-    """
-    frame = pd.DataFrame(weights, columns=channel_names)
-    frame["groupe"] = np.asarray(groups)
-    long_frame = frame.melt(id_vars="groupe", var_name="electrode", value_name="weight")
-    sns.barplot(
-        data=long_frame, x="electrode", y="weight", hue="groupe",
-        errorbar=("pi", 50), capsize=0.04, ax=ax,
-    )
-    ax.tick_params(axis="x", rotation=90)
-    ax.set(ylabel=ylabel, title=title)
-
-
-def plot_scalp_maps(maps: dict, info, *, title=None, panel_size: float = 3.2):
-    """Draw scalp maps of electrode weights, one panel per entry of `maps`.
-
-    `maps` maps a panel title to one weight per electrode, in the order of
-    `info.ch_names`. `info` is the `mne.Info` of the recording, with the
-    electrode positions. All panels share the colour scale, from zero to the
-    largest weight.
-    """
-    upper = max(np.max(values) for values in maps.values())
-    n_panels = len(maps)
-    fig, axes = plt.subplots(
-        1, n_panels, figsize=(panel_size * n_panels, panel_size + 0.4), constrained_layout=True
-    )
-    axes = np.atleast_1d(axes)
-    for ax, (name, values) in zip(axes, maps.items()):
-        mne.viz.plot_topomap(
-            np.asarray(values), info, axes=ax, show=False, cmap="Reds", vlim=(0, upper),
-            names=info.ch_names, sensors=True,
-        )
-        ax.set_title(name, fontsize=10)
-    if title is not None:
-        fig.suptitle(title)
-    return fig, axes
-
-
-def plot_traces(times, traces: dict, *, ylabel: str, xlabel: str = "Temps (s)", ncols: int = 1,
-                panel_size=(12, 1.8), title=None):
-    """Draw one signal per panel, with a shared time axis.
-
-    `traces` maps a panel title to a signal with one value per entry of
-    `times`. The panels fill a grid of `ncols` columns, row after row.
-    """
-    n_panels = len(traces)
-    n_rows = -(-n_panels // ncols)
-    fig, axes = plt.subplots(
-        n_rows, ncols, figsize=(panel_size[0], panel_size[1] * n_rows), sharex=True,
-        constrained_layout=True, squeeze=False,
-    )
-    for ax, (name, signal) in zip(axes.flat, traces.items()):
-        sns.lineplot(x=times, y=signal, ax=ax, linewidth=0.8, estimator=None)
-        ax.set_title(name, fontsize=10)
-        ax.set_ylabel(ylabel)
-    for ax in axes[-1]:
-        ax.set_xlabel(xlabel)
-    if title is not None:
-        fig.suptitle(title)
-    return fig, axes
-
-
 def plot_pattern_filter_bars(C, axes: dict, channel_names, *, figsize=(13, 7)):
     """Bar plots of the pattern `v` and of the filter `w` of several axes, for one trial.
 
@@ -153,9 +85,7 @@ def plot_pattern_filter_bars(C, axes: dict, channel_names, *, figsize=(13, 7)):
     """
     rows = []
     for axis_name, u in axes.items():
-        pattern, filter_vector = pattern_and_filter(C, u)
-        pattern_profile = pattern**2 / np.sum(pattern**2)
-        filter_profile = filter_vector**2 / np.sum(filter_vector**2)
+        pattern_profile, filter_profile = normalised_profiles(C, u)
         for electrode, pattern_weight, filter_weight in zip(channel_names, pattern_profile, filter_profile):
             rows.append({"electrode": electrode, "axe": axis_name, "vecteur": "motif v", "weight": pattern_weight})
             rows.append({"electrode": electrode, "axe": axis_name, "vecteur": "filtre w", "weight": filter_weight})

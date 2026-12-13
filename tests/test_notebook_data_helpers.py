@@ -1,4 +1,4 @@
-"""Synthetic checks of the data and evaluation helpers of the notebooks (no EEG download)."""
+"""Synthetic checks of the data loading and of the evaluation helpers (no EEG download)."""
 
 import importlib.util
 import unittest
@@ -7,15 +7,14 @@ from unittest.mock import Mock, patch
 import numpy as np
 import pandas as pd
 
-from utilities.evaluation import (
+from utilities.classification.mdm import mdm_prediction
+from utilities.classification.metrics import (
     fold_scores_per_subject,
-    mdm_prediction,
     score_split,
     scores_over_folds,
     scores_over_random_splits,
 )
-from utilities.formatting import french_text
-from utilities.spdnet_protocol import (
+from utilities.classification.spdnet import (
     SPDNetSettings,
     encode_labels,
     fit_spdnet,
@@ -42,15 +41,6 @@ def two_class_covariances(n_per_class=30, n_channels=4):
     covariances = np.concatenate([first, second])
     labels = np.array(["left_hand"] * n_per_class + ["right_hand"] * n_per_class)
     return covariances, labels
-
-
-class FormattingTests(unittest.TestCase):
-    def test_decimal_point_between_digits_becomes_comma(self):
-        self.assertEqual(french_text("accuracy 0.713 (n=52)."), "accuracy 0,713 (n=52).")
-
-    def test_other_full_stops_stay(self):
-        self.assertEqual(french_text("e.g. fin."), "e.g. fin.")
-        self.assertEqual(french_text(1.5), "1,5")
 
 
 class SubjectDataTests(unittest.TestCase):
