@@ -100,6 +100,17 @@ Run on 13 December 2026 with commit `3ad93cf`, Slurm job 3479055. All 225 tasks 
 python -m scripts.sweeps.electrode_map_figures --results-directory results/sweeps --output-directory figures
 ```
 
+Batch 7 (section 19) runs one job on one node (27 tasks of 2 cores). Another batch used the shared directory at the same time, so the code of batch 7 was copied (`git archive`) to a separate directory with its own `sweep-results` and `sweep-logs`. It uses the Python environment and the covariance file of the shared directory:
+
+```bash
+export SWEEP_PYTHON=<shared directory>/.venv/bin/python
+export SWEEP_COVARIANCES=<shared directory>/sweep-data/covariances.npz
+sbatch --job-name=causal-alignment-batch-7 --nodes=1 --ntasks=27 --time=01:00:00 \
+    scripts/sweeps/slurm/sweep_jobs.sbatch causal-alignment
+```
+
+Run on 13 December 2026 with commit `d50ec01`, Slurm job 3479053. All 27 tasks completed without errors in 6 minutes 35 seconds of wall-clock time. The merge read a directory of symbolic links to the result directories of all earlier jobs and to the new job. It gives the same files as before for every earlier table, except `manifest.json` (the new job) and `mdm_minimum_margin_summary.csv` (kept with its committed digits, see above). The figure is made locally from the summary: `python -m scripts.sweeps.causal_alignment_figure` writes `figures/25-alignement-causal-entre-sujets.png`.
+
 Provenance: each result row of batch 2 has the columns `job` and `commit`. The code on the cluster is a copy without the git history, so the commit comes from the file `sweep-commit` at the repository root (see `code_commit` in `scripts/sweeps/common.py`). `merge_results` writes `manifest.json`: for each job, the tasks with a result, the number of rows, the commits found in the rows (`not recorded` for batch 1) and the merged tables. Large trial tables of batch 2 are gzip files (`*.csv.gz`); pandas reads them directly.
 
 Reproducibility: the re-merge of batch 1 gives the same files. The merge with batch 3 gives the same files for batches 1 and 2, except `mdm_minimum_margin_summary.csv`: its committed version has 17 significant digits instead of the 8 of `merge_results` (same values to 1e-7 relative), and it was kept. The batch 2 jobs train the networks of batch 1 again with the same seeds and threads, and they give the same results: the `raw_all` rows of section 5 are equal to job 4, and the first-axis distance of section 6 is equal to job 3 on all 6032 trials (the `|cos|` on the 4894 trials where job 3 defines it).
@@ -129,6 +140,7 @@ Seeds and splits (`scripts/sweeps/tasks.py`):
 | `spdnet-minimal-rank` | kappa 0, 0.1 x 9 subjects x 80/20 splits 0-4 x network seeds 42, 0, 1 | 270 |
 | `mdm-electrode-maps` | 9 subjects x 80/20 splits 0-9 | 90 |
 | `spdnet-electrode-maps` | 9 subjects x 80/20 splits 0-4 x network seeds 42, 0, 1 | 135 |
+| `causal-alignment` | 9 left-out subjects x network seeds 42, 0, 1 | 27 |
 
 The network seed goes to both `build_spdnet` and `train_spdnet`, as in notebooks 06 and 07. Seed 42 is the seed of the notebooks. The random rank-one directions use seed 0 in every task, as in the notebooks.
 
@@ -976,6 +988,149 @@ SPDNet agreement between network seeds and between splits per subject (leading p
 - The motor areas are a fixed list of 10 electrodes. The test is descriptive: the job does not test the significance of the differences with the random axes.
 - The SPDNet seeds and splits share test trials, and the MDM splits share test trials. The agreement medians pool pairs that are not independent.
 - The electrode positions of the figures come from the `colin27_1005` montage of MNE (the new name of `standard_1005`, same positions).
+
+## 19. Causal alignment of the left-out test session (`causal_alignment_*`)
+
+Question: sections 5 and 10 align the second session of the left-out subject with the mean (and dispersion) of the complete second session. An online system cannot do this, because the later trials do not exist when it classifies a trial. Does a causal alignment keep the gain? Code: `scripts/sweeps/causal_alignment.py` (the task), `scripts/sweeps/causal_alignment_summary.py` (the merged tables), `scripts/sweeps/causal_alignment_figure.py` (the figure).
+
+Causal rule. The statistics that align trial n of the second session use only the trials of the second session recorded before trial n, without their labels, and the first session of the same subject (recorded on an earlier day, with its labels). No label of the second session is used. The unit tests check that a change of the later trials changes no earlier alignment or prediction, and that a permutation of the second-session labels changes no alignment or prediction.
+
+Trial order. The covariance file keeps the order of MOABB: session `0train`, then `1test`; in each session, the runs `0` to `5`; in each run, the trials in increasing time of their event (24 trials per run, 12 of each class). The task stops if the covariance file has no `runs` array, if the session names are not exactly `0train` and `1test`, or if the run numbers of the second session decrease. The covariance file has no event time, so the task cannot check the order of the events inside a run. That order is the file order. It was checked by hand on subject 1 only: the event samples increase inside each run. `trial_index` 0 is the first trial of run `0` of the second session.
+
+Models. Same sources, networks, seeds and settings as section 10. One task trains five pairs of models (SPDNet and MDM):
+
+| `model_training` | Training set | Same models as |
+|---|---|---|
+| `raw` | 8 raw subjects | section 10, `raw_second_session` |
+| `recentred` | 8 subjects, each whitened by its own mean | section 10, `recentred_*` |
+| `rotated` | 8 subjects recentred, stretched and rotated to the class means of the aligned first session of the left-out subject | section 10, `rotated_*` |
+| `within` | 144 raw first-session trials of the left-out subject | section 10, `within_subject` |
+| `within_recentred` | 144 first-session trials whitened by their own mean | section 10, `within_subject_recentred` |
+
+Alignments of the second session (`alignment`). The `rotated` model also stretches each trial with the power of the same statistics (dispersion of the same trials around the same mean). The `recentred` and `within_recentred` models only recentre. `raw` and `within` get no alignment (`none`).
+
+| `alignment` | Mean (and power) used for trial n | Causal |
+|---|---|---|
+| `offline_session_two` | complete second session (the earlier variant) | no, reference only |
+| `session_one_mean` | first session | yes |
+| `block_<N>`, N = 5, 10, 20, 40 | first N trials of the second session. These trials are calibration trials and are not evaluated | yes |
+| `incremental_identity` | M_(n-1), with M_n = M_(n-1) #_(1/n) C_n (the point at the fraction 1/n of the AIRM geodesic from M_(n-1) to C_n) and M_0 = I. Trial 1 is not aligned, and M_1 = C_1 | yes |
+| `incremental_session_one_weight_<k>`, k = 10, 144 | same update with M_0 = first-session mean and the step 1/(n + k): the first session counts as k trials | yes |
+| `forgetting_<w>_identity`, w = 0.05, 0.1 | M_0 = I, step max(1/n, w): the incremental mean until 1/n < w, then a constant step (exponential forgetting) | yes |
+| `forgetting_<w>_session_one`, w = 0.05, 0.1 | M_0 = first-session mean, step w from the first trial | yes |
+
+With M_0 = first-session mean and the step 1/n of the request, M_1 = C_1: the start is forgotten after one trial and the variant is equal to `incremental_identity` from trial 2. For this reason the job gives the start a weight k. Stretching power of a causal alignment: the recursion gives each earlier trial and the start a weight (the product of the steps). The dispersion before trial n is the weighted mean of the squared AIRM distances to M_(n-1) of the earlier trials and, for a first-session start, of the first-session trials (weight of the start). With an identity start and fewer than 2 earlier trials, the power is 1 (no stretching).
+
+Tables:
+
+- `causal_alignment_trials.csv.gz`: one row per left-out subject, network seed, model, alignment and trial (159408 rows): label, both predictions, `evaluated` (false for the calibration trials of a block), `mean_distance_to_session_mean` (AIRM distance between the mean used for the trial and the mean of the complete second session, a diagnostic) and `stretch_power`.
+- `causal_alignment_runs.csv`: scores of each run (subject and seed) for each `first_evaluated_trial` s in 0, 5, 10, 20, 40, on the trials s + 1 to 144. A block of N trials has rows only for s >= N, so the rows with the same s compare all alignments on the same trials.
+- `causal_alignment_summary.csv`: per model, alignment and s: mean over the 9 subjects of the seed means, with the spread over subjects (`*_subject_std`, `*_subject_min`, `*_subject_max`), the predicted right-hand share, `*_bias` (mean of `|share - 0.5|`), and the paired difference with `offline_session_two` and `session_one_mean` of the same model on the same trials. The difference is paired over the 9 subjects (seed means): `*_difference_with_*` is its mean, `*_difference_with_*_standard_error` its standard error (standard deviation over subjects divided by 3) and `*_subjects_above_*` the number of subjects with a positive difference.
+- `causal_alignment_trial_bins.csv`: accuracy on the trials 1-10, 11-20, 21-40 and 41-144 (not balanced accuracy: the bins are small and not balanced).
+- `causal_alignment_reproduction.csv`: comparison of the complete-session rows with the rows of sections 10 and the control job that they repeat.
+
+Reproduction. The seven rows that repeat earlier rows are equal for all 27 runs (largest difference of any score 1.1e-16): `raw`/`none` 66.0 % (SPDNet) and 59.8 % (MDM), `recentred`/`offline_session_two` 72.4 % and 71.5 %, `recentred`/`session_one_mean` 68.1 % and 65.9 %, `rotated`/`offline_session_two` 77.9 % and 78.2 %, `rotated`/`session_one_mean` 73.4 % and 71.4 %, `within`/`none` 74.3 % and 73.1 %, `within_recentred`/`offline_session_two` 81.6 % and 76.9 %.
+
+Balanced accuracy of the second session, mean over 9 subjects (seed means), in brackets the lowest and highest subject. Blocks are scored on their evaluated trials (N + 1 to 144), the other rows on the 144 trials. Share: predicted right-hand share (the true share is 0.5).
+
+| Model | Alignment | SPDNet | Share | MDM | Share |
+|---|---|---|---|---|---|
+| cross-subject | none | 66.0 % (52.8-84.7) | 0.45 | 59.8 % (49.3-78.5) | 0.43 |
+| within-subject | none | 74.3 % (53.2-95.8) | 0.56 | 73.1 % (51.4-93.8) | 0.57 |
+| cross-subject, recentred | complete session 2 (not causal) | 72.4 % (46.8-92.8) | 0.51 | 71.5 % (52.8-86.8) | 0.49 |
+| cross-subject, recentred | session 1 | 68.1 % (49.8-86.6) | 0.58 | 65.9 % (52.1-78.5) | 0.52 |
+| cross-subject, recentred | block 5 | 70.5 % (48.2-93.0) | 0.44 | 66.6 % (51.8-76.4) | 0.57 |
+| cross-subject, recentred | block 10 | 70.9 % (49.3-92.5) | 0.46 | 67.4 % (51.0-86.0) | 0.56 |
+| cross-subject, recentred | block 20 | 71.5 % (48.7-93.3) | 0.50 | 68.0 % (51.7-87.8) | 0.56 |
+| cross-subject, recentred | block 40 | 71.0 % (49.2-92.0) | 0.50 | 66.9 % (52.8-85.6) | 0.57 |
+| cross-subject, recentred | incremental, identity start | 72.8 % (46.8-92.8) | 0.50 | 71.0 % (52.8-85.4) | 0.52 |
+| cross-subject, recentred | incremental, session 1 start, k = 10 | 72.3 % (46.8-90.7) | 0.52 | 69.8 % (52.8-86.1) | 0.52 |
+| cross-subject, recentred | incremental, session 1 start, k = 144 | 70.5 % (49.1-87.5) | 0.57 | 69.0 % (52.1-79.9) | 0.53 |
+| cross-subject, recentred | forgetting w = 0.05, identity start | 73.0 % (47.9-91.9) | 0.50 | 72.2 % (52.8-86.8) | 0.50 |
+| cross-subject, recentred | forgetting w = 0.1, identity start | 73.2 % (49.3-91.2) | 0.50 | 72.8 % (52.1-87.5) | 0.49 |
+| cross-subject, Procrustes | complete session 2 (not causal) | 77.9 % (49.1-97.0) | 0.51 | 78.2 % (49.3-95.1) | 0.49 |
+| cross-subject, Procrustes | session 1 | 73.4 % (51.9-94.9) | 0.57 | 71.4 % (51.4-92.4) | 0.58 |
+| cross-subject, Procrustes | block 5 | 77.4 % (53.8-94.8) | 0.50 | 77.2 % (57.7-94.3) | 0.59 |
+| cross-subject, Procrustes | block 10 | 78.4 % (52.6-99.5) | 0.53 | 76.6 % (56.4-94.1) | 0.59 |
+| cross-subject, Procrustes | block 20 | 76.4 % (50.3-95.9) | 0.55 | 75.8 % (50.8-95.1) | 0.59 |
+| cross-subject, Procrustes | block 40 | 76.0 % (50.2-96.1) | 0.57 | 74.8 % (47.0-96.1) | 0.58 |
+| cross-subject, Procrustes | incremental, identity start | 78.0 % (49.3-96.3) | 0.53 | 78.3 % (50.0-96.5) | 0.54 |
+| cross-subject, Procrustes | incremental, session 1 start, k = 10 | 77.4 % (50.2-95.6) | 0.54 | 78.1 % (50.0-97.9) | 0.53 |
+| cross-subject, Procrustes | incremental, session 1 start, k = 144 | 75.3 % (52.3-94.9) | 0.56 | 74.3 % (52.1-95.1) | 0.56 |
+| cross-subject, Procrustes | forgetting w = 0.05, identity start | 77.7 % (48.8-96.8) | 0.51 | 78.5 % (51.4-96.5) | 0.52 |
+| cross-subject, Procrustes | forgetting w = 0.1, identity start | 77.4 % (50.2-95.8) | 0.50 | 79.2 % (54.9-97.2) | 0.51 |
+| within-subject, recentred | complete session 2 (not causal) | 81.6 % (59.7-97.5) | 0.50 | 76.9 % (49.3-97.2) | 0.51 |
+| within-subject, recentred | session 1 | 75.0 % (54.9-96.5) | 0.56 | 73.1 % (51.4-93.8) | 0.57 |
+| within-subject, recentred | block 5 | 80.4 % (58.4-99.0) | 0.51 | 75.6 % (56.3-97.8) | 0.65 |
+| within-subject, recentred | block 10 | 79.8 % (59.6-98.5) | 0.51 | 75.9 % (54.9-96.3) | 0.65 |
+| within-subject, recentred | block 20 | 78.8 % (56.9-96.5) | 0.56 | 73.8 % (52.3-95.9) | 0.64 |
+| within-subject, recentred | block 40 | 78.9 % (58.3-97.4) | 0.57 | 72.0 % (49.9-96.2) | 0.63 |
+| within-subject, recentred | incremental, identity start | 81.2 % (58.6-97.0) | 0.53 | 76.2 % (50.7-95.8) | 0.57 |
+| within-subject, recentred | incremental, session 1 start, k = 10 | 80.9 % (58.8-97.2) | 0.54 | 76.2 % (50.0-96.5) | 0.56 |
+| within-subject, recentred | incremental, session 1 start, k = 144 | 77.8 % (56.7-96.5) | 0.55 | 74.4 % (50.7-95.8) | 0.57 |
+| within-subject, recentred | forgetting w = 0.05, identity start | 81.4 % (58.6-97.7) | 0.51 | 77.9 % (52.1-96.5) | 0.53 |
+| within-subject, recentred | forgetting w = 0.1, identity start | 81.5 % (59.5-97.7) | 0.51 | 78.0 % (53.5-96.5) | 0.52 |
+
+The variants `forgetting_<w>_session_one` are within 0.7 point of `forgetting_<w>_identity` for every model (see the summary). The standard deviation over the 3 seeds of the mean over the 9 subjects is at most 1.1 point (SPDNet) and 0 (MDM, deterministic).
+
+Paired difference with the offline mean (`offline_session_two`) of the same model, in points of balanced accuracy: mean over the 9 subjects ± standard error, and in brackets the number of subjects above the offline mean. Rows without a block use all 144 trials of the second session. Block rows use the trials N+1 to 144 and are compared with the offline mean on the same trials. With 9 subjects (8 degrees of freedom), a difference smaller than 2.3 standard errors cannot be told from 0 at the 5 % level.
+
+| Alignment | recentred SPDNet | recentred MDM | Procrustes SPDNet | Procrustes MDM | within-subject SPDNet | within-subject MDM |
+|---|---|---|---|---|---|---|
+| session 1 | -4.3 ± 2.3 (1) | -5.6 ± 2.3 (1) | -4.5 ± 2.4 (1) | -6.9 ± 2.8 (2) | -6.6 ± 3.0 (1) | -3.7 ± 2.2 (1) |
+| block 5 | -2.1 ± 1.1 (2) | -5.1 ± 2.5 (2) | -0.8 ± 0.8 (2) | -1.2 ± 1.8 (3) | -1.4 ± 0.6 (2) | -1.3 ± 2.1 (4) |
+| block 10 | -1.3 ± 1.1 (3) | -4.1 ± 2.2 (2) | +0.2 ± 0.7 (3) | -1.8 ± 1.8 (3) | -2.1 ± 0.5 (0) | -1.2 ± 1.9 (2) |
+| block 20 | -0.4 ± 0.7 (5) | -2.8 ± 2.2 (4) | -2.0 ± 0.7 (1) | -2.4 ± 1.5 (3) | -2.8 ± 1.0 (1) | -3.0 ± 1.9 (3) |
+| block 40 | -0.4 ± 0.6 (4) | -3.2 ± 1.7 (2) | -1.5 ± 1.0 (2) | -2.4 ± 1.7 (3) | -2.2 ± 1.2 (1) | -3.5 ± 1.6 (3) |
+| incremental, identity start | +0.4 ± 0.5 (4) | -0.5 ± 0.7 (3) | +0.1 ± 0.4 (4) | +0.1 ± 0.4 (4) | -0.4 ± 0.4 (2) | -0.6 ± 0.6 (3) |
+| incremental, session 1 start, k = 10 | -0.2 ± 0.4 (3) | -1.6 ± 1.1 (3) | -0.5 ± 0.3 (2) | -0.2 ± 0.6 (4) | -0.7 ± 0.5 (1) | -0.7 ± 0.7 (4) |
+| incremental, session 1 start, k = 144 | -2.0 ± 1.3 (2) | -2.5 ± 1.8 (3) | -2.6 ± 1.6 (1) | -3.9 ± 1.7 (2) | -3.8 ± 2.0 (1) | -2.5 ± 1.4 (2) |
+| forgetting w = 0.05, identity start | +0.6 ± 0.6 (5) | +0.8 ± 0.8 (4) | -0.2 ± 0.4 (3) | +0.3 ± 0.6 (4) | -0.2 ± 0.6 (3) | +1.0 ± 0.7 (5) |
+| forgetting w = 0.1, identity start | +0.7 ± 0.7 (6) | +1.4 ± 1.0 (5) | -0.4 ± 0.6 (3) | +1.0 ± 1.0 (5) | -0.1 ± 0.6 (4) | +1.2 ± 0.8 (5) |
+
+Same trials (trials 41 to 144, `first_evaluated_trial` 40), SPDNet / MDM:
+
+| Model | Complete session 2 | Session 1 | Block 40 | Incremental, identity start | Forgetting w = 0.1, identity start |
+|---|---|---|---|---|---|
+| cross-subject, recentred | 71.5 / 70.1 % | 66.6 / 63.7 % | 71.0 / 66.9 % | 71.5 / 69.0 % | 71.7 / 71.8 % |
+| cross-subject, Procrustes | 77.5 / 77.2 % | 72.7 / 69.4 % | 76.0 / 74.8 % | 77.0 / 76.8 % | 76.3 / 78.1 % |
+| within-subject, recentred | 81.1 / 75.5 % | 73.3 / 72.1 % | 78.9 / 72.0 % | 80.6 / 74.2 % | 81.3 / 77.0 % |
+
+Accuracy by trial index (mean over 9 subjects), SPDNet / MDM. The true right-hand share is 0.59, 0.31, 0.49 and 0.51 in the four bins:
+
+| Model | Alignment | Trials 1-10 | 11-20 | 21-40 | 41-144 |
+|---|---|---|---|---|---|
+| cross-subject, recentred | complete session 2 | 75.2 / 71.1 % | 75.9 / 80.0 % | 74.3 / 73.9 % | 71.5 / 70.2 % |
+| cross-subject, recentred | session 1 | 71.5 / 66.7 % | 67.4 / 75.6 % | 73.5 / 71.7 % | 66.8 / 63.8 % |
+| cross-subject, recentred | incremental, identity start | 80.0 / 77.8 % | 75.6 / 76.7 % | 74.6 / 74.4 % | 71.5 / 69.1 % |
+| cross-subject, recentred | incremental, session 1 start, k = 10 | 74.4 / 73.3 % | 73.0 / 77.8 % | 74.1 / 75.0 % | 71.7 / 67.7 % |
+| cross-subject, recentred | forgetting w = 0.1, identity start | 80.0 / 77.8 % | 75.2 / 76.7 % | 76.1 / 73.9 % | 71.8 / 71.8 % |
+| cross-subject, Procrustes | complete session 2 | 74.8 / 76.7 % | 74.1 / 80.0 % | 83.0 / 83.3 % | 77.6 / 77.2 % |
+| cross-subject, Procrustes | session 1 | 71.9 / 72.2 % | 70.7 / 74.4 % | 78.1 / 78.3 % | 72.9 / 69.7 % |
+| cross-subject, Procrustes | incremental, identity start | 74.8 / 80.0 % | 77.4 / 76.7 % | 84.8 / 85.6 % | 77.0 / 76.9 % |
+| within-subject, recentred | complete session 2 | 77.0 / 74.4 % | 85.9 / 78.9 % | 84.1 / 83.3 % | 81.2 / 75.6 % |
+| within-subject, recentred | incremental, identity start | 78.1 / 78.9 % | 83.3 / 72.2 % | 84.1 / 86.7 % | 80.7 / 74.4 % |
+
+The mean distance of the incremental mean (identity start) to the mean of the complete session falls from 2.70 (trials 1-10, the identity of trial 1 included) to 1.15, 0.84 and 0.37 in the next bins; the first-session mean is at 2.30 from it.
+
+- The causal incremental mean does not differ detectably from the offline mean in this experiment. Cross-subject recentred: 72.8 % (SPDNet) and 71.0 % (MDM) against 72.4 % and 71.5 % offline. The paired differences over the 9 subjects are +0.39 ± 0.46 and -0.46 ± 0.65 point (t 0.83 and -0.71; per subject -1.4 to +3.7 and -3.5 to +2.8). Procrustes with the session 1 rotation: 78.0 % and 78.3 % against 77.9 % and 78.2 % (+0.10 ± 0.45 and +0.08 ± 0.44). Within-subject recentred: 81.2 % and 76.2 % against 81.6 % and 76.9 % (-0.44 ± 0.41 and -0.62 ± 0.64). No difference is distinguishable from 0. With 9 subjects the 95 % interval of each difference is wide: its lower end is between -0.7 and -2.1 points. A loss of 2 points cannot be excluded, and equivalence is not tested.
+- No lower accuracy was detected on the first trials. On the trials 1-10, the accuracy of the incremental mean is not below the offline mean (each bin has 90 trials per model and seed, so a bin difference of 5 points is 4 to 5 trials). 8 of the 9 subjects have the same class sequence (see the limits).
+- Exponential forgetting (w = 0.05 or 0.1) is not distinguishable from the incremental mean for the SPDNet (differences of -0.4 to +0.7 point). For the MDM it is not distinguishable from the offline mean: with w = 0.1 the MDM paired gains over the offline mean are +1.39, +1.00 and +1.16 points (recentred, Procrustes, within-subject; standard errors 1.00, 0.98 and 0.80; t 1.4, 1.0 and 1.4), with 5 of the 9 subjects above the offline mean in each case.
+- On the trials 41-144, block 40 (one fixed mean) is below the incremental mean for every model, and below the forgetting mean (w = 0.1). A drift of the covariances inside the second session would explain this, but the comparison is confounded: from trial 41 on, the incremental mean uses at least as many trials as block 40, so a difference in sample size gives the same result. A sliding window of the last 40 trials would separate the drift from the sample size. This variant was not run.
+- A first-session start does no better than the identity start. With k = 10 it is never above the identity start (SPDNet / MDM: recentred 72.3 / 69.8 % against 72.8 / 71.0 %, Procrustes 77.4 / 78.1 % against 78.0 / 78.3 %, within-subject 80.9 / 76.2 % against 81.2 / 76.2 %). With k = 144 it is worse: the start dominates the first 144 trials, and the scores fall toward the `session_one_mean` row (the two session means are 2.3 apart on average).
+- The causal alignments also give predicted shares near 0.5 (0.48 to 0.54 for the incremental and forgetting rows, except k = 144 and the within-subject MDM). The blocks of the MDM keep a bias toward the right hand (0.56 to 0.65).
+- Conclusion for the objection: in this experiment, the gain of the recentring and of the Procrustes analysis does not need future trials. The causal incremental recentring of the cross-subject models gains +6.8 (SPDNet) and +11.2 points (MDM) over no alignment, against +6.4 and +11.7 points for the offline recentring. An incremental mean with no prior, computed from the past trials only, is within 0.7 point of the offline mean on average for the 6 pairs of a model and a classifier (see the paired differences above). With the same causal alignment, the within-subject model stays better than the cross-subject Procrustes model for the SPDNet (81.2 % against 78.0 %) and lower for the MDM (76.2 % against 78.3 %). These two differences between models are not tested.
+
+### Limits
+
+- Each second session is balanced (72 trials per class), and the classes alternate in a random order inside each run. The running mean sees both classes after a few trials. Section 9 shows that an unsupervised mean of an unbalanced set forces balanced predictions; a long block of trials of one class would bias the causal mean in the same way. This job does not test unbalanced or blocked class orders.
+- The rotation of the `rotated` model uses the labels of the first session, as in section 10. The causal rule allows this (the first session is recorded before), but an online system without a labelled calibration session has only the recentring rows.
+- 13 alignments are compared on the same 9 subjects. The best row of a column is a maximum over several variants, and the differences between causal variants (about 1 point) are smaller than the spread over subjects (standard deviation 8 to 17 points) and of the order of 1 or 2 trials per subject.
+- The bins of 10 trials have unbalanced classes (true share 0.59 and 0.31), so their accuracies compare alignments on the same trials, not across bins.
+- The networks are trained once per task, with the alignment of the sources of section 10. They are not updated during the second session.
+- Only 2 distinct class sequences exist across the 9 second sessions: 8 subjects have the same sequence and 1 subject has another one (the first 12 trials are `LRRLRLRRLRLL` for 8 subjects). The bins of the first trials therefore rest on one or two class sequences, not on 9 independent orders. The bin accuracies of the trials 1-10 and 11-20 measure these sequences as much as the alignments.
+- The stretching power of the identity start is too large on the first trials. With the minimum of 2 earlier trials, the dispersion is estimated from very few distances around the mean of those trials. The median power of the `rotated` model is 0.71, 0.59, 0.57 and 0.53 on the trials 3 to 6 (counted from 1), against about 0.4 from trial 20 (0.38 to 0.45 for the medians of the later trials). The computation was not changed, because that would change the results. The rows `rotated` with `incremental_identity` and `forgetting_<w>_identity` use this power on the first trials.
+- The order of the events inside a run is the file order. The covariance file has no event time, so the task cannot check it. It was checked by hand on subject 1 only.
 
 ## Deviations from the notebooks
 
