@@ -29,6 +29,13 @@ from utilities.rank_one_checks import (
     verify_rank_one_counterfactual,
 )
 from utilities.rank_one_optimization import gradient_axis
+from utilities.rank_two import compare_rank_two_directions
+from utilities.rank_two_reporting import (
+    check_direction,
+    direction_table,
+    ratio_summary,
+    task_statistics,
+)
 from utilities.plotting import (
     plot_confusion_matrix,
     plot_diagonal_scatter,
@@ -256,6 +263,59 @@ class RankOneChecksTests(unittest.TestCase):
         self.assertEqual(len(table), 1)
         self.assertGreater(table.loc[0, "floor"], 0)
         self.assertGreater(table.loc[0, "gradient_rank1_floor_ratio"], 0)
+
+
+class RankTwoReportingTests(unittest.TestCase):
+    def setUp(self):
+        from pyriemann.classification import MDM
+
+        from utilities.counterfactual_protocol import collect_flip_trials
+        from utilities.counterfactuals import mdm_margin_gradient, search_target_on_ray
+
+        covariances, labels = two_class_covariances(n_per_class=40)
+        self.mdm = MDM(metric="riemann").fit(covariances, labels)
+        predicted = self.mdm.predict(covariances)
+        trials = np.flatnonzero(predicted == labels)[:4]
+        targets = [other_class(self.mdm.classes_, predicted[trial]) for trial in trials]
+
+        def gradient(C, target):
+            return mdm_margin_gradient(self.mdm, C, target)
+
+        self.flip = collect_flip_trials(covariances, trials, targets, centres_by_label(self.mdm), gradient)
+
+        def search(C, direction, target, budget):
+            return search_target_on_ray(self.mdm, C, direction, target, budget, grid_size=65, tolerance=1e-6)
+
+        rows = compare_rank_two_directions(
+            self.flip.matrices, self.flip.targets, self.flip.budgets, self.flip.gradients, search,
+            trial_indices=trials,
+        )
+        self.table = pd.DataFrame(rows)
+
+    def test_direction_table_lists_the_four_directions(self):
+        directions = [("gradient", "g", "tous"), ("first_axis", "a1", "1"), ("rank_two", "a12", "2")]
+        summary = direction_table(self.table, directions)
+        self.assertEqual(list(summary.index), ["g", "a1", "a12"])
+        self.assertAlmostEqual(summary.loc["a1", "distance / axe 1 (médiane)"], 1.0)
+
+    def test_ratio_summary_and_task_statistics(self):
+        summary = ratio_summary(self.table["rank_two_distance"], self.table["first_axis_distance"])
+        self.assertEqual(summary["n_defined"] + summary["n_undefined"], len(self.table))
+        self.assertLessEqual(summary["minimum"], summary["median"])
+        statistics = task_statistics(self.table)
+        self.assertEqual(statistics["essais"], len(self.table))
+
+    def test_check_direction_verifies_flipped_trials(self):
+        def predict(matrix):
+            return self.mdm.predict(matrix[None])[0]
+
+        result = check_direction(
+            self.table, self.flip.matrices, self.flip.targets, self.flip.gradients, "first_axis", predict,
+            expected_rank=1, tolerance=1e-6,
+        )
+        self.assertEqual(result["failed"], [])
+        self.assertEqual(result["n_independent_ok"], len(result["flipped"]))
+        self.assertLessEqual(result["max_rank"], 1)
 
 
 class PlottingTests(unittest.TestCase):
