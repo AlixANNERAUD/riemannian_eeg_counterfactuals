@@ -291,9 +291,20 @@ def first_session_mask_and_names(test_sessions, test_runs) -> tuple[np.ndarray, 
     return first, session_names
 
 
-def compute(data, test_subject: int, network_seed: int) -> list[dict]:
+def diagnostic_mean_distances(means, X_second) -> np.ndarray:
+    """Diagnostic only: AIRM distance of each mean used to the mean of the complete second session.
+
+    The mean of the complete second session contains the later trials. It is
+    never used to align a trial. It only fills the column
+    ``mean_distance_to_session_mean``.
+    """
     from pyriemann.geometry.distance import distance_riemann
 
+    complete_session_mean = riemannian_mean(X_second)
+    return np.array([distance_riemann(mean, complete_session_mean) for mean in means])
+
+
+def compute(data, test_subject: int, network_seed: int) -> list[dict]:
     from utilities.classification.mdm import evaluate_mdm
 
     covariances, labels, subjects = data["covariances"], data["labels"], data["subjects"]
@@ -312,7 +323,6 @@ def compute(data, test_subject: int, network_seed: int) -> list[dict]:
     # Statistics of the first session (labels allowed) and the models of job 10 and job 14.
     first_mean = riemannian_mean(X_first)
     first_power = stretch_power(whiten(X_first, first_mean))
-    second_mean = riemannian_mean(X_second)  # diagnostic only: distance of each mean used to it
     recentred_sources, stretched_sources, _ = align_sources(X_train, groups)
     aligned_first = align_domain(X_first, first_mean, first_power)
     rotated_sources, _ = rotate_sources(stretched_sources, y_train, groups, aligned_first, y_first)
@@ -349,7 +359,7 @@ def compute(data, test_subject: int, network_seed: int) -> list[dict]:
             if alignment.kind == "none":
                 mean_distances = np.full(count, np.nan)
             else:
-                mean_distances = np.array([distance_riemann(mean, second_mean) for mean in means])
+                mean_distances = diagnostic_mean_distances(means, X_second)
             for index in range(count):
                 rows.append({
                     "model_training": model,
