@@ -146,8 +146,10 @@ def counterfactual_row(C, found: dict, budget: float, channel_names, *, axis=Non
     ``pattern_<electrode>`` (normalised pattern ``v~``), ``raw_pattern_<electrode>``
     (``v``), ``filter_<electrode>`` (normalised filter ``w~``),
     ``random_pattern_<electrode>`` and ``random_raw_pattern_<electrode>``
-    (the same patterns for the random axis). Each pattern and filter has unit
-    norm and its largest absolute entry is positive.
+    (the same patterns for the random axis). Columns per coordinate of the
+    whitened space: ``whitened_axis_<k>`` (the axis ``u``) and
+    ``random_whitened_axis_<k>`` (the random axis). Each pattern, filter and
+    axis has unit norm and its largest absolute entry is positive.
     """
     rank_one = axis is not None
     row = {"success": bool(found["success"]), "budget": budget,
@@ -184,7 +186,15 @@ def counterfactual_row(C, found: dict, budget: float, channel_names, *, axis=Non
                                  normalised_pattern(C, random_axis) if has_random else None))
     row.update(electrode_columns("random_raw_pattern", channel_names,
                                  raw_pattern(C, random_axis) if has_random else None))
+    labels = axis_labels(len(C))
+    row.update(electrode_columns("whitened_axis", labels, fixed_sign(axis) if rank_one else None))
+    row.update(electrode_columns("random_whitened_axis", labels, fixed_sign(random_axis) if has_random else None))
     return row
+
+
+def axis_labels(n_channels: int) -> list[str]:
+    """Labels of the coordinates of a whitened axis (``01``, ``02``, ...): they are not electrodes."""
+    return [f"{index + 1:02d}" for index in range(n_channels)]
 
 
 def random_axis(seed: int, trial_index: int, n_channels: int) -> np.ndarray:

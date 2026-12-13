@@ -92,6 +92,7 @@ class ElectrodeMapTests(unittest.TestCase):
         self.assertTrue(np.isnan(row["riemannian_share_E0"]))
         self.assertTrue(np.isfinite(row["pattern_E0"]))
         self.assertTrue(np.isfinite(row["random_raw_pattern_E0"]))
+        np.testing.assert_allclose(abs(row["whitened_axis_01"]), abs(self.u[0]))
 
     def test_random_axis_is_the_first_random_direction_of_job_one(self):
         from utilities.counterfactuals import random_rank_one
@@ -155,7 +156,9 @@ class MdmJobTests(unittest.TestCase):
         self.assertEqual(set(patterns["source"]), {"method_1", "random", "method_1_raw", "random_raw"})
         self.assertTrue(((patterns["explained_share"] > 0) & (patterns["explained_share"] <= 1 + 1e-12)).all())
         agreement = tables["mdm_pattern_agreement.csv"]
-        self.assertEqual(set(agreement["comparison"]), {"splits", "subjects"})
+        self.assertEqual(set(agreement["comparison"]),
+                         {"splits", "subjects", "random_axis_same_trial", "random_axes_same_task"})
+        self.assertIn("method_1_axis", set(agreement["source"]))
 
 
 @unittest.skipUnless(HAS_TORCH, "PyTorch is not installed")

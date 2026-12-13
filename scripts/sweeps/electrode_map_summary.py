@@ -17,8 +17,14 @@ with ``<model>`` = ``mdm`` or ``spdnet``:
   the normalised pattern ``v~`` (sources ``method_1``, ``random``) and the
   raw pattern ``v`` (sources ``method_1_raw``, ``random_raw``);
 - ``<model>_pattern_agreement.csv``: ``|cos|`` between the leading patterns
-  of two splits, two network seeds or two subjects, and between the patterns
-  of the same trial with two network seeds;
+  of two splits, two network seeds or two subjects, between the patterns or
+  whitened axes of the same trial with two network seeds, and the baselines:
+  method 1 against the random axis of the same trial
+  (``random_axis_same_trial``) or against the leading pattern of the random
+  axes of the same task and class (``random_axes_same_task``). A pattern
+  ``C^1/2 u`` keeps the common mode of ``C``, so two unrelated patterns of a
+  trial already have a large ``|cos|``. The whitened axes ``u`` (source
+  ``method_1_axis``) do not have this bias;
 - ``<model>_electrode_maps_agreement.csv``: flip distances compared with the
   same trials of job 1 (MDM) or job 3 (SPDNet).
 
@@ -228,6 +234,29 @@ def pair_cosines(leading: pd.DataFrame, fixed) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def axis_names(trials: pd.DataFrame) -> list[str]:
+    """Labels of the whitened axis coordinates, in the order of the ``whitened_axis_<k>`` columns."""
+    prefix = "whitened_axis_"
+    return [column[len(prefix):] for column in trials.columns if column.startswith(prefix)]
+
+
+def same_trial_cosines(rank_one: pd.DataFrame, first: str, second: str, names) -> pd.DataFrame:
+    """``|cos|`` between two unit vectors of the same row (for example method 1 and the random axis)."""
+    cosines = np.abs(np.sum(electrode_matrix(rank_one, first, names) * electrode_matrix(rank_one, second, names),
+                            axis=1))
+    return pd.DataFrame({"subject": rank_one["subject"].to_numpy(), "target_name": rank_one["target_name"].to_numpy(),
+                         "abs_cosine": cosines})
+
+
+def leading_versus_random(rank_one: pd.DataFrame, keys, first: str, second: str, names) -> pd.DataFrame:
+    """``|cos|`` between the leading patterns of method 1 and of the random axes of the same task and class."""
+    method = task_leading_patterns(rank_one, keys, first, names)
+    random = task_leading_patterns(rank_one, keys, second, names)
+    joined = method.merge(random, on=[*keys, "target_name"], suffixes=("", "_random"))
+    cosines = [float(abs(a @ b)) for a, b in zip(joined["loading"], joined["loading_random"])]
+    return pd.DataFrame({"subject": joined["subject"], "target_name": joined["target_name"], "abs_cosine": cosines})
+
+
 def trial_seed_cosines(rank_one: pd.DataFrame, prefix: str, names) -> pd.DataFrame:
     """``|cos|`` between the patterns of the same trial with two network seeds (same split)."""
     rows = []
@@ -257,6 +286,19 @@ def summarise_agreement(trials: pd.DataFrame, model: str) -> pd.DataFrame:
             comparisons.append((source, "network_seeds",
                                 pair_cosines(leading, ["subject", "split_seed", "target_name"])))
             comparisons.append((source, "network_seeds_same_trial", trial_seed_cosines(rank_one, prefix, names)))
+    # Baselines: method 1 against the random axis of the same trial, or of the same task and class.
+    for source, random_source in (("method_1", "random"), ("method_1_raw", "random_raw")):
+        prefix, random_prefix = SOURCES[source], SOURCES[random_source]
+        comparisons.append((source, "random_axis_same_trial", same_trial_cosines(rank_one, prefix, random_prefix, names)))
+        comparisons.append((source, "random_axes_same_task",
+                            leading_versus_random(rank_one, keys, prefix, random_prefix, names)))
+    # The whitened axis u: no common mode of C, so two random axes give a small |cos|.
+    coordinates = axis_names(trials)
+    comparisons.append(("method_1_axis", "random_axis_same_trial",
+                        same_trial_cosines(rank_one, "whitened_axis", "random_whitened_axis", coordinates)))
+    if model == "spdnet":
+        comparisons.append(("method_1_axis", "network_seeds_same_trial",
+                            trial_seed_cosines(rank_one, "whitened_axis", coordinates)))
     rows = []
     for source, comparison, pairs in comparisons:
         if pairs.empty:
