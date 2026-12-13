@@ -470,6 +470,38 @@ Notations : X = C + a v vᵀ pour un contrefactuel de rang 1, avec a = e^(sr) �
 
 **Ce qui n'est pas montré** : que la méthode du papier de de Surrel et al. (variance riemannienne d'un jeu de données) a le même défaut que notre carte par contrefactuel : le principe est le même, la quantité est différente ; un test de signification contre les axes au hasard (comparaison descriptive, 9 sujets, paires non indépendantes entre tirages et graines) ; l'effet d'une autre normalisation du motif.
 
+### 8.18 Alignement entre sujets sans regarder le futur (septième lot)
+
+Question : le gain de l'alignement entre sujets (8.4, 8.9) vient-il de statistiques que l'on ne connaît pas en ligne ? Le recentrage et l'étirement de 8.9 utilisent la moyenne de **toute** la session 2, donc des essais enregistrés après l'essai classé. Ici, l'alignement de l'essai n de la session 2 n'utilise que les essais 1 à n − 1 de la session 2 (ordre chronologique : run, puis ordre des essais dans le run), et éventuellement la session 1. Aucune étiquette de la session 2. Détail : section 19 de `results/sweeps/README.md`, figure `figures/25-alignement-causal-entre-sujets.png`.
+
+Variantes :
+- **moyenne incrémentale** : l'essai n est recentré avec M_{n-1}, puis M_n = M_{n-1} #_{1/n} C_n (point à la fraction 1/n de la géodésique AIRM) ;
+- **oubli exponentiel** : même mise à jour avec un pas fixe w = 0,05 ou 0,1 ;
+- **bloc** : moyenne des N premiers essais (N = 5 à 40), évaluation sur les essais suivants ;
+- **Procrustes** : recentrage et étirement avec les mêmes statistiques passées, rotation apprise avec les étiquettes de la session 1 (session antérieure, donc légitime).
+
+Les sept lignes déjà publiées (8.4, 8.9) sont retrouvées exactement.
+
+Précision équilibrée sur la session 2, moyenne des 9 sujets (SPDNet / MDM). Écart apparié avec la version hors ligne : moyenne ± erreur type sur les 9 sujets.
+
+| Modèle | Hors ligne (toute la session 2) | Session 1 seulement | Incrémental | Écart apparié incrémental − hors ligne |
+|---|---|---|---|---|
+| Entre sujets, recentré | 72,4 / 71,5 | 68,1 / 65,9 | 72,8 / 71,0 | +0,4 ± 0,5 / −0,5 ± 0,7 |
+| Entre sujets, Procrustes | 77,9 / 78,2 | 73,4 / 71,4 | 78,0 / 78,3 | +0,1 ± 0,4 / +0,1 ± 0,4 |
+| Par sujet, recentré | 81,6 / 76,9 | 75,0 / 73,1 | 81,2 / 76,2 | −0,4 ± 0,4 / −0,6 ± 0,6 |
+
+- Sans alignement, le modèle entre sujets fait 66,0 / 59,8. Le recentrage incrémental apporte +6,8 et +11,2 points, contre +6,4 et +11,7 hors ligne.
+- Aucun écart incrémental − hors ligne ne se distingue de 0. Avec 9 sujets, la borne basse de l'intervalle à 95 % va de −0,7 à −2,1 points : **une perte de 2 points ne peut pas être exclue**. L'équivalence n'est pas testée.
+- L'oubli exponentiel ne se distingue ni de la moyenne incrémentale (SPDNet) ni de la version hors ligne (MDM : +1,0 à +1,4 point, 5 sujets sur 9 au-dessus).
+- Un départ à la moyenne de la session 1 ne fait pas mieux qu'un départ à l'identité.
+- Un bloc fixe de 40 essais fait moins bien que la moyenne incrémentale sur les essais 41 à 144. Une dérive des covariances pendant la session 2 l'expliquerait, mais la moyenne incrémentale utilise aussi plus d'essais : les deux causes ne sont pas séparées.
+- Les premiers essais ne sont pas classés moins bien. La moyenne incrémentale part loin de la moyenne de session (distance AIRM 2,70 sur les essais 1 à 10) et s'en approche vite (0,37 au-delà de l'essai 40).
+- À alignement égal et sans regarder le futur, le modèle par sujet bat le modèle entre sujets pour le SPDNet (81,2 contre 78,0), pas pour le MDM (76,2 contre 78,3).
+
+**Ce qui est montré** : le gain du recentrage entre sujets ne demande pas les essais futurs de la session de test ; une moyenne riemannienne incrémentale, sans étiquette, donne une précision que 9 sujets ne permettent pas de distinguer de la version hors ligne.
+
+**Ce qui n'est pas montré** : l'équivalence (une perte de 2 points ne peut pas être exclue) ; le comportement avec des classes en longues séries : les sessions sont équilibrées et mélangées dans chaque run, et 8 sujets sur 9 ont la même séquence de classes ; l'ordre des essais dans un run, pris dans l'ordre du fichier et vérifié à la main sur le sujet 1 seulement ; le rôle d'une dérive (fenêtre glissante de 40 essais non calculée). L'étirement est surestimé sur les essais 3 à 6, faute d'essais passés.
+
 ## 9. Ce qui est montré et ce qui ne l'est pas
 
 **Montré** :
