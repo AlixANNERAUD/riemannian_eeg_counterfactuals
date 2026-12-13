@@ -14,14 +14,14 @@ For each model (MDM, SPDNet), three PNG files with French titles:
 - the mean Riemannian map and the mean absolute power change of each
   direction, all subjects and target classes together.
 
-The electrode positions come from the ``standard_1005`` montage of MNE, the
-montage that MOABB gives to BNCI2014_001.
+The electrode positions come from the ``colin27_1005`` montage of MNE. It is
+the new name of ``standard_1005``, the montage that MOABB gives to
+BNCI2014_001, with the same positions.
 """
 
 from __future__ import annotations
 
 import argparse
-import warnings
 from pathlib import Path
 
 import numpy as np
@@ -59,10 +59,7 @@ def montage_info(names):
 
     mne.set_log_level("WARNING")
     info = mne.create_info(list(names), sfreq=250.0, ch_types="eeg")
-    with warnings.catch_warnings():
-        # MNE 1.13 renames this montage; the positions are the same.
-        warnings.simplefilter("ignore", FutureWarning)
-        info.set_montage("standard_1005")
+    info.set_montage("colin27_1005")
     return info
 
 
@@ -190,16 +187,16 @@ def main(arguments=None) -> None:
             "Contrefactuel X au premier basculement le long de l'axe le plus fort du gradient de la marge. "
             "On retire la ligne et la colonne de l'électrode c de C et de X\n"
             "(méthode de de Surrel et al., MLSP 2025). Moyenne sur les essais qui basculent dans le budget. "
-            "Pour un contrefactuel de rang 1, cette part ne dépend que du filtre w = C^-1/2 u.",
+            "Pour un contrefactuel de rang 1, cette part ne dépend que du filtre w = C^-1/2 u et de l'amplitude e^±r − 1.",
             options.output_directory / f"{number}-{model}-carte-riemannienne-par-sujet.png")
         subject_grid(
             electrodes, names, info, "pattern_energy_mean",
             f"{model_name}, méthode 1 (rang 1) : énergie moyenne du motif normalisé",
             "Énergie moyenne ṽᵢ² / Σ ṽ²",
-            "Motif v = C^1/2 u normalisé par électrode : ṽᵢ = vᵢ / √Cᵢᵢ. L'énergie ne dépend pas du signe de v. "
+            "Motif v = C^1/2 u normalisé par électrode : ṽᵢ = vᵢ / √Cᵢᵢ, puis ramené à une norme de 1. L'énergie ne dépend pas du signe de v. "
             "Dernier panneau de chaque bloc : même calcul pour un axe u tiré au hasard\n"
-            "par essai (tous les sujets). Le changement de puissance de l'électrode i vaut 10 log10(1 + (e^±r − 1) ṽᵢ²) "
-            "avec ‖u‖ = 1 : il suit le même classement.",
+            "par essai (tous les sujets). Le changement de puissance de l'électrode i vaut 10 log10(1 + (e^±r − 1) ṽᵢ²), avec ṽ avant la mise à la norme 1 "
+            "et ‖u‖ = 1 : il suit le même classement.",
             options.output_directory / f"{number + 1}-{model}-energie-du-motif-par-sujet.png",
             extra_column="random_pattern_energy_mean")
         direction_grid(electrodes, summary, names, info, model,
