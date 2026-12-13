@@ -14,9 +14,15 @@ import pandas as pd
 from pyriemann.classification import MDM
 
 from utilities.classification.mdm import mdm_prediction
-from utilities.classification.metrics import fold_scores_per_subject, score_split, scores_over_random_splits
+from utilities.classification.metrics import (
+    fold_scores_per_subject,
+    score_split,
+    scores_over_folds,
+    scores_over_random_splits,
+)
 from utilities.classification.spdnet import (
     SPDNetSettings,
+    encode_labels,
     fit_spdnet,
     predict_spdnet_labels,
     spdnet_prediction,
@@ -32,7 +38,7 @@ from utilities.counterfactuals import (
 from utilities.plotting import plot_confusion_matrix, plot_matrix_maps, plot_ratio_boxplot
 from utilities.rank_two import axis_profiles, check_direction, compare_rank_two_directions, reading_table
 from utilities.reporting import direction_summary, quantile, quantile_table
-from utilities.subject_data import load_all_subjects, load_subject_data
+from utilities.subject_data import load_all_subjects, load_subject_data, split_reference
 
 
 def random_spd_matrices(n_matrices, n_channels, seed, shift=0.0):
@@ -80,6 +86,14 @@ class SubjectDataTests(unittest.TestCase):
         self.assertEqual(data.info, "info")
         np.testing.assert_array_equal(data.labels, labels)
 
+    def test_split_reference_partitions_the_trials(self):
+        covariances, labels = two_class_covariances()
+        split = split_reference(covariances, labels, test_size=0.2, random_state=3)
+        np.testing.assert_array_equal(split.X_test, covariances[split.test_index])
+        np.testing.assert_array_equal(split.y_train, labels[split.train_index])
+        self.assertEqual(len(split.train_index) + len(split.test_index), len(labels))
+        self.assertEqual(len(np.intersect1d(split.train_index, split.test_index)), 0)
+
     def test_load_all_subjects_stacks_subjects_in_order(self):
         dataset = Mock()
         dataset.subject_list = [1, 2, 3]
@@ -110,6 +124,10 @@ class EvaluationTests(unittest.TestCase):
             score_split(always_left, self.covariances, self.labels, train, test, "balanced_accuracy"), 0.5
         )
 
+    def test_folds_give_one_score_per_fold(self):
+        scores = scores_over_folds(mdm_prediction, self.covariances, self.labels, n_folds=3, seed=42)
+        self.assertEqual(scores.shape, (3,))
+
     def test_random_splits_give_one_score_per_seed(self):
         scores = scores_over_random_splits(
             mdm_prediction, self.covariances, self.labels, n_splits=4, metric="accuracy"
@@ -129,6 +147,10 @@ class EvaluationTests(unittest.TestCase):
 
 
 class SPDNetProtocolTests(unittest.TestCase):
+    def test_encoding_matches_label_order(self):
+        codes = encode_labels(["right_hand", "left_hand", "right_hand"], ["left_hand", "right_hand"])
+        np.testing.assert_array_equal(codes, [1, 0, 1])
+
     @unittest.skipUnless(importlib.util.find_spec("spd_learn"), "SPDLearn is not installed")
     def test_fit_and_predict_return_class_names(self):
         covariances, labels = two_class_covariances(n_per_class=12, n_channels=4)
@@ -153,6 +175,11 @@ class CentreHelperTests(unittest.TestCase):
         by_code = centres_by_code(self.mdm, ["left_hand", "right_hand"])
         np.testing.assert_array_equal(by_code[0], by_label["left_hand"])
         np.testing.assert_array_equal(by_code[1], by_label["right_hand"])
+
+    def test_other_class_needs_two_classes(self):
+        self.assertEqual(other_class(["left_hand", "right_hand"], "left_hand"), "right_hand")
+        with self.assertRaises(ValueError):
+            other_class(["a", "b", "c"], "a")
 
     def test_distance_to_centre_is_the_airm_distance(self):
         from pyriemann.geometry.distance import distance_riemann
