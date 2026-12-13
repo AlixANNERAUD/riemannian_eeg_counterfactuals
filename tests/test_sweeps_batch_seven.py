@@ -164,6 +164,37 @@ class CausalAlignmentTaskTests(unittest.TestCase):
         for column in ("spdnet_prediction", "mdm_prediction", "stretch_power"):
             np.testing.assert_array_equal(rows.loc[early, column], changed_rows.loc[early, column], err_msg=column)
 
+    def test_statistics_of_trial_n_ignore_trial_n_and_the_later_trials(self):
+        """The mean and power used for trial n must not depend on trial n itself (no lookahead of one step)."""
+        from scripts.sweeps.leave_one_subject_out_recentred import riemannian_mean, whiten
+        from scripts.sweeps.procrustes_alignment import stretch_power
+
+        data = synthetic_data()
+        covariances = data["covariances"]
+        first_trials = covariances[(data["subjects"] == TEST_SUBJECT) & (data["sessions"] == "0train")]
+        second = covariances[second_session_positions(data)]
+        first_mean = riemannian_mean(first_trials)
+        first_power = stretch_power(whiten(first_trials, first_mean))
+        for trial in (20, 21, 47):
+            changed = second.copy()
+            changed[trial:] = 5.0 * changed[trial:] + np.eye(changed.shape[1])
+            for alignment in job.alignments():
+                if not alignment.is_causal() or alignment.block_size > trial:
+                    continue
+                for stretching in (False, True):
+                    label = f"{alignment.name} trial {trial} stretching {stretching}"
+                    _, means, powers = job.aligned_second_session(
+                        alignment, first_trials, second, first_mean, first_power, stretching)
+                    _, changed_means, changed_powers = job.aligned_second_session(
+                        alignment, first_trials, changed, first_mean, first_power, stretching)
+                    np.testing.assert_array_equal(means[:trial + 1], changed_means[:trial + 1], err_msg=label)
+                    np.testing.assert_array_equal(powers[:trial + 1], changed_powers[:trial + 1], err_msg=label)
+        # The check has power: the offline alignment uses all trials, so it changes.
+        offline = next(alignment for alignment in job.alignments() if not alignment.is_causal())
+        _, means, _ = job.aligned_second_session(offline, first_trials, second, first_mean, first_power, False)
+        _, changed_means, _ = job.aligned_second_session(offline, first_trials, changed, first_mean, first_power, False)
+        self.assertFalse(np.allclose(means[:trial + 1], changed_means[:trial + 1]))
+
     def test_labels_of_the_second_session_do_not_change_alignments_or_predictions(self):
         data = synthetic_data()
         shuffled = dict(data, labels=shuffle_second_session_labels(data, TEST_SUBJECT))
