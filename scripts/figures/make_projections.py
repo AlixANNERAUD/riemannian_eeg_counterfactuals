@@ -17,7 +17,7 @@ from moabb.datasets import BNCI2014_001
 from pyriemann.classification import MDM
 from pyriemann.geometry.base import expm, sqrtm
 from pyriemann.geometry.mean import mean_riemann
-from pyriemann.utils.tangentspace import tangent_space
+from pyriemann.geometry.tangentspace import tangent_space
 from sklearn.decomposition import PCA
 from sklearn.preprocessing import LabelEncoder
 from command_line import REPOSITORY, parse_output_directory
@@ -27,7 +27,7 @@ sys.path.insert(0, str(REPOSITORY))
 warnings.filterwarnings("ignore")
 mne.set_log_level("WARNING")
 
-from utilities.classification.spdnet import build_spdnet, predict_spdnet, train_spdnet
+from utilities.classification.spdnet import build_spdnet, train_spdnet
 from utilities.counterfactuals import (
     dominant_rank_one, mdm_margin, mdm_margin_gradient, search_target_on_ray, tangent_ray, whitened_log,
 )
@@ -255,7 +255,7 @@ axis = slice_figure(
     "12-coupe-mdm-autour-d-un-essai.png",
     "Plan exact passant par l'essai, contenant l'axe de rang 1 (horizontal) et le chemin vers le centre opposé. "
     "Unités : distance AIRM.\nLigne noire : frontière de décision. Croix : premier basculement. "
-    "Le centre opposé est sur le chemin pointillé, à la distance du budget.",
+    "Le centre opposé est sur le chemin en tirets, à la distance du budget.",
     extent,
     ("Axe principal du gradient (distance AIRM)", "Direction perpendiculaire, vers le centre opposé"),
     [(tuple(budget * np.array(reference_coordinates)), "centre " + CLASS_NAMES[example_target])])
@@ -264,7 +264,6 @@ axis = slice_figure(
 encoder = LabelEncoder().fit(y_train)
 spdnet = build_spdnet(input_dim=X_train.shape[1], n_outputs=2, seed=SPDNET_SEED)
 spdnet, _, seconds = train_spdnet(spdnet, X_train, encoder.transform(y_train), seed=SPDNET_SEED, device="cpu")
-predict_spdnet(spdnet, X_test, device="cpu")
 network = freeze_spdnet_float64(spdnet)
 network_prediction = spdnet_logits(network, X_test).argmax(axis=1)
 print("SPDNet accuracy", (network_prediction == encoder.transform(y_test)).mean(), "training seconds", seconds)
