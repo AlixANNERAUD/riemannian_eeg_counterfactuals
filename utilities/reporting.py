@@ -6,12 +6,13 @@ import pandas as pd
 from utilities.rank_two import normalised_profiles, top_electrodes
 
 
-def quantile_table(columns: dict, decimals: int = 3) -> pd.DataFrame:
+def quantile_table(columns: dict, decimals: int | None = None) -> pd.DataFrame:
     """Median, quartiles, minimum and maximum of several series.
 
     `columns` maps a name to a `pandas.Series`. The result has one row per
     name. Missing values are ignored. An infinite value (a failed search)
-    counts as the largest value.
+    counts as the largest value. With `decimals=None`, the values keep their
+    full precision: format them with `DataFrame.style.format`.
     """
     rows = {}
     for name, series in columns.items():
@@ -22,7 +23,10 @@ def quantile_table(columns: dict, decimals: int = 3) -> pd.DataFrame:
             "min": series.min(),
             "max": series.max(),
         }
-    return pd.DataFrame(rows).T.round(decimals)
+    table = pd.DataFrame(rows).T
+    if decimals is None:
+        return table
+    return table.round(decimals)
 
 
 def direction_summary(
