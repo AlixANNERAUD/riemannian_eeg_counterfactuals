@@ -1,0 +1,100 @@
+"""Figures that several notebooks draw: matrices, confusion matrix, ratios and bar plots."""
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import seaborn as sns
+from sklearn.metrics import ConfusionMatrixDisplay
+
+from utilities.rank_two import normalised_profiles
+
+
+def plot_matrix_maps(matrices: dict, channel_names, colorbar_label: str, *, panel_size=(6.5, 6), title=None):
+    """Draw several electrode-by-electrode matrices side by side on one colour scale.
+
+    `matrices` maps a panel title to a square matrix. The colour scale is
+    symmetric around zero and the same for every panel. Only the last panel
+    has a colour bar.
+    """
+    limit = max(np.abs(matrix).max() for matrix in matrices.values())
+    n_panels = len(matrices)
+    fig, axes = plt.subplots(
+        1, n_panels, figsize=(panel_size[0] * n_panels, panel_size[1]), constrained_layout=True
+    )
+    axes = np.atleast_1d(axes)
+    for position, (ax, (name, matrix)) in enumerate(zip(axes, matrices.items())):
+        sns.heatmap(
+            matrix, cmap="RdBu_r", vmin=-limit, vmax=limit, square=True,
+            xticklabels=channel_names, yticklabels=channel_names, ax=ax,
+            cbar=position == n_panels - 1, cbar_kws={"label": colorbar_label},
+        )
+        ax.set_title(name, fontsize=10)
+        ax.tick_params(axis="x", rotation=90)
+    if title is not None:
+        fig.suptitle(title)
+    return fig, axes
+
+
+def plot_confusion_matrix(y_true, y_pred, labels, ax=None, title=None):
+    """Draw the confusion matrix (row: true class, column: predicted class) with its counts."""
+    if ax is None:
+        _, ax = plt.subplots(figsize=(4.5, 4), constrained_layout=True)
+    display = ConfusionMatrixDisplay.from_predictions(
+        y_true, y_pred, labels=labels, ax=ax, colorbar=False, cmap="Blues"
+    )
+    ax.grid(False)
+    ax.set_xlabel("Classe prédite")
+    ax.set_ylabel("Vraie classe")
+    if title is not None:
+        ax.set_title(title)
+    return display
+
+
+def plot_diagonal_scatter(data, x, y, ax, *, hue=None, upper=None, **scatter_arguments):
+    """Scatter plot with the dashed line y = x. A point under the line has a smaller y than x."""
+    sns.scatterplot(data=data, x=x, y=y, hue=hue, ax=ax, **scatter_arguments)
+    if upper is None:
+        upper = data[[x, y]].max().max() * 1.05
+    ax.plot([0, upper], [0, upper], "k--", linewidth=0.8)
+
+
+def plot_ratio_boxplot(ratios: dict, ax, ylabel: str, title: str):
+    """Box plot of ratios on a logarithmic axis, with the line ratio = 1.
+
+    `ratios` maps a name to a `pandas.Series`. Missing values are dropped and
+    the number of ratios that remain is written under each name.
+    """
+    frames = []
+    for name, series in ratios.items():
+        kept = series.dropna()
+        label = f"{name}\nn={len(kept)}"
+        frames.append(pd.DataFrame({"method": label, "ratio": kept.to_numpy()}))
+    frame = pd.concat(frames, ignore_index=True)
+    sns.boxplot(data=frame, x="method", y="ratio", ax=ax)
+    ax.set_yscale("log")
+    ax.axhline(1, color="black", linestyle="--", linewidth=0.8)
+    ax.set(xlabel="", ylabel=ylabel, title=title)
+
+
+def plot_pattern_filter_bars(C, axes: dict, channel_names, *, figsize=(13, 7)):
+    """Bar plots of the pattern `v` and of the filter `w` of several axes, for one trial.
+
+    `axes` maps a name to a unit axis `u` (whitened coordinates of the trial
+    `C`). The top panel shows the pattern `v = C^1/2 u`. The bottom panel shows
+    the filter `w = C^-1/2 u`. Each profile is normalised: its sum is 1.
+    """
+    rows = []
+    for axis_name, u in axes.items():
+        pattern_profile, filter_profile = normalised_profiles(C, u)
+        for vector_name, profile in (("motif v", pattern_profile), ("filtre w", filter_profile)):
+            for electrode, weight in zip(channel_names, profile):
+                row = {"électrode": electrode, "axe": axis_name, "vecteur": vector_name, "poids": weight}
+                rows.append(row)
+    frame = pd.DataFrame(rows)
+    fig, panels = plt.subplots(2, 1, figsize=figsize, constrained_layout=True, sharex=True)
+    for ax, vector_name in zip(panels, ("motif v", "filtre w")):
+        subset = frame.loc[frame["vecteur"] == vector_name]
+        sns.barplot(data=subset, x="électrode", y="poids", hue="axe", errorbar=None, ax=ax)
+        ax.set(xlabel="", ylabel="Poids normalisé", title=vector_name)
+    panels[1].tick_params(axis="x", rotation=90)
+    return fig

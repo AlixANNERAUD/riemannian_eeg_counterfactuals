@@ -28,9 +28,10 @@ function that finds the first flip on a ray.
 from __future__ import annotations
 
 import numpy as np
+import pandas as pd
 from pyriemann.geometry.distance import distance_riemann
 
-from utilities.counterfactuals import _spd, pattern_and_filter
+from utilities.counterfactuals import _spd, pattern_and_filter, tangent_ray
 
 RANK_TWO_DIRECTIONS = ("gradient", "first_axis", "second_axis", "rank_two")
 _COMPUTATION_ERRORS = (ValueError, np.linalg.LinAlgError, FloatingPointError, RuntimeError)
@@ -271,6 +272,42 @@ def top_electrodes(profile, channel_names, count: int = 4) -> tuple[list, float]
     return [channel_names[i] for i in order], float(profile[order].sum())
 
 
+def axis_profiles(C, axes: dict) -> dict:
+    """Pattern profile and filter profile of each axis.
+
+    `axes` maps a name to `(eigenvalue, axis)`. The result maps the same name
+    to `(eigenvalue, pattern_profile, filter_profile)`. A profile has one
+    non-negative weight per electrode and its sum is 1.
+    """
+    profiles = {}
+    for name, (eigenvalue, axis) in axes.items():
+        pattern_profile, filter_profile = normalised_profiles(C, axis)
+        profiles[name] = (eigenvalue, pattern_profile, filter_profile)
+    return profiles
+
+
+def reading_table(profiles: dict, channel_names, count: int = 4) -> pd.DataFrame:
+    """Heaviest electrodes of the pattern and of the filter of each axis.
+
+    `profiles` is the result of `axis_profiles`. The column `puissance` tells
+    whether the power of the virtual signal rises or falls (sign of the
+    eigenvalue of the axis).
+    """
+    rows = []
+    for name, (eigenvalue, pattern_profile, filter_profile) in profiles.items():
+        power = "augmente" if eigenvalue > 0 else "diminue"
+        for kind, profile in (("motif", pattern_profile), ("filtre", filter_profile)):
+            names, share = top_electrodes(profile, channel_names, count)
+            rows.append({
+                "axe": name,
+                "puissance": power,
+                "vecteur": kind,
+                "électrodes principales": ", ".join(names),
+                "poids (%)": round(100 * share),
+            })
+    return pd.DataFrame(rows).set_index(["axe", "vecteur"])
+
+
 # ---------------------------------------------------------------------------
 # 5. Checks of a counterfactual
 # ---------------------------------------------------------------------------
@@ -321,3 +358,57 @@ def verify_counterfactual(
     result["passed"] = bool(result["spd"] and result["flipped"] and result["rank_ok"]
                             and result["within_budget"] and result["distance_ok"])
     return result
+
+
+def check_direction(
+    table, matrices, targets, gradients, name, predict_function, *, expected_rank: int, tolerance: float
+) -> dict:
+    """Rebuild and verify every counterfactual of one direction (see `verify_counterfactual`).
+
+    `table` is the `DataFrame` of `compare_rank_two_directions`. A counterfactual
+    is rebuilt on the ray of the direction `name`, at the distance found by the
+    search. The result has the keys `flipped` (positions of the trials that
+    flip), `rebuilt` (their counterfactual matrices), `n_independent_ok` (SPD,
+    rank, budget and distance checks), `n_same_path_ok` (prediction check, which
+    follows the path of the search), `max_rank`, `max_distance_gap`, `failed`
+    (indices of the trials that fail a check) and `margins` (final margins).
+    """
+    flipped = np.flatnonzero(table[f"{name}_success"].to_numpy())
+    distances = table[f"{name}_distance"].to_numpy()
+    budgets = table["budget"].to_numpy()
+    trial_ids = table["trial_index"].to_numpy()
+    rebuilt = []
+    n_independent_ok = 0
+    n_same_path_ok = 0
+    max_rank = 0
+    max_distance_gap = 0.0
+    failed = []
+    for position in flipped:
+        reported_distance = float(distances[position])
+        directions, _ = rank_two_directions(gradients[position])
+        counterfactual = tangent_ray(matrices[position], directions[name], reported_distance)
+        rebuilt.append(counterfactual)
+        result = verify_counterfactual(
+            matrices[position], counterfactual, targets[position], predict_function,
+            budget=float(budgets[position]), expected_rank=expected_rank,
+            reported_distance=reported_distance, tolerance=tolerance,
+        )
+        independent_checks = [
+            result["spd"], result["rank_ok"], result["within_budget"], result["distance_ok"],
+        ]
+        n_independent_ok += int(all(independent_checks))
+        n_same_path_ok += int(result["flipped"])
+        max_rank = max(max_rank, result["change_rank"])
+        max_distance_gap = max(max_distance_gap, abs(result["airm_distance"] - reported_distance))
+        if not result["passed"]:
+            failed.append(int(trial_ids[position]))
+    return {
+        "flipped": flipped,
+        "rebuilt": rebuilt,
+        "n_independent_ok": n_independent_ok,
+        "n_same_path_ok": n_same_path_ok,
+        "max_rank": max_rank,
+        "max_distance_gap": max_distance_gap,
+        "failed": failed,
+        "margins": table[f"{name}_margin"].to_numpy()[flipped],
+    }

@@ -32,6 +32,7 @@ import numpy as np
 import pandas as pd
 
 from scripts.sweeps import causal_alignment_summary, electrode_map_summary, minimal_rank_summary, tasks
+from utilities.reporting import quantile
 
 MDM_DIRECTIONS = ("reference", "dominant", "dominant_flipped", "gradient", "gradient_rank1", "random")
 SPDNET_DIRECTIONS = ("reference", "gradient", "gradient_rank1", "gradient_rank1_flipped", "random")
@@ -98,24 +99,6 @@ def both_success_ratio(distance: pd.Series, reference: pd.Series) -> pd.Series:
     reference = reference.astype(float)
     both = np.isfinite(distance) & np.isfinite(reference)
     return distance[both] / reference[both]
-
-
-def quantile(values, fraction: float) -> float:
-    """Linear-interpolation quantile that accepts ``inf`` values.
-
-    `np.quantile` returns NaN when it interpolates next to an infinite value
-    (it multiplies ``inf`` by a zero weight). Here an exact position returns
-    its value, and an interpolation toward ``inf`` returns ``inf``.
-    """
-    ordered = np.sort(np.asarray(values, dtype=float))
-    if ordered.size == 0 or np.isnan(ordered).any():
-        return np.nan
-    position = fraction * (ordered.size - 1)
-    lower, upper = int(np.floor(position)), int(np.ceil(position))
-    if lower == upper or ordered[lower] == ordered[upper]:
-        return float(ordered[lower])
-    weight = position - lower
-    return float(ordered[lower] + weight * (ordered[upper] - ordered[lower]))
 
 
 def quantiles(values: pd.Series, prefix: str) -> dict:

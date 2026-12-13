@@ -40,3 +40,13 @@ def evaluate_mdm(
     model.fit(train, labels)
     fit_seconds = time.perf_counter() - start
     return model, model.predict(test), fit_seconds
+
+
+def mdm_prediction(X_train, y_train, X_test) -> np.ndarray:
+    """Prediction function of the MDM: train a new model and predict the test trials.
+
+    A prediction function has the signature `predict(X_train, y_train, X_test)`.
+    The functions of `utilities/classification/metrics.py` call it once per split.
+    """
+    _, predicted, _ = evaluate_mdm(X_train, y_train, X_test)
+    return predicted
