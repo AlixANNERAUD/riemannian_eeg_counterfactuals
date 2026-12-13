@@ -18,7 +18,14 @@ TRIALS_PER_SESSION = 48
 
 
 def synthetic_data():
-    return shifted_subjects(trials_per_session=TRIALS_PER_SESSION)
+    """Three subjects; each session has 4 runs of 12 trials, in increasing run order."""
+    data = shifted_subjects(trials_per_session=TRIALS_PER_SESSION)
+    runs = np.empty(len(data["labels"]), dtype=object)
+    for subject in np.unique(data["subjects"]):
+        for session in np.unique(data["sessions"]):
+            positions = np.flatnonzero((data["subjects"] == subject) & (data["sessions"] == session))
+            runs[positions] = [str(number * 4 // len(positions)) for number in range(len(positions))]
+    return dict(data, runs=runs.astype(str))
 
 
 def run_job(data, calls=None):
@@ -215,6 +222,28 @@ class CausalAlignmentTaskTests(unittest.TestCase):
         runs[positions[:10]] = "1"
         with self.assertRaises(ValueError):
             run_job(dict(data, runs=runs))
+
+    def test_missing_runs_are_rejected(self):
+        data = synthetic_data()
+        del data["runs"]
+        with self.assertRaisesRegex(ValueError, "runs"):
+            run_job(data)
+
+    def test_session_names_must_be_exactly_the_two_expected_names(self):
+        data = synthetic_data()
+        renamed = np.where(data["sessions"] == "1test", "2test", data["sessions"])
+        with self.assertRaisesRegex(ValueError, "expected the sessions"):
+            run_job(dict(data, sessions=renamed))
+        three = data["sessions"].copy()
+        three[second_session_positions(data)[:5]] = "2extra"
+        with self.assertRaisesRegex(ValueError, "expected the sessions"):
+            run_job(dict(data, sessions=three))
+
+    def test_session_masks_and_names(self):
+        sessions = np.array(["0train", "0train", "1test", "1test"])
+        first, names = job.first_session_mask_and_names(sessions, np.array(["0", "1", "0", "1"]))
+        np.testing.assert_array_equal(first, [True, True, False, False])
+        self.assertEqual(list(names), ["0train", "1test"])
 
     def test_reference_alignments_repeat_jobs_ten_and_fourteen(self):
         from scripts.sweeps import procrustes_alignment, within_subject_recentred

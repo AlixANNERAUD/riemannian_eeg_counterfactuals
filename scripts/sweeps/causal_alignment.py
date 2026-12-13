@@ -17,7 +17,11 @@ only:
 No label of the second session is used. The trial order is the order of
 the covariance file: MOABB gives the runs of a session in increasing order
 ("0" to "5") and the trials of a run in increasing time of their event. The
-task checks that the run numbers do not decrease.
+task checks that the session names are exactly ``0train`` and ``1test``,
+that the file has a ``runs`` array and that the run numbers of the second
+session do not decrease. It cannot check the order of the events inside a
+run, because the covariance file has no event time. That order is the file
+order, and it was checked by hand on subject 1 only.
 
 Same sources, models, seeds and settings as job 10. One task trains five
 pairs of models (SPDNet and MDM) for one left-out subject and one network
@@ -256,16 +260,25 @@ def aligned_second_session(alignment: Alignment, X_first, X_second, first_mean, 
     return aligned, means, np.full(count, power if stretching else np.nan)
 
 
-def chronological_second_session(test_sessions, test_runs) -> tuple[np.ndarray, np.ndarray]:
-    """Masks of the first and second session; checks that the runs of the second session do not decrease."""
+EXPECTED_SESSIONS = ("0train", "1test")
+
+
+def first_session_mask_and_names(test_sessions, test_runs) -> tuple[np.ndarray, np.ndarray]:
+    """Mask of the first session and the session names; checks the sessions and the run order.
+
+    The session names must be exactly `EXPECTED_SESSIONS`, and the runs of
+    the second session must not decrease. A missing ``test_runs`` is an
+    error. The order of the events inside a run cannot be checked.
+    """
+    if test_runs is None:
+        raise ValueError("the covariance file has no 'runs' array, so the trial order cannot be checked")
     session_names = np.unique(test_sessions)
-    if len(session_names) != 2:
-        raise ValueError(f"expected 2 sessions, found {list(session_names)}")
+    if tuple(str(name) for name in session_names) != EXPECTED_SESSIONS:
+        raise ValueError(f"expected the sessions {list(EXPECTED_SESSIONS)}, found {list(session_names)}")
     first = test_sessions == session_names[0]
-    if test_runs is not None:
-        runs = np.asarray(test_runs[~first]).astype(int)
-        if np.any(np.diff(runs) < 0):
-            raise ValueError("the trials of the second session are not in run order")
+    runs = np.asarray(test_runs[~first]).astype(int)
+    if np.any(np.diff(runs) < 0):
+        raise ValueError("the trials of the second session are not in run order")
     return first, session_names
 
 
@@ -281,10 +294,10 @@ def compute(data, test_subject: int, network_seed: int) -> list[dict]:
     X_train, y_train, groups = covariances[train_mask], labels[train_mask], subjects[train_mask]
     X_test, y_test = covariances[~train_mask], labels[~train_mask]
     test_runs = data["runs"][~train_mask] if "runs" in data else None
-    first, session_names = chronological_second_session(data["sessions"][~train_mask], test_runs)
+    first, session_names = first_session_mask_and_names(data["sessions"][~train_mask], test_runs)
     X_first, y_first = X_test[first], y_test[first]
     X_second, y_second = X_test[~first], y_test[~first]
-    second_runs = test_runs[~first] if test_runs is not None else np.full(len(X_second), "")
+    second_runs = test_runs[~first]
     count = len(X_second)
 
     # Statistics of the first session (labels allowed) and the models of job 10 and job 14.
