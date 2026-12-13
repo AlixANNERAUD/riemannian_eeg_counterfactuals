@@ -14,8 +14,9 @@ Riemannian electrode map (method of de Surrel, Venot, Corsi and Yger, MLSP
 2025): for each electrode ``c``, ``C^(-c)`` and ``X^(-c)`` are ``C`` and ``X``
 without row and column ``c``. A principal submatrix of an SPD matrix is SPD.
 The share of electrode ``c`` is ``1 - delta(C^(-c), X^(-c)) / delta(C, X)``.
-It is in [0, 1]: the generalised eigenvalues of the smaller pair interlace
-those of the full pair, so the distance cannot increase.
+It is in [0, 1]: a principal submatrix is a contraction for the AIRM
+distance, so the distance cannot increase. For a rank-one change the closed
+form below shows it directly.
 
 Closed form for a rank-one counterfactual. ``X^(-c) = C^(-c) + a v_(-c) v_(-c)^T``
 has one generalised eigenvalue ``1 + a q_c`` (the others are 1), with
