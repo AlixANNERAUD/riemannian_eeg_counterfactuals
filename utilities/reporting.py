@@ -3,8 +3,6 @@
 import numpy as np
 import pandas as pd
 
-from utilities.rank_two import normalised_profiles, top_electrodes
-
 
 def quantile(values, fraction: float) -> float:
     """Linear-interpolation quantile that accepts ``inf`` values.
@@ -84,39 +82,3 @@ def direction_summary(
         row[ratio_label] = round(ratio.median(), 3)
         rows.append(row)
     return pd.DataFrame(rows).set_index("direction")
-
-
-def axis_profiles(C, axes: dict) -> dict:
-    """Pattern profile and filter profile of each axis.
-
-    `axes` maps a name to `(eigenvalue, axis)`. The result maps the same name
-    to `(eigenvalue, pattern_profile, filter_profile)`. A profile has one
-    non-negative weight per electrode and its sum is 1.
-    """
-    profiles = {}
-    for name, (eigenvalue, axis) in axes.items():
-        pattern_profile, filter_profile = normalised_profiles(C, axis)
-        profiles[name] = (eigenvalue, pattern_profile, filter_profile)
-    return profiles
-
-
-def reading_table(profiles: dict, channel_names, count: int = 4) -> pd.DataFrame:
-    """Heaviest electrodes of the pattern and of the filter of each axis.
-
-    `profiles` is the result of `axis_profiles`. The column `puissance` tells
-    whether the power of the virtual signal rises or falls (sign of the
-    eigenvalue of the axis).
-    """
-    rows = []
-    for name, (eigenvalue, pattern_profile, filter_profile) in profiles.items():
-        power = "augmente" if eigenvalue > 0 else "diminue"
-        for kind, profile in (("motif", pattern_profile), ("filtre", filter_profile)):
-            names, share = top_electrodes(profile, channel_names, count)
-            rows.append({
-                "axe": name,
-                "puissance": power,
-                "vecteur": kind,
-                "électrodes principales": ", ".join(names),
-                "poids (%)": round(100 * share),
-            })
-    return pd.DataFrame(rows).set_index(["axe", "vecteur"])

@@ -28,6 +28,7 @@ function that finds the first flip on a ray.
 from __future__ import annotations
 
 import numpy as np
+import pandas as pd
 from pyriemann.geometry.distance import distance_riemann
 
 from utilities.counterfactuals import _spd, pattern_and_filter, tangent_ray
@@ -275,6 +276,42 @@ def top_electrodes(profile, channel_names, count: int = 4) -> tuple[list, float]
 # 5. Checks of a counterfactual
 # ---------------------------------------------------------------------------
 
+def axis_profiles(C, axes: dict) -> dict:
+    """Pattern profile and filter profile of each axis.
+
+    `axes` maps a name to `(eigenvalue, axis)`. The result maps the same name
+    to `(eigenvalue, pattern_profile, filter_profile)`. A profile has one
+    non-negative weight per electrode and its sum is 1.
+    """
+    profiles = {}
+    for name, (eigenvalue, axis) in axes.items():
+        pattern_profile, filter_profile = normalised_profiles(C, axis)
+        profiles[name] = (eigenvalue, pattern_profile, filter_profile)
+    return profiles
+
+
+def reading_table(profiles: dict, channel_names, count: int = 4) -> pd.DataFrame:
+    """Heaviest electrodes of the pattern and of the filter of each axis.
+
+    `profiles` is the result of `axis_profiles`. The column `puissance` tells
+    whether the power of the virtual signal rises or falls (sign of the
+    eigenvalue of the axis).
+    """
+    rows = []
+    for name, (eigenvalue, pattern_profile, filter_profile) in profiles.items():
+        power = "augmente" if eigenvalue > 0 else "diminue"
+        for kind, profile in (("motif", pattern_profile), ("filtre", filter_profile)):
+            names, share = top_electrodes(profile, channel_names, count)
+            rows.append({
+                "axe": name,
+                "puissance": power,
+                "vecteur": kind,
+                "électrodes principales": ", ".join(names),
+                "poids (%)": round(100 * share),
+            })
+    return pd.DataFrame(rows).set_index(["axe", "vecteur"])
+
+
 def verify_counterfactual(
     C, counterfactual, target, predict_function, *, budget: float, expected_rank: int,
     reported_distance: float, tolerance: float = 1e-6,
@@ -356,7 +393,9 @@ def check_direction(
             budget=float(budgets[position]), expected_rank=expected_rank,
             reported_distance=reported_distance, tolerance=tolerance,
         )
-        independent_checks = [result["spd"], result["rank_ok"], result["within_budget"], result["distance_ok"]]
+        independent_checks = [
+            result["spd"], result["rank_ok"], result["within_budget"], result["distance_ok"],
+        ]
         n_independent_ok += int(all(independent_checks))
         n_same_path_ok += int(result["flipped"])
         max_rank = max(max_rank, result["change_rank"])
