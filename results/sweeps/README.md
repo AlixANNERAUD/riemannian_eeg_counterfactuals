@@ -985,6 +985,9 @@ The mean distance of the incremental mean (identity start) to the mean of the co
 - 13 alignments are compared on the same 9 subjects. The best row of a column is a maximum over several variants, and the differences between causal variants (about 1 point) are smaller than the spread over subjects (standard deviation 8 to 17 points) and of the order of 1 or 2 trials per subject.
 - The bins of 10 trials have unbalanced classes (true share 0.59 and 0.31), so their accuracies compare alignments on the same trials, not across bins.
 - The networks are trained once per task, with the alignment of the sources of section 10. They are not updated during the second session.
+- Only 2 distinct class sequences exist across the 9 second sessions: 8 subjects have the same sequence and 1 subject has another one (the first 12 trials are `LRRLRLRRLRLL` for 8 subjects). The bins of the first trials therefore rest on one or two class sequences, not on 9 independent orders. The bin accuracies of the trials 1-10 and 11-20 measure these sequences as much as the alignments.
+- The stretching power of the identity start is too large on the first trials. With the minimum of 2 earlier trials, the dispersion is estimated from very few distances around the mean of those trials. The median power of the `rotated` model is 0.71, 0.59, 0.57 and 0.53 on the trials 3 to 6, against about 0.4 from trial 20 (0.38 to 0.45 for the medians of the later trials). The computation was not changed, because that would change the results. The rows `rotated` with `incremental_identity` and `forgetting_<w>_identity` use this power on the first trials.
+- The order of the events inside a run is the file order. The covariance file has no event time, so the task cannot check it. It was checked by hand on subject 1 only.
 
 ## Deviations from the notebooks
 
