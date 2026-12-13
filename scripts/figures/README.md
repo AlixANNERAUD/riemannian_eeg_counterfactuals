@@ -37,9 +37,9 @@ Run the scripts one at a time on a machine with little memory.
 | `04-plafond-thompson-par-sujet.png` | `make_figures.py` | Thompson distance between the class centres of each subject. It limits the margin of a rank-one change. |
 | `05-entre-sujets-alignement.png` | `make_figures.py` | Accuracy between subjects, with and without alignment. |
 | `06-spdnet-rang2-contre-rang1.png` | `make_figures.py` | SPDNet: flip distance of the rank-two change compared with the rank-one change. |
-| `07-notebook05-essai-exemple.png` | `make_figures.py` | MDM: decision margin along two rays for trial 8 of subject 1. Image copied from the saved output of notebook 05. |
+| `07-notebook05-essai-exemple.png` | `make_figures.py` | MDM: decision margin along two rays for trial 0 of the test set of subject 1. Image copied from the saved output of notebook 05. |
 | `08-notebook05-filtre-et-motif.png` | `make_figures.py` | MDM: covariance change M − C (µV²) of three candidate counterfactuals. Image copied from notebook 05. The file name is kept for compatibility. |
-| `09-notebook05-filtre-et-motif-suite.png` | `make_figures.py` | MDM: pattern v and filter w of the rank-one change (bar chart). Second image of the same cell of notebook 05. |
+| `09-notebook05-filtre-et-motif-suite.png` | `make_figures.py` | MDM: pattern v and filter w of the rank-one change, drawn as scalp maps. Second image of the same cell of notebook 05. |
 | `10-notebook09-motifs-rang2.png` | `make_figures.py` | Patterns of the rank-two change. Image copied from notebook 09. |
 | `11-projection-mdm-plan-des-distances.png` | `make_projections.py` | MDM: counterfactual paths in the plane of the distances to the two class centres. |
 | `12-coupe-mdm-autour-d-un-essai.png` | `make_projections.py` | MDM: exact slice of the decision margin around one trial. |
