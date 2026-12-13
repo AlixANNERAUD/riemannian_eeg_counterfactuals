@@ -272,10 +272,6 @@ def top_electrodes(profile, channel_names, count: int = 4) -> tuple[list, float]
     return [channel_names[i] for i in order], float(profile[order].sum())
 
 
-# ---------------------------------------------------------------------------
-# 5. Checks of a counterfactual
-# ---------------------------------------------------------------------------
-
 def axis_profiles(C, axes: dict) -> dict:
     """Pattern profile and filter profile of each axis.
 
@@ -311,6 +307,10 @@ def reading_table(profiles: dict, channel_names, count: int = 4) -> pd.DataFrame
             })
     return pd.DataFrame(rows).set_index(["axe", "vecteur"])
 
+
+# ---------------------------------------------------------------------------
+# 5. Checks of a counterfactual
+# ---------------------------------------------------------------------------
 
 def verify_counterfactual(
     C, counterfactual, target, predict_function, *, budget: float, expected_rank: int,
