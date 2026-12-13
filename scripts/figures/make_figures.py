@@ -176,7 +176,7 @@ variants = [
 spdnet_values = []
 mdm_values = []
 for table, variant, _ in variants:
-    rows = table[table["variant"] == variant]
+    rows = table[(table["variant"] == variant) & (table["test_subject"] != "all")]
     spdnet_values.append(100 * rows["spdnet_balanced_accuracy"].mean())
     mdm_values.append(100 * rows["mdm_balanced_accuracy"].mean())
 positions = np.arange(len(variants))[::-1]
@@ -217,16 +217,22 @@ save(figure, "06-spdnet-rang2-contre-rang1.png")
 
 
 # 7. Figures extraites des notebooks -----------------------------------------
+# Each image is found by the nbformat id of its cell, not by the cell position.
 extracted = [
-    ("05-contrefactuels-mdm-rang1.ipynb", 15, 0, "07-notebook05-essai-exemple.png"),
-    ("05-contrefactuels-mdm-rang1.ipynb", 17, 0, "08-notebook05-filtre-et-motif.png"),
-    ("05-contrefactuels-mdm-rang1.ipynb", 17, 1, "09-notebook05-filtre-et-motif-suite.png"),
-    ("09-contrefactuels-rang2.ipynb", 17, 0, "10-notebook09-motifs-rang2.png"),
+    ("05-contrefactuels-mdm-rang1.ipynb", "1cbe1f1e", 1, 0, "07-notebook05-essai-exemple.png"),
+    ("05-contrefactuels-mdm-rang1.ipynb", "3ef1f589", 2, 0, "08-notebook05-filtre-et-motif.png"),
+    ("05-contrefactuels-mdm-rang1.ipynb", "3ef1f589", 2, 1, "09-notebook05-filtre-et-motif-suite.png"),
+    ("09-contrefactuels-rang2.ipynb", "6ffde9a8", 1, 0, "10-notebook09-motifs-rang2.png"),
 ]
-for notebook_name, cell_index, image_index, file_name in extracted:
+for notebook_name, cell_id, expected_images, image_index, file_name in extracted:
     notebook = json.loads((REPOSITORY / "notebooks" / notebook_name).read_text())
-    outputs = notebook["cells"][cell_index]["outputs"]
+    matching_cells = [cell for cell in notebook["cells"] if cell.get("id") == cell_id]
+    if len(matching_cells) != 1:
+        raise SystemExit(f"{notebook_name}: no single cell with id {cell_id}")
+    outputs = matching_cells[0].get("outputs", [])
     images = [output["data"]["image/png"] for output in outputs if "image/png" in output.get("data", {})]
+    if len(images) != expected_images:
+        raise SystemExit(f"{notebook_name}, cell {cell_id}: {len(images)} images, expected {expected_images}")
     path = OUTPUT / file_name
     path.write_bytes(base64.b64decode(images[image_index]))
     print(path)
