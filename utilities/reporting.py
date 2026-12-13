@@ -148,3 +148,23 @@ def scores_by_group(y_true, predictions: dict, groups, positive_label: str) -> p
                 }
             )
     return pd.DataFrame(rows).set_index(["sujet", "modèle"])
+
+
+def class_counts_text(labels) -> str:
+    """Count the trials of each class, for example `25 depuis left_hand, 27 depuis right_hand`."""
+    parts = []
+    for label in sorted(set(labels)):
+        count = int(np.sum(np.asarray(labels) == label))
+        parts.append(f"{count} depuis {label}")
+    return ", ".join(parts)
+
+
+def electrode_share_text(profile, channel_names, count: int = 4) -> str:
+    """Name the `count` heaviest electrodes of a profile with their share, for example `C1 51%, FC2 9%`."""
+    order = np.argsort(profile)[::-1][:count]
+    parts = []
+    for position in order:
+        name = channel_names[position]
+        share = profile[position]
+        parts.append(f"{name} {share:.0%}")
+    return ", ".join(parts)

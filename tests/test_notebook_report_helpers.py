@@ -20,6 +20,7 @@ from utilities.counterfactual_protocol import (
     distance_to_centre,
     other_class,
 )
+from utilities.gradient_axes import axis_gap, strongest_axes
 from utilities.plotting import (
     plot_confusion_matrix,
     plot_diagonal_scatter,
@@ -32,7 +33,9 @@ from utilities.plotting import (
 from utilities.reporting import (
     accuracy_summary,
     axis_profiles,
+    class_counts_text,
     direction_summary,
+    electrode_share_text,
     percent_text,
     quantile_table,
     reading_table,
@@ -158,6 +161,33 @@ class ScoreTextTests(unittest.TestCase):
         self.assertAlmostEqual(table.loc[(1, "first"), "balanced accuracy (%)"], 100.0)
         self.assertAlmostEqual(table.loc[(2, "first"), "réponses « droite » (%)"], 100.0)
         self.assertAlmostEqual(table.loc[(1, "second"), "balanced accuracy (%)"], 50.0)
+
+
+class TextSummaryTests(unittest.TestCase):
+    def test_class_counts_text(self):
+        labels = np.array(["right", "left", "right"])
+        self.assertEqual(class_counts_text(labels), "1 depuis left, 2 depuis right")
+
+    def test_electrode_share_text(self):
+        profile = np.array([0.1, 0.5, 0.4])
+        text = electrode_share_text(profile, ["a", "b", "c"], count=2)
+        self.assertEqual(text, "b 50%, c 40%")
+
+
+class GradientAxesTests(unittest.TestCase):
+    def test_strongest_axes_sorted_by_absolute_intensity(self):
+        G = np.diag([1.0, -3.0, 2.0])
+        intensities, axes = strongest_axes(G, count=2)
+        np.testing.assert_allclose(intensities, [-3.0, 2.0])
+        np.testing.assert_allclose(np.abs(axes[:, 0]), [0.0, 1.0, 0.0], atol=1e-12)
+
+    def test_axis_gap_and_signs(self):
+        G = np.diag([4.0, -3.0, 0.5])
+        relative_gap, opposite = axis_gap(G)
+        self.assertAlmostEqual(relative_gap, 0.25)
+        self.assertTrue(opposite)
+        _, same_sign = axis_gap(np.diag([4.0, 3.0, 0.5]))
+        self.assertFalse(same_sign)
 
 
 class PlottingTests(unittest.TestCase):
