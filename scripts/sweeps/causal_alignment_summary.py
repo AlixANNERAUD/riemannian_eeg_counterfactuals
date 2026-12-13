@@ -16,7 +16,11 @@ Balanced accuracy is the mean recall of the classes present in the
 evaluated trials (the value of scikit-learn when both classes are present).
 The summaries average the 3 network seeds of each subject first, then the 9
 subjects. The spread is over the 9 subject means (standard deviation with
-``ddof=1``, minimum and maximum).
+``ddof=1``, minimum and maximum). The difference with a reference variant
+(``offline_session_two`` or ``session_one_mean``) is paired over the
+subjects: the summary gives its mean, its standard error (standard deviation
+with ``ddof=1`` divided by the square root of the number of subjects) and
+the number of subjects with a positive difference.
 """
 
 from __future__ import annotations
@@ -145,10 +149,13 @@ def summarise_runs(runs: pd.DataFrame) -> pd.DataFrame:
                 if reference_means is None or alignment == reference:
                     row[f"{classifier}_difference_with_{label}"] = np.nan
                     row[f"{classifier}_subjects_above_{label}"] = np.nan
+                    row[f"{classifier}_difference_with_{label}_standard_error"] = np.nan
                     continue
                 difference = subjects - reference_means.reindex(subjects.index)
                 row[f"{classifier}_difference_with_{label}"] = float(difference.mean())
                 row[f"{classifier}_subjects_above_{label}"] = int((difference > 0).sum())
+                row[f"{classifier}_difference_with_{label}_standard_error"] = float(
+                    difference.std() / np.sqrt(len(difference)))
         rows.append(row)
     return pd.DataFrame(rows)
 

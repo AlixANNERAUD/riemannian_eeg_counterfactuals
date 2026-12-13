@@ -304,6 +304,12 @@ class CausalAlignmentSummaryTests(unittest.TestCase):
         self.assertAlmostEqual(row["spdnet_balanced_accuracy_subject_max"], 1.0)
         self.assertAlmostEqual(row["spdnet_difference_with_offline"], 0.5 - 5 / 30)
         self.assertEqual(row["spdnet_subjects_above_offline"], 1)
+        # Paired differences with offline of the two subjects: 1 - 5/30 and 0 - 5/30.
+        differences = np.array([1.0 - 5 / 30, 0.0 - 5 / 30])
+        self.assertAlmostEqual(row["spdnet_difference_with_offline_standard_error"],
+                               differences.std(ddof=1) / np.sqrt(2))
+        reference = table[(table["alignment"] == "offline_session_two") & (table["first_evaluated_trial"] == 20)]
+        self.assertTrue(reference["spdnet_difference_with_offline_standard_error"].isna().all())
         self.assertEqual(row["evaluated_trials"], 30)
 
     def test_trial_bins(self):
