@@ -110,6 +110,11 @@ JOBS = {
         "parameters": {"minimum_margin": (0.0, 0.1), "subject": SUBJECTS, "split_seed": tuple(range(5)),
                        "network_seed": (42, 0, 1)},
     },
+    # Batch 7.
+    "causal-alignment": {
+        "module": "scripts.sweeps.causal_alignment",
+        "parameters": {"test_subject": SUBJECTS, "network_seed": (42, 0, 1)},
+    },
 }
 
 _FILE_NAME_LABELS = {
