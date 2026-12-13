@@ -85,6 +85,21 @@ sbatch --dependency=afterany:<first job> --job-name=sweeps-batch-5-resume --time
 
 Run on 7 December 2026 with commit `b20806d`, Slurm job 3448539. All 450 tasks completed without errors in 9 minutes 2 seconds of wall-clock time (2.5 to 4 minutes per task). The chained job 3448540 found no pending task. Before this run, Slurm job 3448532 computed 4 tasks with the same commit (MDM subjects 1 and 9, SPDNet subject 1 with kappa 0 and 0.1) in a separate directory, `sweep-results-smoke-batch-5`, to measure the time and check the step size. The merge does not use these 4 files. The merge of all jobs gives the same files as before for every earlier table, except `manifest.json` (the new jobs) and `mdm_minimum_margin_summary.csv` (kept with its committed digits, see above).
 
+Batch 6 (section 18) uses the same script and allocation:
+
+```bash
+sbatch --job-name=sweeps-batch-6 --time=00:45:00 scripts/sweeps/slurm/sweep_jobs.sbatch \
+    spdnet-electrode-maps mdm-electrode-maps
+sbatch --dependency=afterany:<first job> --job-name=sweeps-batch-6-resume --time=00:45:00 \
+    scripts/sweeps/slurm/sweep_jobs.sbatch spdnet-electrode-maps mdm-electrode-maps
+```
+
+Run on 13 December 2026 with commit `3ad93cf`, Slurm job 3479055. All 225 tasks completed without errors in 53 seconds of wall-clock time. The chained job 3479056 found no pending task. A first run with commit `0a126d0` (Slurm jobs 3479048 and 3479049) did not write the whitened axes. Its results are kept on the cluster in `sweep-results-superseded-electrode-maps-0a126d0`, and the merge does not use them. The two runs give the same summary, electrode and pattern tables. The merge of all jobs gives the same files as before for every earlier table, except `manifest.json` (the new jobs) and `mdm_minimum_margin_summary.csv` (kept with its committed digits, see above). The scalp maps (`figures/19-*.png` to `figures/24-*.png`) are made on a local machine from the merged tables:
+
+```bash
+python -m scripts.sweeps.electrode_map_figures --results-directory results/sweeps --output-directory figures
+```
+
 Provenance: each result row of batch 2 has the columns `job` and `commit`. The code on the cluster is a copy without the git history, so the commit comes from the file `sweep-commit` at the repository root (see `code_commit` in `scripts/sweeps/common.py`). `merge_results` writes `manifest.json`: for each job, the tasks with a result, the number of rows, the commits found in the rows (`not recorded` for batch 1) and the merged tables. Large trial tables of batch 2 are gzip files (`*.csv.gz`); pandas reads them directly.
 
 Reproducibility: the re-merge of batch 1 gives the same files. The merge with batch 3 gives the same files for batches 1 and 2, except `mdm_minimum_margin_summary.csv`: its committed version has 17 significant digits instead of the 8 of `merge_results` (same values to 1e-7 relative), and it was kept. The batch 2 jobs train the networks of batch 1 again with the same seeds and threads, and they give the same results: the `raw_all` rows of section 5 are equal to job 4, and the first-axis distance of section 6 is equal to job 3 on all 6032 trials (the `|cos|` on the 4894 trials where job 3 defines it).
@@ -112,6 +127,8 @@ Seeds and splits (`scripts/sweeps/tasks.py`):
 | `spdnet-margin-limit` | 9 subjects x 80/20 splits 0-4 x network seeds 42, 0, 1 | 135 |
 | `mdm-minimal-rank` | kappa 0, 0.1 x 9 subjects x 80/20 splits 0-9 | 180 |
 | `spdnet-minimal-rank` | kappa 0, 0.1 x 9 subjects x 80/20 splits 0-4 x network seeds 42, 0, 1 | 270 |
+| `mdm-electrode-maps` | 9 subjects x 80/20 splits 0-9 | 90 |
+| `spdnet-electrode-maps` | 9 subjects x 80/20 splits 0-4 x network seeds 42, 0, 1 | 135 |
 
 The network seed goes to both `build_spdnet` and `train_spdnet`, as in notebooks 06 and 07. Seed 42 is the seed of the notebooks. The random rank-one directions use seed 0 in every task, as in the notebooks.
 
@@ -833,6 +850,132 @@ Per subject (`gradient`, `magnitude` for k_min with the iterative counterfactual
 - The truncations keep the eigenvalues of S* or G and follow a ray. Other rank-k counterfactuals (for example with optimised weights or axes, as in section 7) can be closer, so k_min is an upper bound of the smallest rank that flips within the budget along these constructions.
 - For the MDM, the independent check uses the same pyRiemann model as the search. For the SPDNet, the float32 network does not confirm half of the counterfactuals at kappa 0, and it confirms the class but not the margin at kappa 0.1.
 - The SPDNet seeds and splits share test trials. The subject-level comparisons use the 9 subjects as units; the per-trial shares and medians pool all the trials.
+
+## 18. Electrode maps of the counterfactuals (`*_electrode_maps_*`, `*_pattern_*`)
+
+Questions: which electrodes carry a counterfactual explanation, do two electrode maps of the same counterfactual agree, and are the rank-one patterns of a subject consistent and located over the motor areas of the hands? Same MDM, splits, trials (3830) and budget as section 1, and same networks, splits, trials (6032) and budget as section 3. Minimum margin 0. Code: `scripts/sweeps/electrode_map_rows.py` (the maps of one counterfactual, the closed form and the list of columns), `scripts/sweeps/mdm_electrode_maps.py`, `scripts/sweeps/spdnet_electrode_maps.py`, `scripts/sweeps/electrode_map_summary.py` (the merged tables), `scripts/sweeps/electrode_map_figures.py` (the scalp maps).
+
+Directions. MDM: `reference` (geodesic toward the opposite class centre, rank 22), `gradient` (full margin gradient G, rank 22) and `gradient_rank1` (method 1: the axis u of the eigenvalue of G with the largest absolute value, sign s of this eigenvalue). SPDNet: `gradient` and `gradient_rank1`. The counterfactual X is the first flip on the ray within the budget, with the search of sections 1 and 3. A failed search has no counterfactual, so it has no map: 1 MDM `gradient` search and 89 MDM `gradient_rank1` searches fail, and every statistic of this section uses the other searches.
+
+Notation. C is the covariance of the trial (22 x 22, SPD). Method 1 gives X = C^1/2 exp(s r u uᵀ) C^1/2 = C + a v vᵀ, with a = e^(s r) - 1, r the flip distance, the pattern v = C^1/2 u and the filter w = C^-1/2 u. The normalised pattern is ṽ_i = v_i / sqrt(C_ii) and the normalised filter is w̃_i = w_i / sqrt((C^-1)_ii). In this section, ṽ and w̃ are these unscaled vectors. The tables and the figures store them rescaled to unit norm (written ṽᵤ and w̃ᵤ below); the scale is constant per trial, so the electrode ranks are the same.
+
+Maps of one counterfactual:
+
+- Riemannian electrode map (method of de Surrel, Venot, Corsi and Yger, MLSP 2025): C^(-c) and X^(-c) are C and X without row and column c. A principal submatrix of an SPD matrix is SPD. The share of electrode c is 1 - δ(C^(-c), X^(-c)) / δ(C, X), with δ the AIRM distance. The share is in [0, 1]: a principal submatrix is a contraction for the AIRM distance, and for a rank-one change the closed form below gives it directly (f_c is in [0, 1]).
+- Power map: 10 log10(X_ii / C_ii), in dB. The comparison with the Riemannian map uses its absolute value.
+- Diagonal share: the share of ‖(X - C)_ij / sqrt(C_ii C_jj)‖_F^2 on the diagonal, the part of the change that a per-electrode power map can show. For a rank-one change it is Σ ṽ_i^4 / (Σ ṽ_i^2)^2.
+- Agreement of the two maps: the Spearman rank correlation between the Riemannian map and the absolute power map of the same counterfactual (22 electrodes).
+
+Closed form for a rank-one counterfactual. X^(-c) = C^(-c) + a v_(-c) v_(-c)ᵀ has one generalised eigenvalue 1 + a q_c and the others equal to 1, with q_c = v_(-c)ᵀ (C^(-c))^-1 v_(-c). The Schur complement gives q_c = vᵀ C^-1 v - w_c^2 / (C^-1)_cc = 1 - f_c, with f_c = w_c^2 / (C^-1)_cc = w̃_c^2, the squared unscaled normalised filter (‖u‖ = 1, so Σ f_c is not 1 in general). Do not apply this formula to the unit-norm `filter_*` columns. So the share of electrode c is 1 - |log(1 + a (1 - f_c))| / |log(1 + a)|, an increasing function of f_c, and the power change is 10 log10(1 + a ṽ_c^2), an increasing function of ṽ_c^2. **For a rank-one counterfactual, the Riemannian map ranks the electrodes as the normalised filter, and the power map ranks them as the normalised pattern.** Checks on all the rank-one counterfactuals: the closed form gives the computed shares to 1.2e-10, the Spearman correlation between the Riemannian map and w̃^2 is 1, and the Spearman correlation between the absolute power map and ṽ^2 is 1. The computed δ(C, X) equals the flip distance to 1.1e-11.
+
+Pattern maps (analysis B). The axis u and the pattern v are defined up to their sign, so the summaries do not use the sign. Each pattern is scaled to unit norm (ṽᵤ). Over the trials of a group (subject or all subjects, target class or both): (1) the mean energy map ṽ_i^2; (2) the leading eigenvector of the mean of ṽ ṽᵀ (the "leading pattern"), with its eigenvalue, the `explained_share` (the trace is 1: the value is 1 when all the patterns are equal, and near 1/22 when they point everywhere). Motor areas of the hands: C3, C4 and their neighbours FC3, FC4, C1, C2, C5, C6, CP3, CP4 (10 of the 22 electrodes, so a uniform energy gives a share of 0.45; C3 and C4 alone: 0.09).
+
+Baselines. Each trial also gets the patterns of a random unit axis (the first random direction of sections 1 and 3: generator seed 0 and the position of the trial in its test set). The axis is uniform on the sphere in whitened coordinates. Because the seed uses only the position, trials at the same position in different tasks share the same axis u: the 3830 MDM rows use only 58 distinct random axes. The baselines are therefore not independent draws per task, and part of the 0.99 agreement of the random leading patterns between subjects comes from this reuse. The conclusion does not change: the mean of ṽṽᵀ over random axes is the correlation matrix of the trial, so its leading pattern is the common mode. A pattern C^1/2 u keeps the common mode of C: all the electrodes of an EEG trial are positively correlated, so the patterns of any two axes are similar. The patterns of the random axes measure this part. The `random_axis_same_trial` rows compare method 1 with the random axis of the same trial, and the `method_1_axis` rows compare the whitened axes u directly, which do not have this bias. The tables also give the raw pattern v (sources `method_1_raw`, `random_raw`), without the normalisation by sqrt(C_ii).
+
+Tables:
+
+- `<model>_electrode_maps_trials.csv.gz`: one row per trial and direction. Columns per electrode: `riemannian_share_<electrode>`, `power_change_db_<electrode>`, and for method 1 `pattern_<electrode>` (ṽ), `raw_pattern_<electrode>` (v), `filter_<electrode>` (w̃), `random_pattern_<electrode>` and `random_raw_pattern_<electrode>`. Columns per whitened coordinate: `whitened_axis_<k>` (u) and `random_whitened_axis_<k>`. Each pattern, filter and axis has unit norm, and its largest absolute entry is positive. Other columns: `success`, `distance`, `budget`, `distance_ratio`, `counterfactual_distance` (δ(C, X) computed again), `diagonal_share`, `spearman_riemannian_power`, and for method 1 `eigenvalue_sign`, `power_factor` (e^(s r)), `spearman_riemannian_filter`, `spearman_power_pattern`, `closed_form_error`.
+- `<model>_electrode_maps_summary.csv`: per scope (`all` or a subject), target class (`all` or a class) and direction.
+- `<model>_electrode_maps_electrodes.csv`: the same groups, one row per electrode (median, quartiles, mean and rank of the Riemannian share; mean absolute power change and its rank; for method 1 the mean energy of ṽ, v, w̃ and of the random pattern, and the leading pattern).
+- `<model>_pattern_maps.csv`: analysis B, per scope, target class and source.
+- `<model>_pattern_agreement.csv`: `|cos|` between the leading patterns of two splits (same subject, network seed and target class), two network seeds (same subject, split and class), two subjects (same split, seed and class), and between the patterns or whitened axes of one trial with two network seeds, with the baselines above.
+- `<model>_electrode_maps_agreement.csv`: the flip distances against jobs 1 and 3.
+
+Agreement with the earlier jobs. On all 3830 MDM trials and all 6032 SPDNet trials, the successes and the flip distances of the three MDM directions and of the two SPDNet directions are equal to jobs 1 and 3 (difference 0). First task (subject 1, split 0, network seed 42): MDM 49 / 49 flips for each direction, median distance / budget 0.562 (reference), 0.268 (gradient) and 0.396 (method 1); SPDNet 52 / 52 flips, median 0.138 (gradient) and 0.270 (method 1), the value of notebook 07.
+
+### Results, analysis A (two electrode maps)
+
+| | MDM reference | MDM gradient | MDM method 1 | SPDNet gradient | SPDNet method 1 |
+|---|---|---|---|---|---|
+| Counterfactuals | 3830 | 3829 | 3741 | 6032 | 6032 |
+| Diagonal share, median (q1-q3) | 0.070 (0.054-0.094) | 0.091 (0.061-0.117) | 0.114 (0.093-0.143) | 0.061 (0.048-0.083) | 0.091 (0.074-0.117) |
+| Spearman Riemannian map / power map, per trial, median (q1-q3) | 0.09 (-0.15-0.31) | 0.29 (0.06-0.48) | 0.31 (0.14-0.46) | 0.05 (-0.15-0.24) | 0.10 (-0.08-0.27) |
+| Trials with a positive Spearman correlation | 60.8 % | 79.9 % | 88.2 % | 56.9 % | 65.2 % |
+| Spearman correlation of the two mean maps (all trials) | 0.75 | 0.82 | 0.67 | 0.25 | 0.39 |
+| Riemannian mean map, first 4 electrodes | Pz, P2, C4, C3 | C4, C3, P2, CP4 | C4, C3, C6, P2 | C4, C6, Fz, POz | C4, C6, FC4, CP3 |
+| Absolute power mean map, first 4 electrodes | CP4, P2, CP3, C4 | CP4, C4, CP2, C6 | CP4, C4, C6, CP2 | CP4, FC4, FC2, C4 | CP4, C4, C6, FCz |
+
+Spearman correlation per trial, median, per subject (method 1):
+
+| Subject | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+|---|---|---|---|---|---|---|---|---|---|
+| MDM | 0.16 | 0.06 | 0.36 | 0.27 | 0.23 | 0.44 | 0.49 | 0.33 | 0.30 |
+| SPDNet | 0.09 | -0.10 | 0.34 | -0.06 | 0.11 | 0.14 | 0.25 | -0.01 | 0.01 |
+
+- **Most of the change is off the diagonal.** The diagonal carries 11 % of the normalised change of a method 1 counterfactual of the MDM in median (9 % for the SPDNet, 6 to 9 % for the full-rank directions). A rank-one change with the same energy on all 22 electrodes gives 1/22 = 4.5 %, and the patterns of the random axes give 7.7 % in median (q1-q3 6.0-9.3 %, computed from the `random_pattern_*` columns of the trial tables). A per-electrode power map shows only this diagonal part; the cross-covariances carry the rest.
+- **The two maps do not rank the electrodes the same way on one trial.** The median Spearman correlation is 0.31 for method 1 of the MDM and 0.10 for method 1 of the SPDNet, and it is near 0 for the reference geodesic of the MDM and the full gradient of the SPDNet. For method 1, the closed form gives the reason: the Riemannian map follows the normalised filter w̃ and the power map follows the normalised pattern ṽ, and the filter also cancels the activity that the other electrodes share.
+- **The mean maps agree more for the MDM than for the SPDNet** (Spearman 0.67 to 0.82 for the MDM, 0.25 to 0.39 for the SPDNet).
+- **The Riemannian map puts C3 and C4 first for method 1 of the MDM** (all trials: C4 rank 1, C3 rank 2). The power and pattern maps put CP4 first, C4 second and C3 eighth. For the SPDNet, both maps put C4 near the top (rank 1 and 2) and C3 low (17 and 16). Per subject, the first electrode of the Riemannian map is C3 (subjects 2 and 3), C4 (subject 7), or another electrode (central, centro-parietal, or parietal: P2 for subject 4), for the MDM.
+
+### Results, analysis B (pattern maps of method 1)
+
+All subjects and both target classes (normalised pattern ṽ; the raw pattern v gives the same values to 0.03):
+
+| | MDM method 1 | MDM random axes | SPDNet method 1 | SPDNet random axes |
+|---|---|---|---|---|
+| Trials | 3741 | 3741 | 6032 | 6032 |
+| Energy share on the motor areas (10 electrodes; uniform 0.45) | 0.60 | 0.49 | 0.55 | 0.49 |
+| Energy share on C3 and C4 (uniform 0.09) | 0.157 | 0.101 | 0.115 | 0.100 |
+| Energy share, left motor area (C3, FC3, C1, C5, CP3) / right (C4, FC4, C2, C6, CP4) | 0.17 / 0.43 | 0.25 / 0.24 | 0.22 / 0.32 | 0.25 / 0.24 |
+| Rank of C3 / C4 in the mean energy map | 8 / 2 | 4 / 5 | 16 / 2 | 4 / 5 |
+| First electrode of the mean energy map | CP4 | C5 | CP4 | C5 |
+| Explained share of the leading pattern, all subjects pooled | 0.59 | 0.68 | 0.41 | 0.68 |
+
+Per subject (both target classes; explained share of method 1 / of the random axes, energy share on the motor areas, first electrode, rank of C3 / C4):
+
+| Subject | MDM explained share | MDM motor areas | MDM first electrode | MDM C3 / C4 rank | SPDNet explained share | SPDNet motor areas | SPDNet first electrode | SPDNet C3 / C4 rank |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 0.90 / 0.67 | 0.36 | CP3 | 20 / 17 | 0.69 / 0.68 | 0.41 | CP4 | 16 / 22 |
+| 2 | 0.62 / 0.77 | 0.44 | FC3 | 4 / 12 | 0.93 / 0.77 | 0.43 | C1 | 6 / 21 |
+| 3 | 0.68 / 0.72 | 0.70 | C3 | 1 / 7 | 0.95 / 0.72 | 0.62 | CP4 | 17 / 2 |
+| 4 | 0.94 / 0.65 | 0.73 | CP4 | 16 / 2 | 0.54 / 0.66 | 0.50 | Fz | 11 / 15 |
+| 5 | 0.93 / 0.76 | 0.60 | C4 | 20 / 1 | 0.47 / 0.75 | 0.55 | C5 | 12 / 6 |
+| 6 | 0.95 / 0.60 | 0.54 | CP4 | 14 / 3 | 0.80 / 0.60 | 0.67 | CP3 | 2 / 12 |
+| 7 | 0.95 / 0.65 | 0.71 | C4 | 18 / 1 | 0.90 / 0.65 | 0.62 | C4 | 17 / 1 |
+| 8 | 0.80 / 0.70 | 0.54 | CP4 | 18 / 5 | 0.94 / 0.70 | 0.46 | CP3 | 21 / 10 |
+| 9 | 0.90 / 0.58 | 0.78 | CP4 | 12 / 2 | 0.77 / 0.59 | 0.64 | C6 | 12 / 3 |
+
+Agreement of the leading patterns (`|cos|`, median (q1-q3); both target classes):
+
+| Comparison | MDM method 1 | MDM random axes | SPDNet method 1 | SPDNet random axes |
+|---|---|---|---|---|
+| Two splits, same subject (and network seed) | 0.989 (0.965-0.996) | 0.990 | 0.967 (0.649-0.990) | 0.991 |
+| Two network seeds, same subject and split | | | 0.969 (0.822-0.993) | |
+| Two subjects, same split (and seed) | 0.62 (0.28-0.84) | 0.992 | 0.38 (0.18-0.61) | 0.993 |
+| Method 1 and random axes, same task and class | 0.64 (0.24-0.83) | | 0.52 (0.30-0.78) | |
+
+Agreement on one trial (`|cos|`, median (q1-q3)):
+
+| Comparison | MDM | SPDNet |
+|---|---|---|
+| Patterns ṽ of two network seeds | | 0.976 (0.899-0.994) |
+| Whitened axes u of two network seeds | | 0.915 (0.808-0.954) |
+| Pattern ṽ of method 1 and of the random axis | 0.51 (0.27-0.75) | 0.50 (0.27-0.73) |
+| Whitened axis u of method 1 and the random axis | 0.150 (0.069-0.259) | 0.148 (0.069-0.246) |
+
+SPDNet agreement between network seeds and between splits per subject (leading patterns unless stated, median `|cos|`):
+
+| Subject | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+|---|---|---|---|---|---|---|---|---|---|
+| Two network seeds | 0.94 | 0.995 | 0.993 | 0.96 | 0.61 | 0.97 | 0.95 | 0.997 | 0.94 |
+| Two network seeds, whitened axes of one trial | 0.85 | 0.79 | 0.96 | 0.86 | 0.76 | 0.92 | 0.89 | 0.96 | 0.89 |
+| Two splits | 0.81 | 0.993 | 0.993 | 0.94 | 0.41 | 0.96 | 0.98 | 0.99 | 0.95 |
+| MDM, two splits | 0.994 | 0.71 | 0.95 | 0.987 | 0.97 | 0.992 | 0.993 | 0.994 | 0.996 |
+
+- **The patterns of one subject are consistent; the patterns of different subjects are not.** For 7 of the 9 subjects of the MDM, the leading pattern explains 0.80 to 0.95 of the patterns of the subject, above the random axes (0.58 to 0.76). For subjects 2 and 3 it is below the random axes. Pooled over subjects, the explained share falls to 0.59 (MDM) and 0.41 (SPDNet), and the leading patterns of two subjects have a median `|cos|` of 0.62 (MDM) and 0.38 (SPDNet), against 0.99 for the random axes.
+- **The target class changes the pattern little.** The two target classes give the same first electrode for 8 of the 9 MDM subjects and 7 of the 9 SPDNet subjects (exceptions: MDM subject 2, FC3 against POz; SPDNet subject 2, C1 against FC1; SPDNet subject 5, C5 against C1). The explained share can differ by class (MDM subject 9: 0.97 against 0.81; subject 8: 0.87 against 0.73). For the MDM, the sign of the axis depends on the class: method 1 lowers the power of the component for 72.5 % of the counterfactuals toward the left hand and raises it for 73.5 % of the counterfactuals toward the right hand. The SPDNet shows almost no such effect (52 % and 53 %).
+- **Pooled over subjects, the motor areas carry more energy than for the random axes, but mostly on one side.** MDM: 0.60 of the energy on the 10 motor electrodes (random axes 0.49), C3 and C4 0.157 (0.101). This does not hold for every subject: method 1 minus random is positive for 7 of the 9 MDM subjects (per subject: -0.13, -0.03, +0.21, +0.23, +0.11, +0.03, +0.21, +0.05, +0.29), and the SPDNet subjects 1, 2 and 8 are also below the random value. With 9 subjects, a bootstrap 95 % interval of the pooled MDM difference (0.109) is about 0.02 to 0.19. The right motor area carries 0.43, the left 0.17. C4 is in the first 3 electrodes for 5 subjects (4, 5, 6, 7, 9), C3 only for subject 3 (rank 1) and subject 2 (rank 4). The SPDNet gives the same picture with smaller shares (0.55 and 0.115), and C3 in the first 2 electrodes only for subject 6 (first CP3, C3 rank 2). So the patterns of method 1 do not show C3 and C4 together: a rank-one pattern holds one spatial component, and for most subjects this component is over the right motor area.
+- **Splits.** The leading pattern of a subject is almost the same for two splits (MDM 0.989, SPDNet 0.967 in median), except subject 2 of the MDM (0.71) and subjects 5 and 1 of the SPDNet (0.41 and 0.81). The random axes give 0.99 for every comparison: their leading pattern is the common mode of C, the same for every subject. So `|cos|` between leading patterns is a weak test, and the comparison between subjects (0.62 and 0.38) is the informative contrast.
+- **Network seeds.** For the SPDNet, two network seeds give almost the same leading pattern (0.969 in median) and almost the same pattern on one trial (0.976), except for subject 5 (0.61 and 0.64). The patterns hide part of the differences: the whitened axes u of one trial with two seeds agree with a median `|cos|` of 0.915 (q1 0.808), against 0.15 for a random axis, and 84 % of the pairs are above 0.5. The lowest subjects are 5 (0.76), 2 (0.79) and 1 (0.85). Example: for subject 1, split 0 (the case of section 3, where the MDM axis matches the strongest SPDNet axis with seed 42 and the second axis with seeds 0 and 1), the axes of seed 42 and of seeds 0 and 1 are almost orthogonal (median `|cos|` 0.04 and 0.02 over about 50 trials), but their patterns still have a median `|cos|` of 0.55 and 0.63, near the random baseline of 0.5. Seeds 0 and 1 agree (axes 0.77, patterns 0.91). So the change of the strongest axis with the seed is real for some tasks, and a pattern `|cos|` near 0.5 does not show agreement.
+
+### Limits
+
+- The Riemannian map of a counterfactual depends on the counterfactual (the direction and the flip distance), not only on the model. For method 1 it is a function of the normalised filter and of a = e^(s r) - 1.
+- The maps use the successful searches only (89 MDM method 1 failures, 45 of them of subject 9).
+- The energy shares depend on the normalisation of the pattern. The normalised and raw patterns give the same pooled shares to 0.03, but other normalisations (for example by the power of the subject) can give other ranks.
+- The motor areas are a fixed list of 10 electrodes. The test is descriptive: the job does not test the significance of the differences with the random axes.
+- The SPDNet seeds and splits share test trials, and the MDM splits share test trials. The agreement medians pool pairs that are not independent.
+- The electrode positions of the figures come from the `colin27_1005` montage of MNE (the new name of `standard_1005`, same positions).
 
 ## Deviations from the notebooks
 

@@ -31,7 +31,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from scripts.sweeps import minimal_rank_summary, tasks
+from scripts.sweeps import electrode_map_summary, minimal_rank_summary, tasks
 
 MDM_DIRECTIONS = ("reference", "dominant", "dominant_flipped", "gradient", "gradient_rank1", "random")
 SPDNET_DIRECTIONS = ("reference", "gradient", "gradient_rank1", "gradient_rank1_flipped", "random")
@@ -1199,6 +1199,9 @@ def merge_all(results_directory) -> tuple[dict[str, pd.DataFrame], dict]:
     for model in ("mdm", "spdnet"):
         if loaded[f"{model}-minimal-rank"] is not None:
             tables.update(minimal_rank_summary.merge_minimal_rank(model, loaded[f"{model}-minimal-rank"], earlier))
+    for model in ("mdm", "spdnet"):
+        if loaded[f"{model}-electrode-maps"] is not None:
+            tables.update(electrode_map_summary.merge_electrode_maps(model, loaded[f"{model}-electrode-maps"], earlier))
     for job, entry in manifest.items():
         entry["outputs"] = sorted(name for name in tables if _output_job(name) == job)
     return tables, manifest
@@ -1227,6 +1230,10 @@ _OUTPUT_PREFIXES = {
     "spdnet_margin_limit_": "spdnet-margin-limit",
     "mdm_minimal_rank_": "mdm-minimal-rank",
     "spdnet_minimal_rank_": "spdnet-minimal-rank",
+    "mdm_electrode_maps_": "mdm-electrode-maps",
+    "mdm_pattern_": "mdm-electrode-maps",
+    "spdnet_electrode_maps_": "spdnet-electrode-maps",
+    "spdnet_pattern_": "spdnet-electrode-maps",
 }
 
 

@@ -63,6 +63,22 @@
     "tasks": 90,
     "tasks_with_result": 90
   },
+  "mdm-electrode-maps": {
+    "commits": {
+      "3ad93cfa639db4d1735b8a1ee8436c6e8122752b": 11490
+    },
+    "outputs": [
+      "mdm_electrode_maps_agreement.csv",
+      "mdm_electrode_maps_electrodes.csv",
+      "mdm_electrode_maps_summary.csv",
+      "mdm_electrode_maps_trials.csv.gz",
+      "mdm_pattern_agreement.csv",
+      "mdm_pattern_maps.csv"
+    ],
+    "rows": 11490,
+    "tasks": 90,
+    "tasks_with_result": 90
+  },
   "mdm-margin-limit": {
     "commits": {
       "889376960db9c472286608ef7eb0ff7823066e70": 3830
@@ -176,6 +192,22 @@
       "spdnet_directions_trials.csv"
     ],
     "rows": 6032,
+    "tasks": 135,
+    "tasks_with_result": 135
+  },
+  "spdnet-electrode-maps": {
+    "commits": {
+      "3ad93cfa639db4d1735b8a1ee8436c6e8122752b": 12064
+    },
+    "outputs": [
+      "spdnet_electrode_maps_agreement.csv",
+      "spdnet_electrode_maps_electrodes.csv",
+      "spdnet_electrode_maps_summary.csv",
+      "spdnet_electrode_maps_trials.csv.gz",
+      "spdnet_pattern_agreement.csv",
+      "spdnet_pattern_maps.csv"
+    ],
+    "rows": 12064,
     "tasks": 135,
     "tasks_with_result": 135
   },
