@@ -1,0 +1,8 @@
+model_training,alignment,reference_job,reference_variant,runs_compared,spdnet_accuracy_largest_difference,spdnet_balanced_accuracy_largest_difference,spdnet_right_hand_share_largest_difference,mdm_accuracy_largest_difference,mdm_balanced_accuracy_largest_difference,mdm_right_hand_share_largest_difference,spdnet_balanced_accuracy_mean,spdnet_balanced_accuracy_reference_mean,mdm_balanced_accuracy_mean,mdm_balanced_accuracy_reference_mean
+raw,none,procrustes-alignment,raw_second_session,27,0,0,6.2450045e-17,0,0,3.1225023e-17,0.65997942,0.65997942,0.59799383,0.59799383
+recentred,session_one_mean,procrustes-alignment,recentred_calibration,27,0,5.5511151e-17,0,0,0,0,0.68106996,0.68106996,0.65895062,0.65895062
+recentred,offline_session_two,procrustes-alignment,recentred_unsupervised,27,0,0,0,0,0,0,0.72427984,0.72427984,0.71450617,0.71450617
+rotated,session_one_mean,procrustes-alignment,rotated_calibration,27,0,0,0,0,0,0,0.7340535,0.7340535,0.71373457,0.71373457
+rotated,offline_session_two,procrustes-alignment,rotated_unsupervised,27,0,1.110223e-16,0,0,1.110223e-16,0,0.77880658,0.77880658,0.78240741,0.78240741
+within,none,procrustes-alignment,within_subject,27,0,1.110223e-16,7.6327833e-17,0,0,0,0.74331276,0.74331276,0.73148148,0.73148148
+within_recentred,offline_session_two,within-subject-recentred,within_subject_recentred,27,0,1.110223e-16,0,0,1.110223e-16,0,0.81610082,0.81610082,0.76851852,0.76851852
