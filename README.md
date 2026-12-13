@@ -76,6 +76,10 @@ Deliberate differences: no extra softmax before the cross-entropy loss, no early
 - MOABB loading and the stratified, cross-validation, session and subject-group splits live in `utilities/preprocessing.py`; covariance estimation and SPD checks in `utilities/covariances.py`; MDM, SPDNet and metric helpers in the `utilities/classification/` package (`mdm.py`, `spdnet.py`, `metrics.py`). Shared SPD visualization routines live in `utilities/riemannian_visualization.py`.
 - Fixed-ray MDM counterfactual helpers live in `utilities/counterfactuals.py`. Synthetic checks (no EEG download) run with `uv run python -m unittest discover -s tests -v`.
 
+## Figures
+
+`scripts/figures/` holds the scripts that make the PNG figures of the supervisor report. The PNG files are in `figures/`. See `scripts/figures/README.md` for the list of figures and the command that regenerates them.
+
 ## Sweeps on a cluster
 
 The notebooks report one subject and one split. `scripts/sweeps/` runs the same protocols on all 9 subjects, several splits and several network seeds on a Slurm cluster (the CRIANN cluster used for `results/sweeps/`): the MDM direction comparison of notebook 05 with the `|margin| / 2` floor, the SPDNet 3-fold cross-validation of notebook 06 with 5 network seeds, the SPDNet rank-one counterfactuals of notebook 07, and a leave-one-subject-out SPDNet. A second batch adds the leave-one-subject-out evaluation with Riemannian recentring of each subject, the signed axes and a rank-two counterfactual of the SPDNet gradient, the rank-one axis optimisation of notebook 08 for the SPDNet (`utilities/spdnet_rank_one_optimization.py`), and the MDM counterfactuals with a minimum margin. Each entry point computes one task and writes one CSV file; `scripts/sweeps/merge_results.py` merges them into the tables of `results/sweeps/` and writes `manifest.json` (tasks, rows and code commit of each job). `results/sweeps/README.md` gives the commands, the settings and the key numbers.

@@ -1,0 +1,5 @@
+direction,scope,trials,missing_in_new,missing_in_earlier,success_mismatches,flips,distance_difference_max,distance_ratio_median
+gradient,all,6032,0,0,0,6032,0,0.10463858
+gradient,first_task,52,0,0,0,52,0,0.13816357
+gradient_rank1,all,6032,0,0,0,6032,0,0.20432901
+gradient_rank1,first_task,52,0,0,0,52,0,0.2699616

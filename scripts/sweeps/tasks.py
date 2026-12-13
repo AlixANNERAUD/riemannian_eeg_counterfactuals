@@ -110,6 +110,15 @@ JOBS = {
         "parameters": {"minimum_margin": (0.0, 0.1), "subject": SUBJECTS, "split_seed": tuple(range(5)),
                        "network_seed": (42, 0, 1)},
     },
+    # Batch 6: same grids as jobs 1 and 3.
+    "mdm-electrode-maps": {
+        "module": "scripts.sweeps.mdm_electrode_maps",
+        "parameters": {"subject": SUBJECTS, "split_seed": tuple(range(10))},
+    },
+    "spdnet-electrode-maps": {
+        "module": "scripts.sweeps.spdnet_electrode_maps",
+        "parameters": {"subject": SUBJECTS, "split_seed": tuple(range(5)), "network_seed": (42, 0, 1)},
+    },
     # Batch 7.
     "causal-alignment": {
         "module": "scripts.sweeps.causal_alignment",

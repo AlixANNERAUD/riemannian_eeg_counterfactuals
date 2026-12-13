@@ -360,7 +360,7 @@ Pour chaque k de 1 à 22, on cherche le basculement sur le rayon de la troncatur
 
 ### 8.16 Code d'Océane et de Dimitri rejoué (calcul local)
 
-Question : quelle précision donnent les codes d'origine des deux étudiants sur BNCI2014_001 (main gauche contre main droite, 9 sujets), et comment se comparent-ils à nos modèles ? Les scripts sont dans `scripts/baselines/`, les tableaux dans `results/baselines/`. La figure est `15-comparaison-dimitri-oceane.png` (hors du dépôt).
+Question : quelle précision donnent les codes d'origine des deux étudiants sur BNCI2014_001 (main gauche contre main droite, 9 sujets), et comment se comparent-ils à nos modèles ? Les scripts sont dans `scripts/baselines/`, les tableaux dans `results/baselines/`. La figure est `figures/15-comparaison-dimitri-oceane.png` (script `scripts/figures/make_figures.py`).
 
 **Chiffres déjà présents dans leurs sorties enregistrées.**
 
@@ -430,6 +430,45 @@ Les variantes « réseau neuf » et « sans arrêt anticipé » ne sont pas le p
 **Ce qui est montré** : le MDM d'Océane est celui du projet ; le protocole de Dimitri tel qu'écrit gonfle la précision de 9,6 points par rapport à 8.2, surtout par la réutilisation du réseau entre plis ; avec un réseau neuf, son code et le nôtre donnent la même précision à 0,4 point près.
 
 **Ce qui n'est pas montré** : la précision que Dimitri a obtenue en réalité : ses sorties enregistrées viennent d'une version du code qui n'est pas enregistrée, plus proche de la variante « réseau neuf, sans arrêt anticipé » que de son code publié ; l'effet de chacune des différences entre son réseau et le nôtre (optimiseur, bruit de `ReEig`, softmax, fenêtre de 3 s, unités, précision numérique) : elles sont mélangées dans le réseau neuf de Dimitri, qui ne les isole pas ; que le correctif de gradient (changement 5) ne change rien à son entraînement, faute de pouvoir exécuter la version d'origine ; la précision d'Océane avec `computing_scores.py`, dont le tirage n'a pas de graine.
+
+### 8.17 Cartes d'électrodes des contrefactuels (sixième lot)
+
+Question : quelles électrodes portent un contrefactuel, deux cartes d'électrodes du même contrefactuel sont-elles d'accord, et les motifs de rang 1 d'un sujet sont-ils stables et placés sur les aires motrices des mains ? Mêmes essais et même budget qu'en 8.1 (MDM, 3830) et 8.3 (SPDNet, 6032), κ = 0. Détail et tableaux par sujet : section 18 de `results/sweeps/README.md`. Figures 19 à 24 dans `figures/`. Les bascules et les distances sont identiques à 8.1 et 8.3 sur chaque essai.
+
+Notations : X = C + a v vᵀ pour un contrefactuel de rang 1, avec a = e^(sr) − 1, le motif v = C^1/2 u et le filtre w = C^-1/2 u. Motif normalisé ṽᵢ = vᵢ / √Cᵢᵢ, filtre normalisé w̃ᵢ = wᵢ / √(C⁻¹)ᵢᵢ.
+
+**Deux cartes d'électrodes.**
+- Carte riemannienne (principe de de Surrel et al., MLSP 2025, qui retire une électrode) : la part de l'électrode c vaut 1 − δ(C⁽⁻ᶜ⁾, X⁽⁻ᶜ⁾) / δ(C, X), où ⁽⁻ᶜ⁾ retire la ligne et la colonne c.
+- Carte de puissance : 10 log₁₀(Xᵢᵢ / Cᵢᵢ).
+- **Forme fermée pour le rang 1** (complément de Schur) : la carte riemannienne classe les électrodes selon w̃ᶜ², le **filtre**, et la carte de puissance selon ṽᶜ², le **motif**. Vérifié sur tous les contrefactuels de rang 1 (écart 1,2·10⁻¹⁰). Or c'est le motif, pas le filtre, qui se lit comme une localisation (Haufe et al., 2014).
+
+| | MDM, méthode 1 | MDM, gradient complet | SPDNet, méthode 1 | SPDNet, gradient complet |
+|---|---|---|---|---|
+| Part du changement sur la diagonale, médiane | 0,114 | 0,091 | 0,091 | 0,061 |
+| Spearman entre les deux cartes, par essai, médiane | 0,31 | 0,29 | 0,10 | 0,05 |
+
+- Environ 90 % du changement normalisé (X − C) / √(Cᵢᵢ Cⱼⱼ) est hors de la diagonale. Une carte de puissance par électrode ne montre que la diagonale. Des axes au hasard donnent 0,077, un motif réparti également sur les 22 électrodes donne 1/22 = 0,045.
+- Sur un essai, les deux cartes ne classent pas les électrodes de la même façon.
+
+**Motifs de la méthode 1, en moyenne par sujet** (sans le signe de v, qui est arbitraire) :
+
+| | MDM | SPDNet | Axes au hasard |
+|---|---|---|---|
+| Énergie sur C3, C4 et leurs 8 voisines (répartition égale : 0,45) | 0,60 | 0,55 | 0,49 |
+| Énergie sur C3 et C4 (répartition égale : 0,09) | 0,157 | 0,115 | 0,10 |
+| Rang de C3 / C4 | 8 / 2 | 16 / 2 | 4 / 5 |
+| Énergie, aire motrice gauche / droite | 0,17 / 0,43 | 0,22 / 0,32 | 0,25 / 0,24 |
+
+- Un motif de rang 1 ne contient qu'une composante. Pour la plupart des sujets, elle est sur l'aire motrice droite (C4, CP4). Les motifs ne montrent pas C3 et C4 ensemble.
+- Ce résultat est groupé sur les sujets. Pour le MDM, l'énergie motrice dépasse celle des axes au hasard pour 7 sujets sur 9 (sujets 1 et 2 en dessous). Pour le SPDNet, les sujets 1, 2 et 8 sont en dessous.
+- La classe visée change peu le motif : même première électrode pour 8 sujets sur 9 (MDM) et 7 sur 9 (SPDNet).
+- Les motifs d'un sujet se ressemblent (pour 7 sujets sur 9 du MDM, le motif principal explique 0,80 à 0,95 des motifs du sujet, contre 0,58 à 0,76 au hasard). Les motifs de deux sujets se ressemblent peu (|cos| médian 0,62 pour le MDM, 0,38 pour le SPDNet).
+
+**Stabilité du SPDNet d'une graine à l'autre.** Les axes blanchis u du même essai avec deux graines ont un |cos| médian de 0,915 (0,15 au hasard). Le sujet 5 fait exception (0,76). Le |cos| entre motifs est un test faible : v = C^1/2 u garde la composante commune de C, et deux axes sans rapport sur le même essai donnent déjà environ 0,5. Exemple : sujet 1, tirage 0, les axes de la graine 42 et des graines 0 et 1 sont presque orthogonaux (0,02 à 0,04), mais leurs motifs donnent 0,55 à 0,63. Il faut donc comparer les axes u, pas les motifs.
+
+**Ce qui est montré** : pour le rang 1, retirer une électrode mesure le filtre, pas le motif ; l'essentiel d'un changement de rang 1 passe par les covariances ; les motifs de la méthode 1 sont stables pour un sujet et différents d'un sujet à l'autre, et ils sont le plus souvent sur l'aire motrice droite.
+
+**Ce qui n'est pas montré** : que la méthode du papier de de Surrel et al. (variance riemannienne d'un jeu de données) a le même défaut que notre carte par contrefactuel : le principe est le même, la quantité est différente ; un test de signification contre les axes au hasard (comparaison descriptive, 9 sujets, paires non indépendantes entre tirages et graines) ; l'effet d'une autre normalisation du motif.
 
 ## 9. Ce qui est montré et ce qui ne l'est pas
 

@@ -31,7 +31,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from scripts.sweeps import causal_alignment_summary, minimal_rank_summary, tasks
+from scripts.sweeps import causal_alignment_summary, electrode_map_summary, minimal_rank_summary, tasks
 
 MDM_DIRECTIONS = ("reference", "dominant", "dominant_flipped", "gradient", "gradient_rank1", "random")
 SPDNET_DIRECTIONS = ("reference", "gradient", "gradient_rank1", "gradient_rank1_flipped", "random")
@@ -1199,6 +1199,9 @@ def merge_all(results_directory) -> tuple[dict[str, pd.DataFrame], dict]:
     for model in ("mdm", "spdnet"):
         if loaded[f"{model}-minimal-rank"] is not None:
             tables.update(minimal_rank_summary.merge_minimal_rank(model, loaded[f"{model}-minimal-rank"], earlier))
+    for model in ("mdm", "spdnet"):
+        if loaded[f"{model}-electrode-maps"] is not None:
+            tables.update(electrode_map_summary.merge_electrode_maps(model, loaded[f"{model}-electrode-maps"], earlier))
     if loaded["causal-alignment"] is not None:
         tables.update(causal_alignment_summary.merge_causal_alignment(
             loaded["causal-alignment"], loaded["procrustes-alignment"], loaded["within-subject-recentred"]))
@@ -1230,6 +1233,10 @@ _OUTPUT_PREFIXES = {
     "spdnet_margin_limit_": "spdnet-margin-limit",
     "mdm_minimal_rank_": "mdm-minimal-rank",
     "spdnet_minimal_rank_": "spdnet-minimal-rank",
+    "mdm_electrode_maps_": "mdm-electrode-maps",
+    "mdm_pattern_": "mdm-electrode-maps",
+    "spdnet_electrode_maps_": "spdnet-electrode-maps",
+    "spdnet_pattern_": "spdnet-electrode-maps",
     "causal_alignment_": "causal-alignment",
 }
 
