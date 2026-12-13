@@ -225,7 +225,10 @@ def predict_spdnet_labels(model, X, classes, device=None) -> np.ndarray:
 
 
 def spdnet_prediction(classes, settings: SPDNetSettings, device=None):
-    """Prediction function (see `utilities/classification/metrics.py`) that trains a new SPDNet at each call."""
+    """Prediction function that trains a new SPDNet at each call.
+
+    See `utilities/classification/metrics.py` for the signature.
+    """
 
     def predict(X_train, y_train, X_test):
         model, _, _ = fit_spdnet(X_train, y_train, classes, settings, device=device)

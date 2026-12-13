@@ -86,14 +86,14 @@ def plot_pattern_filter_bars(C, axes: dict, channel_names, *, figsize=(13, 7)):
     rows = []
     for axis_name, u in axes.items():
         pattern_profile, filter_profile = normalised_profiles(C, u)
-        for electrode, pattern_weight, filter_weight in zip(channel_names, pattern_profile, filter_profile):
-            rows.append({"electrode": electrode, "axe": axis_name, "vecteur": "motif v", "weight": pattern_weight})
-            rows.append({"electrode": electrode, "axe": axis_name, "vecteur": "filtre w", "weight": filter_weight})
+        for vector_name, profile in (("motif v", pattern_profile), ("filtre w", filter_profile)):
+            for electrode, weight in zip(channel_names, profile):
+                rows.append({"électrode": electrode, "axe": axis_name, "vecteur": vector_name, "poids": weight})
     frame = pd.DataFrame(rows)
     fig, panels = plt.subplots(2, 1, figsize=figsize, constrained_layout=True, sharex=True)
     for ax, vector_name in zip(panels, ("motif v", "filtre w")):
         subset = frame.loc[frame["vecteur"] == vector_name]
-        sns.barplot(data=subset, x="electrode", y="weight", hue="axe", errorbar=None, ax=ax)
-        ax.set(ylabel="Poids normalisé", title=vector_name)
+        sns.barplot(data=subset, x="électrode", y="poids", hue="axe", errorbar=None, ax=ax)
+        ax.set(xlabel="", ylabel="Poids normalisé", title=vector_name)
     panels[1].tick_params(axis="x", rotation=90)
     return fig
