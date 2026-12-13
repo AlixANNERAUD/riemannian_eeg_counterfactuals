@@ -29,7 +29,15 @@ from utilities.plotting import (
     plot_traces,
     plot_weight_distribution,
 )
-from utilities.reporting import axis_profiles, direction_summary, quantile_table, reading_table
+from utilities.reporting import (
+    accuracy_summary,
+    axis_profiles,
+    direction_summary,
+    percent_text,
+    quantile_table,
+    reading_table,
+    scores_by_group,
+)
 from utilities.session_recentring import recentre_sessions
 
 
@@ -129,6 +137,27 @@ class ReportingTests(unittest.TestCase):
         self.assertEqual(table.loc[("axe 1", "motif"), "électrodes principales"], "C")
         self.assertEqual(table.loc[("axe 1", "motif"), "poids (%)"], 100)
         self.assertEqual(table.loc[("axe 1", "filtre"), "puissance"], "augmente")
+
+
+class ScoreTextTests(unittest.TestCase):
+    def test_accuracy_summary_reports_both_scores(self):
+        y_true = np.array(["a", "a", "b", "b"])
+        y_pred = np.array(["a", "a", "a", "b"])
+        self.assertEqual(accuracy_summary(y_true, y_pred), "accuracy 75.0%, balanced accuracy 75.0%")
+
+    def test_percent_text_for_one_and_several_scores(self):
+        self.assertEqual(percent_text([0.845]), "84.5 %")
+        self.assertEqual(percent_text([0.8, 0.9]), "85.0 ± 5.0 %")
+
+    def test_scores_by_group_has_one_row_per_group_and_model(self):
+        y_true = np.array(["left", "right", "left", "right"])
+        groups = np.array([1, 1, 2, 2])
+        predictions = {"first": np.array(["left", "right", "right", "right"]), "second": np.array(["right"] * 4)}
+        table = scores_by_group(y_true, predictions, groups, positive_label="right")
+        self.assertEqual(table.shape, (4, 2))
+        self.assertAlmostEqual(table.loc[(1, "first"), "balanced accuracy (%)"], 100.0)
+        self.assertAlmostEqual(table.loc[(2, "first"), "réponses « droite » (%)"], 100.0)
+        self.assertAlmostEqual(table.loc[(1, "second"), "balanced accuracy (%)"], 50.0)
 
 
 class PlottingTests(unittest.TestCase):

@@ -3,6 +3,7 @@
 import numpy as np
 import pandas as pd
 
+from utilities.classification.metrics import classification_metrics
 from utilities.rank_two import normalised_profiles, top_electrodes
 
 
@@ -100,3 +101,50 @@ def reading_table(profiles: dict, channel_names, count: int = 4) -> pd.DataFrame
                 "poids (%)": round(100 * share),
             })
     return pd.DataFrame(rows).set_index(["axe", "vecteur"])
+
+
+def accuracy_summary(y_true, y_pred) -> str:
+    """Return the accuracy and the balanced accuracy of a prediction as a short text, for example `accuracy 89.7%, balanced accuracy 89.7%`."""
+    scores = classification_metrics(y_true, y_pred)
+    accuracy = scores["accuracy"]
+    balanced_accuracy = scores["balanced_accuracy"]
+    return f"accuracy {accuracy:.1%}, balanced accuracy {balanced_accuracy:.1%}"
+
+
+def percent_text(scores) -> str:
+    """Format accuracy scores (fractions) as percentages.
+
+    One score gives `89.7 %`. Several scores give `mean ± standard deviation %`.
+    The standard deviation divides by the number of scores, as `numpy.std`.
+    """
+    values = np.asarray(scores, dtype=float)
+    mean = 100 * values.mean()
+    if len(values) == 1:
+        return f"{mean:.1f} %"
+    deviation = 100 * values.std()
+    return f"{mean:.1f} ± {deviation:.1f} %"
+
+
+def scores_by_group(y_true, predictions: dict, groups, positive_label: str) -> pd.DataFrame:
+    """Balanced accuracy and share of `positive_label` answers of each model, for each group of trials.
+
+    `predictions` maps a model name to its predicted labels. A group is for
+    example a subject. The result has one row per group and model, with the
+    columns `balanced accuracy (%)` and `réponses « droite » (%)`.
+    """
+    rows = []
+    for group in np.unique(groups):
+        mask = groups == group
+        for model_name, predicted in predictions.items():
+            group_scores = classification_metrics(y_true[mask], predicted[mask])
+            balanced = 100 * group_scores["balanced_accuracy"]
+            share = 100 * np.mean(predicted[mask] == positive_label)
+            rows.append(
+                {
+                    "sujet": group,
+                    "modèle": model_name,
+                    "balanced accuracy (%)": balanced,
+                    "réponses « droite » (%)": share,
+                }
+            )
+    return pd.DataFrame(rows).set_index(["sujet", "modèle"])
