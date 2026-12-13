@@ -360,7 +360,7 @@ Pour chaque k de 1 à 22, on cherche le basculement sur le rayon de la troncatur
 
 ### 8.16 Code d'Océane et de Dimitri rejoué (calcul local)
 
-Question : quelle précision donnent les codes d'origine des deux étudiants sur BNCI2014_001 (main gauche contre main droite, 9 sujets), et comment se comparent-ils à nos modèles ? Les scripts sont dans `scripts/baselines/`, les tableaux dans `results/baselines/`. La figure est `15-comparaison-dimitri-oceane.png` (hors du dépôt).
+Question : quelle précision donnent les codes d'origine des deux étudiants sur BNCI2014_001 (main gauche contre main droite, 9 sujets), et comment se comparent-ils à nos modèles ? Les scripts sont dans `scripts/baselines/`, les tableaux dans `results/baselines/`. La figure est `figures/15-comparaison-dimitri-oceane.png` (script `scripts/figures/make_figures.py`).
 
 **Chiffres déjà présents dans leurs sorties enregistrées.**
 
