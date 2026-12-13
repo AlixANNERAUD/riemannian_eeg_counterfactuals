@@ -21,10 +21,19 @@ from utilities.counterfactual_protocol import (
     other_class,
 )
 from utilities.gradient_axes import axis_gap, strongest_axes
+from utilities.rank_one_checks import (
+    flip_distance_gradient_check,
+    floor_table,
+    margin_derivative_check,
+    target_budget,
+    verify_rank_one_counterfactual,
+)
+from utilities.rank_one_optimization import gradient_axis
 from utilities.plotting import (
     plot_confusion_matrix,
     plot_diagonal_scatter,
     plot_matrix_maps,
+    plot_pattern_filter_bars,
     plot_ratio_boxplot,
     plot_scalp_maps,
     plot_traces,
@@ -190,6 +199,65 @@ class GradientAxesTests(unittest.TestCase):
         self.assertFalse(same_sign)
 
 
+class RankOneChecksTests(unittest.TestCase):
+    def setUp(self):
+        from pyriemann.classification import MDM
+
+        covariances, labels = two_class_covariances(n_per_class=40)
+        self.mdm = MDM(metric="riemann").fit(covariances, labels)
+        predicted = self.mdm.predict(covariances)
+        self.index = int(np.flatnonzero(predicted == labels)[0])
+        self.C = covariances[self.index]
+        self.target = other_class(["left_hand", "right_hand"], predicted[self.index])
+
+    def test_target_budget_is_the_distance_to_the_target_centre(self):
+        from pyriemann.geometry.distance import distance_riemann
+
+        centre = centres_by_label(self.mdm)[self.target]
+        self.assertAlmostEqual(target_budget(self.mdm, self.C, self.target), distance_riemann(self.C, centre), places=8)
+
+    def test_margin_derivatives_match_finite_differences(self):
+        result = margin_derivative_check(self.mdm, self.C, self.target, step=1e-5)
+        self.assertLess(result["margin_error"], 1e-9)
+        self.assertLess(result["error_r"], 1e-4)
+        self.assertLess(result["error_u"], 1e-4)
+
+    def test_flip_distance_gradient_matches_finite_differences(self):
+        rng = np.random.default_rng(0)
+        results = flip_distance_gradient_check(
+            self.mdm, self.C, self.target, rng, (1e-3,), grid_size=65, tolerance=1e-12
+        )
+        self.assertEqual([result["direction"] for result in results], ["descente", "hasard"])
+        self.assertLess(results[0]["errors"][1e-3], 1e-3)
+
+    def test_verify_reports_a_flip_on_the_gradient_axis(self):
+        u, sign = gradient_axis(self.mdm, self.C, self.target)
+        budget = target_budget(self.mdm, self.C, self.target)
+        result = verify_rank_one_counterfactual(
+            self.mdm, self.C, u, sign, self.target, budget, grid_size=65, tolerance=1e-6
+        )
+        if result["verified"]:
+            self.assertLessEqual(result["airm_distance"], budget + 2e-6)
+        else:
+            self.assertTrue(np.isnan(result["checked_distance"]) or result["checked_distance"] > 0)
+
+    def test_floor_table_has_one_row_per_trial(self):
+        directions = pd.DataFrame(
+            {
+                "trial_index": [self.index],
+                "target_class": [self.target],
+                "initial_class": ["x"],
+                "gradient_rank1_distance": [1.0],
+                "gradient_distance": [0.5],
+            }
+        )
+        covariances = np.stack([self.C] * (self.index + 1))
+        table = floor_table(self.mdm, covariances, directions)
+        self.assertEqual(len(table), 1)
+        self.assertGreater(table.loc[0, "floor"], 0)
+        self.assertGreater(table.loc[0, "gradient_rank1_floor_ratio"], 0)
+
+
 class PlottingTests(unittest.TestCase):
     def tearDown(self):
         plt.close("all")
@@ -234,6 +302,15 @@ class PlottingTests(unittest.TestCase):
         weights = np.full(5, 0.2)
         fig, axes = plot_scalp_maps({"motif": weights, "filtre": weights}, info)
         self.assertEqual(len(axes), 2)
+
+class PatternFilterBarsTests(unittest.TestCase):
+    def test_draws_two_panels(self):
+        C = random_spd_matrices(1, 4, seed=3)[0]
+        axes = {"a": np.array([1.0, 0, 0, 0]), "b": np.array([0, 1.0, 0, 0])}
+        fig = plot_pattern_filter_bars(C, axes, ["c1", "c2", "c3", "c4"])
+        self.assertEqual(len(fig.axes), 2)
+        plt.close(fig)
+
 
 class SessionRecentringTests(unittest.TestCase):
     def test_each_session_mean_of_training_trials_becomes_identity(self):

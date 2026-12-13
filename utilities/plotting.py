@@ -7,6 +7,8 @@ import pandas as pd
 import seaborn as sns
 from sklearn.metrics import ConfusionMatrixDisplay
 
+from utilities.counterfactuals import pattern_and_filter
+
 
 def plot_matrix_maps(matrices: dict, channel_names, colorbar_label: str, *, panel_size=(6.5, 6), title=None):
     """Draw several electrode-by-electrode matrices side by side on one colour scale.
@@ -140,3 +142,28 @@ def plot_traces(times, traces: dict, *, ylabel: str, xlabel: str = "Temps (s)", 
     if title is not None:
         fig.suptitle(title)
     return fig, axes
+
+
+def plot_pattern_filter_bars(C, axes: dict, channel_names, *, figsize=(13, 7)):
+    """Bar plots of the pattern `v` and of the filter `w` of several axes, for one trial.
+
+    `axes` maps a name to a unit axis `u` (whitened coordinates of the trial
+    `C`). The top panel shows the pattern `v = C^1/2 u`. The bottom panel shows
+    the filter `w = C^-1/2 u`. Each profile is normalised: its sum is 1.
+    """
+    rows = []
+    for axis_name, u in axes.items():
+        pattern, filter_vector = pattern_and_filter(C, u)
+        pattern_profile = pattern**2 / np.sum(pattern**2)
+        filter_profile = filter_vector**2 / np.sum(filter_vector**2)
+        for electrode, pattern_weight, filter_weight in zip(channel_names, pattern_profile, filter_profile):
+            rows.append({"electrode": electrode, "axe": axis_name, "vecteur": "motif v", "weight": pattern_weight})
+            rows.append({"electrode": electrode, "axe": axis_name, "vecteur": "filtre w", "weight": filter_weight})
+    frame = pd.DataFrame(rows)
+    fig, panels = plt.subplots(2, 1, figsize=figsize, constrained_layout=True, sharex=True)
+    for ax, vector_name in zip(panels, ("motif v", "filtre w")):
+        subset = frame.loc[frame["vecteur"] == vector_name]
+        sns.barplot(data=subset, x="electrode", y="weight", hue="axe", errorbar=None, ax=ax)
+        ax.set(ylabel="Poids normalisé", title=vector_name)
+    panels[1].tick_params(axis="x", rotation=90)
+    return fig
