@@ -5,7 +5,10 @@ file: the balanced accuracy of each alignment of the second session, for
 the SPDNet and the MDM, with the reference rows. Each alignment is scored
 on the trials that it evaluates: all 144 trials, except the block
 alignments of N trials (trials N + 1 to 144). The whiskers are one
-standard error over the 9 subject means (standard deviation / 3).
+unpaired standard error over the 9 subject means (standard deviation / 3).
+They do not measure the difference with the offline row. The paired
+standard errors of that difference are in the summary file
+(``*_difference_with_offline_standard_error``).
 
 Usage, from the repository root::
 
@@ -22,7 +25,7 @@ import pandas as pd
 
 REPOSITORY = Path(__file__).resolve().parents[2]
 DEFAULT_SUMMARY = REPOSITORY / "results" / "sweeps" / "causal_alignment_summary.csv"
-DEFAULT_OUTPUT = REPOSITORY / "figures" / "alignement-causal-entre-sujets.png"
+DEFAULT_OUTPUT = REPOSITORY / "figures" / "25-alignement-causal-entre-sujets.png"
 
 # Rows from top to bottom: (alignment, French label). None marks a gap between groups.
 ROWS = [
@@ -113,8 +116,9 @@ def make_figure(summary: pd.DataFrame, output: Path) -> None:
                     color=TEXT, fontsize=14, y=1.04)
     note = ("Ligne « aucun alignement » : bleu = modèle entre sujets sans alignement, vert = modèle intra-sujet "
             "sans alignement. Blocs de N essais : évalués sur les essais N + 1 à 144, les autres sur les 144 "
-            "essais.\nMoustaches : erreur type sur les 9 sujets. Seule la ligne « session 2 entière » utilise "
-            "des essais futurs ; aucune variante n'utilise les étiquettes de la session 2.")
+            "essais.\nMoustaches : erreur type non appariée sur les 9 sujets (elle ne mesure pas l'écart avec "
+            "« session 2 entière »). Seule la ligne « session 2 entière » utilise des essais futurs ; "
+            "aucune variante n'utilise les étiquettes de la session 2.")
     figure.text(0.01, -0.04, note, color=SECONDARY, fontsize=9, ha="left", va="top")
     figure.tight_layout()
     output.parent.mkdir(parents=True, exist_ok=True)
