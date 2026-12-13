@@ -73,6 +73,13 @@ mean squared distance of the first-session trials to M_(n-1). When the start
 is the identity and fewer than `MINIMUM_PAST_TRIALS` earlier trials exist,
 the dispersion is not defined and the power is 1 (no stretching).
 
+Limit of the stretching power on the first trials. The mean of a few trials
+is close to those trials, so the dispersion around it is small, and the power
+is larger than its settled value. In the results, the median power of the
+``rotated`` model with an identity start is 0.71, 0.59, 0.57 and 0.53 on the
+trials 3 to 6, and about 0.4 from trial 20. The computation is not changed,
+because that would change the published results.
+
 One row per model, alignment and trial of the second session. The merge
 (`scripts.sweeps.causal_alignment_summary`) computes the scores.
 """
@@ -92,6 +99,8 @@ JOB = "causal-alignment"
 BLOCK_SIZES = (5, 10, 20, 40)
 PRIOR_WEIGHTS = (10, 144)
 FORGETTING_STEPS = (0.05, 0.1)
+# With fewer earlier trials the power is 1. With exactly this number the power
+# is still too large (see "Limit of the stretching power on the first trials").
 MINIMUM_PAST_TRIALS = 2
 MODEL_TRAININGS = ("raw", "recentred", "rotated", "within", "within_recentred")
 # Models that get the causal alignments, and whether they also stretch.
