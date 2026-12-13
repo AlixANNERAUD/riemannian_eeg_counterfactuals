@@ -852,7 +852,7 @@ Question: sections 5 and 10 align the second session of the left-out subject wit
 
 Causal rule. The statistics that align trial n of the second session use only the trials of the second session recorded before trial n, without their labels, and the first session of the same subject (recorded on an earlier day, with its labels). No label of the second session is used. The unit tests check that a change of the later trials changes no earlier alignment or prediction, and that a permutation of the second-session labels changes no alignment or prediction.
 
-Trial order. The covariance file keeps the order of MOABB: session `0train`, then `1test`; in each session, the runs `0` to `5`; in each run, the trials in increasing time of their event (24 left-hand and right-hand trials per run). This was checked on subject 1: the event samples increase inside each run. The task stops if the run numbers of the second session decrease. `trial_index` 0 is the first trial of run `0` of the second session.
+Trial order. The covariance file keeps the order of MOABB: session `0train`, then `1test`; in each session, the runs `0` to `5`; in each run, the trials in increasing time of their event (24 trials per run, 12 of each class). The task stops if the covariance file has no `runs` array, if the session names are not exactly `0train` and `1test`, or if the run numbers of the second session decrease. The covariance file has no event time, so the task cannot check the order of the events inside a run. That order is the file order. It was checked by hand on subject 1 only: the event samples increase inside each run. `trial_index` 0 is the first trial of run `0` of the second session.
 
 Models. Same sources, networks, seeds and settings as section 10. One task trains five pairs of models (SPDNet and MDM):
 
@@ -882,7 +882,7 @@ Tables:
 
 - `causal_alignment_trials.csv.gz`: one row per left-out subject, network seed, model, alignment and trial (159408 rows): label, both predictions, `evaluated` (false for the calibration trials of a block), `mean_distance_to_session_mean` (AIRM distance between the mean used for the trial and the mean of the complete second session, a diagnostic) and `stretch_power`.
 - `causal_alignment_runs.csv`: scores of each run (subject and seed) for each `first_evaluated_trial` s in 0, 5, 10, 20, 40, on the trials s + 1 to 144. A block of N trials has rows only for s >= N, so the rows with the same s compare all alignments on the same trials.
-- `causal_alignment_summary.csv`: per model, alignment and s: mean over the 9 subjects of the seed means, with the spread over subjects (`*_subject_std`, `*_subject_min`, `*_subject_max`), the predicted right-hand share, `*_bias` (mean of `|share - 0.5|`), and the mean difference with `offline_session_two` and `session_one_mean` of the same model on the same trials (`*_difference_with_*`, `*_subjects_above_*`).
+- `causal_alignment_summary.csv`: per model, alignment and s: mean over the 9 subjects of the seed means, with the spread over subjects (`*_subject_std`, `*_subject_min`, `*_subject_max`), the predicted right-hand share, `*_bias` (mean of `|share - 0.5|`), and the paired difference with `offline_session_two` and `session_one_mean` of the same model on the same trials. The difference is paired over the 9 subjects (seed means): `*_difference_with_*` is its mean, `*_difference_with_*_standard_error` its standard error (standard deviation over subjects divided by 3) and `*_subjects_above_*` the number of subjects with a positive difference.
 - `causal_alignment_trial_bins.csv`: accuracy on the trials 1-10, 11-20, 21-40 and 41-144 (not balanced accuracy: the bins are small and not balanced).
 - `causal_alignment_reproduction.csv`: comparison of the complete-session rows with the rows of sections 10 and the control job that they repeat.
 
@@ -928,7 +928,22 @@ Balanced accuracy of the second session, mean over 9 subjects (seed means), in b
 | within-subject, recentred | forgetting w = 0.05, identity start | 81.4 % (58.6-97.7) | 0.51 | 77.9 % (52.1-96.5) | 0.53 |
 | within-subject, recentred | forgetting w = 0.1, identity start | 81.5 % (59.5-97.7) | 0.51 | 78.0 % (53.5-96.5) | 0.52 |
 
-The variants `forgetting_<w>_session_one` are within 0.7 point of `forgetting_<w>_identity` for every model (see the summary). The standard deviation over the 3 seeds of the subject mean is at most 1.1 point (SPDNet) and 0 (MDM, deterministic).
+The variants `forgetting_<w>_session_one` are within 0.7 point of `forgetting_<w>_identity` for every model (see the summary). The standard deviation over the 3 seeds of the mean over the 9 subjects is at most 1.1 point (SPDNet) and 0 (MDM, deterministic).
+
+Paired difference with the offline mean (`offline_session_two`) of the same model, in points of balanced accuracy: mean over the 9 subjects ± standard error, and in brackets the number of subjects above the offline mean. Blocks are compared with the offline mean on their evaluated trials. With 9 subjects (8 degrees of freedom), a difference smaller than 2.3 standard errors cannot be told from 0 at the 5 % level.
+
+| Alignment | recentred SPDNet | recentred MDM | Procrustes SPDNet | Procrustes MDM | within-subject SPDNet | within-subject MDM |
+|---|---|---|---|---|---|---|
+| session 1 | -4.3 ± 2.3 (1) | -5.6 ± 2.3 (1) | -4.5 ± 2.4 (1) | -6.9 ± 2.8 (2) | -6.6 ± 3.0 (1) | -3.7 ± 2.2 (1) |
+| block 5 | -2.1 ± 1.1 (2) | -5.1 ± 2.5 (2) | -0.8 ± 0.8 (2) | -1.2 ± 1.8 (3) | -1.4 ± 0.6 (2) | -1.3 ± 2.1 (4) |
+| block 10 | -1.3 ± 1.1 (3) | -4.1 ± 2.2 (2) | +0.2 ± 0.7 (3) | -1.8 ± 1.8 (3) | -2.1 ± 0.5 (0) | -1.2 ± 1.9 (2) |
+| block 20 | -0.4 ± 0.7 (5) | -2.8 ± 2.2 (4) | -2.0 ± 0.7 (1) | -2.4 ± 1.5 (3) | -2.8 ± 1.0 (1) | -3.0 ± 1.9 (3) |
+| block 40 | -0.4 ± 0.6 (4) | -3.2 ± 1.7 (2) | -1.5 ± 1.0 (2) | -2.4 ± 1.7 (3) | -2.2 ± 1.2 (1) | -3.5 ± 1.6 (3) |
+| incremental, identity start | +0.4 ± 0.5 (4) | -0.5 ± 0.7 (3) | +0.1 ± 0.4 (4) | +0.1 ± 0.4 (4) | -0.4 ± 0.4 (2) | -0.6 ± 0.6 (3) |
+| incremental, session 1 start, k = 10 | -0.2 ± 0.4 (3) | -1.6 ± 1.1 (3) | -0.5 ± 0.3 (2) | -0.2 ± 0.6 (4) | -0.7 ± 0.5 (1) | -0.7 ± 0.7 (4) |
+| incremental, session 1 start, k = 144 | -2.0 ± 1.3 (2) | -2.5 ± 1.8 (3) | -2.6 ± 1.6 (1) | -3.9 ± 1.7 (2) | -3.8 ± 2.0 (1) | -2.5 ± 1.4 (2) |
+| forgetting w = 0.05, identity start | +0.6 ± 0.6 (5) | +0.8 ± 0.8 (4) | -0.2 ± 0.4 (3) | +0.3 ± 0.6 (4) | -0.2 ± 0.6 (3) | +1.0 ± 0.7 (5) |
+| forgetting w = 0.1, identity start | +0.7 ± 0.7 (6) | +1.4 ± 1.0 (5) | -0.4 ± 0.6 (3) | +1.0 ± 1.0 (5) | -0.1 ± 0.6 (4) | +1.2 ± 0.8 (5) |
 
 Same trials (trials 41 to 144, `first_evaluated_trial` 40), SPDNet / MDM:
 
