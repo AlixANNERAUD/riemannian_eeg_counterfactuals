@@ -119,7 +119,7 @@ mdm_methods = {}
 mdm_methods["Géodésique d'Océane\n(rang 22)"] = ray_result(
     search_target_on_ray(mdm, C, S_reference, target, budget, grid_size=GRID_SIZE, tolerance=TOLERANCE), C, S_reference)
 gradient = mdm_margin_gradient(mdm, C, target)
-mdm_methods["Gradient complet = FGM\n(rang 22)"] = ray_result(
+mdm_methods["Gradient complet\n(rang 22)"] = ray_result(
     search_target_on_ray(mdm, C, gradient, target, budget, grid_size=GRID_SIZE, tolerance=TOLERANCE), C, gradient)
 eigenvalue, u_reference, S_reference_one = dominant_rank_one(S_reference)
 found = search_target_on_ray(mdm, C, S_reference_one, target, budget, grid_size=GRID_SIZE, tolerance=TOLERANCE)
@@ -154,7 +154,7 @@ spdnet_methods["Géodésique vers le centre\ndu MDM (rang 22)"] = ray_result(
     search_target_on_ray_spdnet(network, C, S_reference, network_target, budget, grid_size=GRID_SIZE,
                                 tolerance=TOLERANCE), C, S_reference)
 gradient = spdnet_margin_gradient(network, C, network_target)
-spdnet_methods["Gradient complet = FGM\n(rang 22)"] = ray_result(
+spdnet_methods["Gradient complet\n(rang 22)"] = ray_result(
     search_target_on_ray_spdnet(network, C, gradient, network_target, budget, grid_size=GRID_SIZE,
                                 tolerance=TOLERANCE), C, gradient)
 u_gradient, sign = spdnet_gradient_axis(network, C, network_target)
@@ -239,8 +239,12 @@ def make_figure(case, file_name, note):
 
 common_note = (
     "Sujet 1, tirage 0. Chaque contrefactuel X est pris au premier basculement. Budget : distance AIRM de l'essai "
-    "au centre opposé du MDM. Ligne 1 : X − C divisé par √(Cᵢᵢ Cⱼⱼ) (diagonale = variation relative de variance). "
-    "Ligne 2 : 10 log10(Xᵢᵢ / Cᵢᵢ).\nLigne 3 : motif v = C^1/2 u, signe choisi pour que la plus grande valeur soit "
+    "au centre opposé du MDM.\n"
+    "Ligne 1 : changement X − C, normalisé par √(Cᵢᵢ Cⱼⱼ). « Rang » = rang du déplacement, X reste SPD de rang 22. "
+    "La diagonale est la variation relative de variance.\n"
+    "Gradient complet : même direction qu'un FGM, amplitude cherchée au lieu d'être fixée. "
+    "Ligne 2 : 10 log10(Xᵢᵢ / Cᵢᵢ).\n"
+    "Ligne 3 : motif v = C^1/2 u, signe choisi pour que la plus grande valeur soit "
     "positive (seule la forme compte). Mêmes échelles de couleur sur une ligne.")
 for case, file_name in ((mdm_case, "17-mdm-changements-par-methode.png"),
                         (spdnet_case, "18-spdnet-changements-par-methode.png")):
