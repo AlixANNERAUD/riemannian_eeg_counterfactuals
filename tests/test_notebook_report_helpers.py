@@ -1,0 +1,171 @@
+"""Synthetic checks of the protocol, table and figure helpers of the notebooks (no EEG download)."""
+
+import unittest
+from unittest.mock import Mock
+
+import matplotlib
+
+matplotlib.use("Agg")
+
+import matplotlib.pyplot as plt
+import mne
+import numpy as np
+import pandas as pd
+
+from utilities.counterfactual_protocol import (
+    FlipTrials,
+    centres_by_code,
+    centres_by_label,
+    collect_flip_trials,
+    distance_to_centre,
+    other_class,
+)
+from utilities.plotting import (
+    plot_confusion_matrix,
+    plot_diagonal_scatter,
+    plot_matrix_maps,
+    plot_ratio_boxplot,
+    plot_scalp_maps,
+    plot_weight_distribution,
+)
+from utilities.reporting import axis_profiles, direction_summary, quantile_table, reading_table
+
+
+def random_spd_matrices(n_matrices, n_channels, seed, shift=0.0):
+    rng = np.random.default_rng(seed)
+    matrices = []
+    for _ in range(n_matrices):
+        factor = rng.standard_normal((n_channels, n_channels + 3))
+        matrices.append(factor @ factor.T / (n_channels + 3) + shift * np.eye(n_channels))
+    return np.array(matrices)
+
+
+def two_class_covariances(n_per_class=30, n_channels=4):
+    """Two classes whose first channel has a different power."""
+    first = random_spd_matrices(n_per_class, n_channels, seed=1)
+    second = random_spd_matrices(n_per_class, n_channels, seed=2)
+    second[:, 0, 0] *= 4.0
+    covariances = np.concatenate([first, second])
+    labels = np.array(["left_hand"] * n_per_class + ["right_hand"] * n_per_class)
+    return covariances, labels
+
+
+class CounterfactualProtocolTests(unittest.TestCase):
+    def setUp(self):
+        from pyriemann.classification import MDM
+
+        covariances, labels = two_class_covariances()
+        self.covariances = covariances
+        self.mdm = MDM(metric="riemann").fit(covariances, labels)
+
+    def test_centres_by_label_and_by_code_agree(self):
+        by_label = centres_by_label(self.mdm)
+        by_code = centres_by_code(self.mdm, ["left_hand", "right_hand"])
+        np.testing.assert_array_equal(by_code[0], by_label["left_hand"])
+        np.testing.assert_array_equal(by_code[1], by_label["right_hand"])
+
+    def test_other_class(self):
+        self.assertEqual(other_class(["left_hand", "right_hand"], "left_hand"), "right_hand")
+        with self.assertRaises(ValueError):
+            other_class(["a", "b", "c"], "a")
+
+    def test_distance_to_centre_is_the_airm_distance(self):
+        from pyriemann.geometry.distance import distance_riemann
+
+        centre = self.mdm.covmeans_[1]
+        trial = self.covariances[0]
+        self.assertAlmostEqual(distance_to_centre(trial, centre), distance_riemann(trial, centre), places=10)
+
+    def test_collect_flip_trials_calls_gradient_function_per_trial(self):
+        centres = centres_by_label(self.mdm)
+        gradient_function = Mock(return_value=np.eye(4))
+        trials = collect_flip_trials(
+            self.covariances, [0, 5], ["right_hand", "right_hand"], centres, gradient_function
+        )
+        self.assertIsInstance(trials, FlipTrials)
+        self.assertEqual(gradient_function.call_count, 2)
+        np.testing.assert_array_equal(trials.trial_indices, [0, 5])
+        np.testing.assert_array_equal(trials.matrices[1], self.covariances[5])
+        self.assertAlmostEqual(
+            trials.budgets[0], distance_to_centre(self.covariances[0], centres["right_hand"])
+        )
+
+
+class ReportingTests(unittest.TestCase):
+    def test_quantile_table_values(self):
+        table = quantile_table({"a": pd.Series([1.0, 2.0, 3.0, 4.0, np.inf])}, decimals=2)
+        self.assertEqual(table.loc["a", "médiane"], 3.0)
+        self.assertEqual(table.loc["a", "Q1"], 2.0)
+        self.assertEqual(table.loc["a", "max"], np.inf)
+
+    def test_direction_summary_counts_failures_as_infinite(self):
+        table = pd.DataFrame({
+            "budget": [2.0, 2.0, 2.0, 2.0],
+            "initial_class": ["a", "a", "b", "b"],
+            "reference_success": [True, True, True, True],
+            "reference_distance": [1.0, 1.0, 1.0, 1.0],
+            "gradient_success": [True, False, True, True],
+            "gradient_distance": [0.5, np.nan, 0.5, 1.0],
+            "random_success_fraction": [0.0, 0.0, 0.5, 0.5],
+            "random_median_distance": [np.nan, np.nan, 1.0, 1.0],
+        })
+        summary = direction_summary(
+            table, ["reference", "gradient", "random"], denominator="budget",
+            ratio_label="ratio", class_column="initial_class",
+        )
+        self.assertEqual(summary.loc["gradient", "bascule (%)"], 75.0)
+        self.assertEqual(summary.loc["gradient", "bascule depuis a (%)"], 50.0)
+        self.assertEqual(summary.loc["gradient", "ratio"], 0.375)
+        self.assertEqual(summary.loc["random", "ratio"], np.inf)
+        self.assertEqual(summary.loc["reference", "bascule (%)"], 100.0)
+
+    def test_reading_table_names_heaviest_electrodes(self):
+        covariance = np.eye(4)
+        axis = np.array([0.0, 0.0, 1.0, 0.0])
+        profiles = axis_profiles(covariance, {"axe 1": (0.5, axis)})
+        table = reading_table(profiles, ["A", "B", "C", "D"], count=1)
+        self.assertEqual(table.loc[("axe 1", "motif"), "électrodes principales"], "C")
+        self.assertEqual(table.loc[("axe 1", "motif"), "poids (%)"], 100)
+        self.assertEqual(table.loc[("axe 1", "filtre"), "puissance"], "augmente")
+
+
+class PlottingTests(unittest.TestCase):
+    def tearDown(self):
+        plt.close("all")
+
+    def test_matrix_maps_share_the_colour_scale(self):
+        names = ["A", "B", "C"]
+        matrices = {"un": np.eye(3), "deux": 2 * np.eye(3)}
+        fig, axes = plot_matrix_maps(matrices, names, "valeur")
+        self.assertEqual(len(axes), 2)
+        scales = {tuple(ax.collections[0].get_clim()) for ax in axes}
+        self.assertEqual(scales, {(-2.0, 2.0)})
+
+    def test_confusion_matrix_has_the_counts(self):
+        display = plot_confusion_matrix(["a", "a", "b", "b"], ["a", "b", "b", "b"], ["a", "b"])
+        np.testing.assert_array_equal(display.confusion_matrix, [[1, 1], [0, 2]])
+
+    def test_ratio_boxplot_counts_kept_values(self):
+        fig, ax = plt.subplots()
+        plot_ratio_boxplot({"x": pd.Series([1.0, np.nan, 2.0])}, ax, "ratio", "titre")
+        labels = [tick.get_text() for tick in ax.get_xticklabels()]
+        self.assertEqual(labels, ["x\nn=2"])
+        self.assertEqual(ax.get_yscale(), "log")
+
+    def test_diagonal_scatter_and_weight_distribution_run(self):
+        fig, axes = plt.subplots(1, 2)
+        data = pd.DataFrame({"x": [1.0, 2.0], "y": [1.5, 1.0], "hue": ["a", "b"]})
+        plot_diagonal_scatter(data, "x", "y", axes[0], hue="hue")
+        weights = np.full((4, 3), 1 / 3)
+        plot_weight_distribution(weights, ["a", "a", "b", "b"], ["P", "Q", "R"], axes[1], ylabel="y", title="t")
+
+    def test_scalp_maps_use_the_electrode_positions(self):
+        names = ["Fz", "Cz", "Pz", "C3", "C4"]
+        info = mne.create_info(names, sfreq=250.0, ch_types="eeg")
+        info.set_montage(mne.channels.make_standard_montage("standard_1005"))
+        weights = np.full(5, 0.2)
+        fig, axes = plot_scalp_maps({"motif": weights, "filtre": weights}, info)
+        self.assertEqual(len(axes), 2)
+
+if __name__ == "__main__":
+    unittest.main()
