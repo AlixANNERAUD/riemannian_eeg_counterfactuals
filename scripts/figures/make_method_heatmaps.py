@@ -55,7 +55,7 @@ OPTIMISATION = dict(max_iterations=100, initial_step=0.1, max_step=0.5, grid_siz
 
 TEXT_PRIMARY = "#191919"
 TEXT_SECONDARY = "#666666"
-CMAP = "RdBu_r"
+COLOUR_MAP = "RdBu_r"
 CLASS_NAMES = {"left_hand": "main gauche", "right_hand": "main droite"}
 
 plt.rcParams.update({
@@ -198,12 +198,12 @@ def make_figure(case, file_name, note):
                 axis.axis("off")
             heat_axis.set_title(f"{name}\npas de bascule dans le budget", color=TEXT_PRIMARY)
             continue
-        image = heat_axis.imshow(normalised_change(C, result["X"]), cmap=CMAP, vmin=-matrix_bound, vmax=matrix_bound)
+        image = heat_axis.imshow(normalised_change(C, result["X"]), cmap=COLOUR_MAP, vmin=-matrix_bound, vmax=matrix_bound)
         heat_axis.set_xticks(ticks, channel_names, rotation=90, fontsize=5)
         heat_axis.set_yticks(ticks, channel_names, fontsize=5)
         heat_axis.set_title(f"{name}\nbascule à {french(result['distance'] / case['budget'], 3)} du budget")
         power_image, _ = mne.viz.plot_topomap(
-            power_change_db(C, result["X"]), info, axes=power_axis, show=False, cmap=CMAP,
+            power_change_db(C, result["X"]), info, axes=power_axis, show=False, cmap=COLOUR_MAP,
             vlim=(-power_bound, power_bound), contours=0, sensors="k,", names=channel_names)
         for text in power_axis.texts:
             text.set_fontsize(5)
@@ -214,16 +214,16 @@ def make_figure(case, file_name, note):
         else:
             pattern = result["pattern"]
             bound = np.abs(pattern).max()
-            pattern_image, _ = mne.viz.plot_topomap(pattern / bound, info, axes=pattern_axis, show=False, cmap=CMAP, vlim=(-1, 1),
+            pattern_image, _ = mne.viz.plot_topomap(pattern / bound, info, axes=pattern_axis, show=False, cmap=COLOUR_MAP, vlim=(-1, 1),
                                  contours=0, sensors="k,", names=channel_names)
             for text in pattern_axis.texts:
                 text.set_fontsize(5)
             factor = np.exp((1 if result["power_word"] == "monte" else -1) * result["distance"])
-            pattern_axis.set_title(f"motif v : sa puissance {result['power_word']}\n(× {french(factor, 2)})",
+            pattern_axis.set_title(f"signal de motif v : puissance\n× {french(factor, 2)}",
                                    fontsize=8.5)
     figure.colorbar(image, ax=axes[0, :], shrink=0.8, pad=0.01,
                     label="(X − C)ᵢⱼ / √(Cᵢᵢ Cⱼⱼ)")
-    figure.colorbar(power_image, ax=axes[1, :], shrink=0.8, pad=0.01, label="Puissance de l'électrode (dB)")
+    figure.colorbar(power_image, ax=axes[1, :], shrink=0.8, pad=0.01, label="Variation de puissance par électrode (dB)")
     figure.colorbar(pattern_image, ax=axes[2, :], shrink=0.8, pad=0.01, label="Motif v (divisé par son max)")
     axes[1, 0].set_ylabel("Puissance par électrode", fontsize=9)
     figure.suptitle(
@@ -237,15 +237,24 @@ def make_figure(case, file_name, note):
     print(path)
 
 
+REFERENCE_PATTERN_NAME = "Méthode 1\n(rang 1)"
+reference_pattern = mdm_case["methods"][REFERENCE_PATTERN_NAME]["pattern"]
+for aligned_case in (mdm_case, spdnet_case):
+    for aligned_result in aligned_case["methods"].values():
+        if aligned_result is None or aligned_result["pattern"] is None:
+            continue
+        if aligned_result["pattern"] @ reference_pattern < 0:
+            aligned_result["pattern"] = -aligned_result["pattern"]
+
 common_note = (
     "Sujet 1, tirage 0. Chaque contrefactuel X est pris au premier basculement. Budget : distance AIRM de l'essai "
     "au centre opposé du MDM.\n"
     "Ligne 1 : changement X − C, normalisé par √(Cᵢᵢ Cⱼⱼ). « Rang » = rang du déplacement, X reste SPD de rang 22. "
     "La diagonale est la variation relative de variance.\n"
-    "Gradient complet : même direction qu'un FGM, amplitude cherchée au lieu d'être fixée. "
+    "Gradient complet : direction du gradient riemannien (AIRM) suivie le long de la géodésique, comme le FGM riemannien de Dimitri, amplitude cherchée au lieu d'être fixée. "
     "Ligne 2 : 10 log10(Xᵢᵢ / Cᵢᵢ).\n"
-    "Ligne 3 : motif v = C^1/2 u, signe choisi pour que la plus grande valeur soit "
-    "positive (seule la forme compte). Mêmes échelles de couleur sur une ligne.")
+    "Ligne 3 : motif v = C^1/2 u. Le signe de v est arbitraire : il est aligné sur le motif de la méthode 1 "
+    "du MDM (seule la forme compte). Mêmes échelles de couleur sur une ligne.")
 for case, file_name in ((mdm_case, "17-mdm-changements-par-methode.png"),
                         (spdnet_case, "18-spdnet-changements-par-methode.png")):
     for name, result in case["methods"].items():
