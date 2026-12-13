@@ -30,6 +30,7 @@ from utilities.plotting import (
     plot_weight_distribution,
 )
 from utilities.reporting import axis_profiles, direction_summary, quantile_table, reading_table
+from utilities.session_recentring import recentre_sessions
 
 
 def random_spd_matrices(n_matrices, n_channels, seed, shift=0.0):
@@ -174,6 +175,32 @@ class PlottingTests(unittest.TestCase):
         weights = np.full(5, 0.2)
         fig, axes = plot_scalp_maps({"motif": weights, "filtre": weights}, info)
         self.assertEqual(len(axes), 2)
+
+class SessionRecentringTests(unittest.TestCase):
+    def test_each_session_mean_of_training_trials_becomes_identity(self):
+        from pyriemann.geometry.mean import mean_riemann
+
+        first = random_spd_matrices(10, 3, seed=5)
+        second = 5.0 * random_spd_matrices(10, 3, seed=6)
+        matrices = np.concatenate([first, second])
+        sessions = np.array(["a"] * 10 + ["b"] * 10)
+        train_index = np.array([0, 1, 2, 3, 4, 5, 10, 11, 12, 13, 14, 15])
+        recentred = recentre_sessions(matrices, sessions, train_index)
+        for session in ("a", "b"):
+            trials = np.intersect1d(np.flatnonzero(sessions == session), train_index)
+            np.testing.assert_allclose(mean_riemann(recentred[trials]), np.eye(3), atol=1e-8)
+        np.testing.assert_array_equal(matrices[0], first[0])
+
+    def test_recentring_keeps_airm_distances_inside_a_session(self):
+        from pyriemann.geometry.distance import distance_riemann
+
+        matrices = random_spd_matrices(8, 3, seed=7)
+        sessions = np.array(["a"] * 8)
+        recentred = recentre_sessions(matrices, sessions, np.arange(8))
+        self.assertAlmostEqual(
+            distance_riemann(recentred[0], recentred[1]), distance_riemann(matrices[0], matrices[1]), places=8
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
