@@ -62,7 +62,13 @@ only recentre.
   max(1/n, w): the incremental mean until 1/n < w, then a constant step
   (exponential forgetting), w in `FORGETTING_STEPS`;
 - ``forgetting_<w>_session_one``: M_0 is the mean of the first session, and
-  the step is w from the first trial.
+  the step is w from the first trial;
+- ``window_<W>`` (batch 9, `window_alignments`): the mean before trial n is the
+  Riemannian mean of the W previous trials (the trials n - W to n - 1,
+  counted from 1; fewer at the start). Trial n and the later trials are never
+  used. Trial 1 is not aligned (identity), and the mean before trial 2 is
+  C_1. The stretching power is the one of the window trials around the window
+  mean, and 1 with fewer than `MINIMUM_PAST_TRIALS` trials in the window.
 
 Stretching power of a causal alignment. The geodesic recursion gives each
 earlier trial i a weight s_i (1 - s_(i+1)) ... (1 - s_(n-1)), and the start
@@ -97,6 +103,8 @@ from scripts.sweeps.spdnet_cross_validation import train_and_predict
 
 JOB = "causal-alignment"
 BLOCK_SIZES = (5, 10, 20, 40)
+# Batch 9: sizes of the sliding windows. 40 is the size of the largest block.
+WINDOW_SIZES = (20, 40, 80)
 PRIOR_WEIGHTS = (10, 144)
 FORGETTING_STEPS = (0.05, 0.1)
 # With fewer earlier trials the power is 1. With exactly this number the power
@@ -112,11 +120,12 @@ class Alignment:
     """One way to align the second session."""
 
     name: str
-    kind: str  # none, session_one, offline, block, incremental
+    kind: str  # none, session_one, offline, block, incremental, window
     block_size: int = 0
     start: str = ""  # identity or session_one (incremental kinds only)
     prior_weight: float = 0.0
     forgetting_step: float = 0.0
+    window_size: int = 0
 
     def is_causal(self) -> bool:
         return self.kind != "offline"
@@ -140,6 +149,11 @@ def alignments() -> list[Alignment]:
         result.append(Alignment(f"forgetting_{step:g}_session_one", "incremental", start="session_one",
                                 forgetting_step=step))
     return result
+
+
+def window_alignments() -> list[Alignment]:
+    """Sliding window alignments of batch 9. They come after `alignments()` in the batch 9 job."""
+    return [Alignment(f"window_{size}", "window", window_size=size) for size in WINDOW_SIZES]
 
 
 def step_sizes(alignment: Alignment, count: int) -> np.ndarray:
@@ -221,6 +235,35 @@ def causal_statistics(matrices, steps, start_mean, prior_trials=None,
     return means, powers
 
 
+def window_statistics(matrices, window_size: int, with_power: bool = False) -> tuple[np.ndarray, np.ndarray]:
+    """Mean and stretching power of each trial: statistics of the ``window_size`` previous trials.
+
+    ``matrices`` are in chronological order. Before trial n (0-based
+    ``index``), the window holds the trials max(0, n - W) to n - 1. The
+    mean is the Riemannian mean of the window, and the identity when the
+    window is empty. The power is the one that gives a dispersion of 1 to
+    the window trials recentred by their mean, and 1 with fewer than
+    `MINIMUM_PAST_TRIALS` trials or when ``with_power`` is false.
+    """
+    if window_size < 1:
+        raise ValueError("the window must hold at least one trial")
+    matrices = np.asarray(matrices, dtype=float)
+    count = len(matrices)
+    means = np.empty_like(matrices)
+    powers = np.ones(count)
+    identity = np.eye(matrices.shape[1])
+    for index in range(count):
+        window = matrices[max(0, index - window_size):index]
+        if len(window) == 0:
+            means[index] = identity
+            continue
+        mean = riemannian_mean(window)
+        means[index] = mean
+        if with_power and len(window) >= MINIMUM_PAST_TRIALS:
+            powers[index] = stretch_power(whiten(window, mean))
+    return means, powers
+
+
 def align_each(matrices, means, powers) -> np.ndarray:
     """Whiten each trial by its own mean, then raise it to its own power (power 1: whitening only)."""
     from pyriemann.geometry.base import invsqrtm
@@ -249,6 +292,10 @@ def aligned_second_session(alignment: Alignment, X_first, X_second, first_mean, 
         prior_trials = X_first if alignment.start == "session_one" else None
         means, powers = causal_statistics(X_second, step_sizes(alignment, count), start_mean,
                                           prior_trials, with_power=stretching)
+        aligned = align_each(X_second, means, powers)
+        return aligned, means, powers if stretching else np.full(count, np.nan)
+    if alignment.kind == "window":
+        means, powers = window_statistics(X_second, alignment.window_size, with_power=stretching)
         aligned = align_each(X_second, means, powers)
         return aligned, means, powers if stretching else np.full(count, np.nan)
     if alignment.kind == "session_one":
@@ -305,6 +352,16 @@ def diagnostic_mean_distances(means, X_second) -> np.ndarray:
 
 
 def compute(data, test_subject: int, network_seed: int) -> list[dict]:
+    return compute_alignments(data, test_subject, network_seed, alignments())
+
+
+def compute_alignments(data, test_subject: int, network_seed: int, aligned_alignments) -> list[dict]:
+    """Rows of one task, with the alignments ``aligned_alignments`` for the models of `ALIGNED_MODELS`.
+
+    The alignments are stacked in the given order to form the test set of
+    each pair of models. A job that adds alignments to the batch 7 list
+    must put them after it, so that the batch 7 rows keep their position.
+    """
     from utilities.classification.mdm import evaluate_mdm
 
     covariances, labels, subjects = data["covariances"], data["labels"], data["subjects"]
@@ -345,7 +402,7 @@ def compute(data, test_subject: int, network_seed: int) -> list[dict]:
         X_model, y_model = trainings[model]
         if model in ALIGNED_MODELS:
             stretching = ALIGNED_MODELS[model]
-            model_alignments = alignments()
+            model_alignments = list(aligned_alignments)
             sets = [aligned_second_session(alignment, X_first, X_second, first_mean, first_power, stretching)
                     for alignment in model_alignments]
         else:
@@ -370,6 +427,7 @@ def compute(data, test_subject: int, network_seed: int) -> list[dict]:
                     "start": alignment.start,
                     "prior_weight": alignment.prior_weight,
                     "forgetting_step": alignment.forgetting_step,
+                    "window_size": alignment.window_size,
                     "trial_index": index,
                     "run": str(second_runs[index]),
                     "label": str(y_second[index]),

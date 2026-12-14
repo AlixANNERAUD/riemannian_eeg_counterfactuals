@@ -35,9 +35,16 @@ EVALUATION_STARTS = (0,) + tuple(BLOCK_SIZES)
 TRIAL_BINS = ((0, 10), (10, 20), (20, 40), (40, None))
 RUN_KEYS = ["test_subject", "network_seed", "model_training", "alignment"]
 ALIGNMENT_COLUMNS = ["alignment_kind", "causal", "block_size", "start", "prior_weight", "forgetting_step"]
-TRIAL_COLUMNS = (RUN_KEYS + ALIGNMENT_COLUMNS
-                 + ["trial_index", "run", "label", "evaluated", "spdnet_prediction", "mdm_prediction",
-                    "mean_distance_to_session_mean", "stretch_power", "job", "commit"])
+
+
+def trial_columns(alignment_columns) -> list[str]:
+    """Columns of the trial table, for a given list of alignment columns."""
+    return (RUN_KEYS + list(alignment_columns)
+            + ["trial_index", "run", "label", "evaluated", "spdnet_prediction", "mdm_prediction",
+               "mean_distance_to_session_mean", "stretch_power", "job", "commit"])
+
+
+TRIAL_COLUMNS = trial_columns(ALIGNMENT_COLUMNS)
 TRAINING_COLUMNS = ["train_trials", "first_loss", "final_loss", "training_seconds"]
 RIGHT_HAND = "right_hand"
 # Pairs (model training, alignment) of this job and the rows of earlier jobs that they repeat.
@@ -62,12 +69,13 @@ def balanced_accuracy(truth, predictions) -> float:
     return float(np.mean(recalls))
 
 
-def trial_table(rows: pd.DataFrame) -> pd.DataFrame:
+def trial_table(rows: pd.DataFrame, columns=TRIAL_COLUMNS) -> pd.DataFrame:
     """One row per model, alignment and trial, without the columns that repeat the task."""
-    return rows[TRIAL_COLUMNS].sort_values(RUN_KEYS + ["trial_index"], kind="stable").reset_index(drop=True)
+    return rows[columns].sort_values(RUN_KEYS + ["trial_index"], kind="stable").reset_index(drop=True)
 
 
-def run_metrics(trials: pd.DataFrame, first_trial: int, last_trial: int | None = None) -> pd.DataFrame:
+def run_metrics(trials: pd.DataFrame, first_trial: int, last_trial: int | None = None,
+                alignment_columns=ALIGNMENT_COLUMNS) -> pd.DataFrame:
     """Scores of each run on its evaluated trials with first_trial <= index < last_trial."""
     selected = trials[trials["evaluated"] & (trials["trial_index"] >= first_trial)]
     if last_trial is not None:
@@ -76,7 +84,7 @@ def run_metrics(trials: pd.DataFrame, first_trial: int, last_trial: int | None =
     for keys, group in selected.groupby(RUN_KEYS, sort=False):
         truth = group["label"].to_numpy()
         row = dict(zip(RUN_KEYS, keys))
-        row.update({column: group[column].iloc[0] for column in ALIGNMENT_COLUMNS})
+        row.update({column: group[column].iloc[0] for column in alignment_columns})
         row.update({
             "first_evaluated_trial": first_trial,
             "last_trial": np.nan if last_trial is None else last_trial,
@@ -93,7 +101,7 @@ def run_metrics(trials: pd.DataFrame, first_trial: int, last_trial: int | None =
     return pd.DataFrame(rows)
 
 
-def all_run_metrics(trials: pd.DataFrame) -> pd.DataFrame:
+def all_run_metrics(trials: pd.DataFrame, alignment_columns=ALIGNMENT_COLUMNS) -> pd.DataFrame:
     """Scores of each run for each first evaluated trial in `EVALUATION_STARTS` (complete evaluations only).
 
     A run of a block alignment of N trials is kept only for starts >= N, so
@@ -101,7 +109,7 @@ def all_run_metrics(trials: pd.DataFrame) -> pd.DataFrame:
     """
     tables = []
     for start in EVALUATION_STARTS:
-        table = run_metrics(trials, start)
+        table = run_metrics(trials, start, alignment_columns=alignment_columns)
         tables.append(table[table["block_size"] <= start])
     return pd.concat(tables, ignore_index=True)
 
@@ -110,7 +118,7 @@ def _subject_means(group: pd.DataFrame, column: str) -> pd.Series:
     return group.groupby("test_subject")[column].mean()
 
 
-def summarise_runs(runs: pd.DataFrame) -> pd.DataFrame:
+def summarise_runs(runs: pd.DataFrame, alignment_columns=ALIGNMENT_COLUMNS) -> pd.DataFrame:
     """One row per model training, alignment and first evaluated trial: means and spread over subjects."""
     keys = ["model_training", "alignment", "first_evaluated_trial"]
     references = {}
@@ -124,7 +132,7 @@ def summarise_runs(runs: pd.DataFrame) -> pd.DataFrame:
     rows = []
     for (model, alignment, start), group in runs.groupby(keys, sort=False):
         row = {"model_training": model, "alignment": alignment, "first_evaluated_trial": start}
-        row.update({column: group[column].iloc[0] for column in ALIGNMENT_COLUMNS})
+        row.update({column: group[column].iloc[0] for column in alignment_columns})
         row.update({
             "evaluated_trials": int(group["evaluated_trials"].iloc[0]),
             "runs": len(group),
@@ -166,7 +174,7 @@ def bin_label(first: int, last: int | None, count: int) -> str:
     return f"{first + 1}-{end}"
 
 
-def summarise_trial_bins(trials: pd.DataFrame) -> pd.DataFrame:
+def summarise_trial_bins(trials: pd.DataFrame, alignment_columns=ALIGNMENT_COLUMNS) -> pd.DataFrame:
     """Accuracy of each model training and alignment on each bin of `TRIAL_BINS`.
 
     A bin is kept for a block alignment only when all its trials are
@@ -175,7 +183,7 @@ def summarise_trial_bins(trials: pd.DataFrame) -> pd.DataFrame:
     count = int(trials["trial_index"].max()) + 1
     rows = []
     for first, last in TRIAL_BINS:
-        runs = run_metrics(trials, first, last)
+        runs = run_metrics(trials, first, last, alignment_columns)
         runs = runs[runs["block_size"] <= first]
         for (model, alignment), group in runs.groupby(["model_training", "alignment"], sort=False):
             row = {"model_training": model, "alignment": alignment, "bin": bin_label(first, last, count),

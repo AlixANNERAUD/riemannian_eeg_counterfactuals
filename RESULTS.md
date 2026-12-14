@@ -495,13 +495,54 @@ Précision équilibrée sur la session 2, moyenne des 9 sujets (SPDNet / MDM). �
 - Aucun écart incrémental − hors ligne ne se distingue de 0. Avec 9 sujets, la borne basse de l'intervalle à 95 % va de −0,7 à −2,1 points : **une perte de 2 points ne peut pas être exclue**. L'équivalence n'est pas testée.
 - L'oubli exponentiel ne se distingue ni de la moyenne incrémentale (SPDNet) ni de la version hors ligne (MDM : +1,0 à +1,4 point, 5 sujets sur 9 au-dessus).
 - Un départ à la moyenne de la session 1 ne fait pas mieux qu'un départ à l'identité.
-- Un bloc fixe de 40 essais fait moins bien que la moyenne incrémentale sur les essais 41 à 144. Une dérive des covariances pendant la session 2 l'expliquerait, mais la moyenne incrémentale utilise aussi plus d'essais : les deux causes ne sont pas séparées.
+- Un bloc fixe de 40 essais fait moins bien que la moyenne incrémentale sur les essais 41 à 144. Une dérive des covariances pendant la session 2 l'expliquerait, mais la moyenne incrémentale utilise aussi plus d'essais : les deux causes ne sont pas séparées (fenêtre glissante : 8.20).
 - Les premiers essais ne sont pas classés moins bien. La moyenne incrémentale part loin de la moyenne de session (distance AIRM 2,70 sur les essais 1 à 10) et s'en approche vite (0,37 au-delà de l'essai 40).
 - À alignement égal et sans regarder le futur, le modèle par sujet bat le modèle entre sujets pour le SPDNet (81,2 contre 78,0), pas pour le MDM (76,2 contre 78,3).
 
 **Ce qui est montré** : le gain du recentrage entre sujets ne demande pas les essais futurs de la session de test ; une moyenne riemannienne incrémentale, sans étiquette, donne une précision que 9 sujets ne permettent pas de distinguer de la version hors ligne.
 
-**Ce qui n'est pas montré** : l'équivalence (une perte de 2 points ne peut pas être exclue) ; le comportement avec des classes en longues séries : les sessions sont équilibrées et mélangées dans chaque run, et 8 sujets sur 9 ont la même séquence de classes ; l'ordre des essais dans un run, pris dans l'ordre du fichier et vérifié à la main sur le sujet 1 seulement ; le rôle d'une dérive (fenêtre glissante de 40 essais non calculée). L'étirement est surestimé sur les essais 3 à 6, faute d'essais passés.
+**Ce qui n'est pas montré** : l'équivalence (une perte de 2 points ne peut pas être exclue) ; le comportement avec des classes en longues séries : les sessions sont équilibrées et mélangées dans chaque run, et 8 sujets sur 9 ont la même séquence de classes ; l'ordre des essais dans un run, pris dans l'ordre du fichier et vérifié à la main sur le sujet 1 seulement ; le rôle d'une dérive (fenêtre glissante : 8.20). L'étirement est surestimé sur les essais 3 à 6, faute d'essais passés.
+
+### 8.20 Fenêtre glissante : dérive ou nombre d'essais (neuvième lot)
+
+Question : en 8.18, un bloc fixe de 40 essais fait moins bien que la moyenne incrémentale sur les essais 41 à 144. Deux causes sont possibles : une dérive des covariances pendant la session 2 (le bloc est ancien pour les derniers essais), ou plus d'essais dans la moyenne incrémentale. Une **fenêtre glissante** sépare les deux : l'essai n est recentré avec la moyenne riemannienne des W essais précédents (essais n − W à n − 1 ; moins au début). Avec W = 40, elle a le même nombre d'essais que le bloc et seule la fraîcheur change. Aucune étiquette de la session 2, aucun essai à partir de n. Détail : section 19 de `results/sweeps/README.md`, figure `figures/27-fenetre-glissante-alignement-causal.png`.
+
+Méthode : même tâche, mêmes modèles, mêmes graines (9 sujets × 3 graines) qu'en 8.18, avec trois fenêtres (W = 20, 40, 80). Le recentrage et l'étirement (Procrustes) utilisent les statistiques de la fenêtre ; la rotation vient des étiquettes de la session 1, comme avant. Le test unitaire de non-regard vers le futur de 8.18 est repris pour la fenêtre : un changement des essais n et suivants ne change ni les statistiques, ni les essais alignés, ni les prédictions avant n. Une fenêtre qui inclurait l'essai n fait échouer ce test. Les 41 couples (modèle, alignement) de 8.18 sont retrouvés exactement : 0 écart sur les 159 408 lignes (étiquettes, prédictions, statistiques).
+
+Précision équilibrée sur les essais 41 à 144, moyenne des 9 sujets (SPDNet / MDM) :
+
+| Modèle | Bloc 40 | Fenêtre 20 | Fenêtre 40 | Fenêtre 80 | Incrémental | Hors ligne (non causal) |
+|---|---|---|---|---|---|---|
+| Entre sujets, recentré | 71,0 / 66,9 | 71,6 / 71,3 | 72,0 / 70,4 | 71,5 / 69,3 | 71,5 / 69,0 | 71,5 / 70,1 |
+| Entre sujets, Procrustes | 76,0 / 74,8 | 76,8 / 77,6 | 77,3 / 77,9 | 77,3 / 77,3 | 77,0 / 76,8 | 77,5 / 77,2 |
+| Par sujet, recentré | 78,9 / 72,0 | 80,7 / 77,0 | 81,3 / 77,1 | 80,9 / 76,3 | 80,6 / 74,2 | 81,1 / 75,5 |
+
+Écart apparié sur les mêmes essais, en points : moyenne sur les 9 sujets ± erreur type, intervalle à 95 % entre crochets (loi de Student, 8 degrés de liberté), SPDNet puis MDM :
+
+| Modèle | Fenêtre 40 − bloc 40, SPDNet | Fenêtre 40 − bloc 40, MDM | Fenêtre 40 − incrémental, SPDNet | Fenêtre 40 − incrémental, MDM |
+|---|---|---|---|---|
+| Entre sujets, recentré | +1,0 ± 0,7 [−0,5 ; +2,5] | +3,5 ± 1,6 [−0,3 ; +7,2] | +0,5 ± 0,5 [−0,6 ; +1,6] | +1,3 ± 0,6 [−0,02 ; +2,7] |
+| Entre sujets, Procrustes | +1,3 ± 1,1 [−1,3 ; +3,9] | +3,1 ± 1,3 [+0,1 ; +6,2] | +0,3 ± 0,5 [−0,9 ; +1,5] | +1,1 ± 0,7 [−0,5 ; +2,8] |
+| Par sujet, recentré | +2,4 ± 1,2 [−0,3 ; +5,0] | +5,0 ± 1,9 [+0,6 ; +9,5] | +0,6 ± 0,4 [−0,2 ; +1,5] | +2,9 ± 0,8 [+1,1 ; +4,7] |
+
+Tendance avec W : écart avec la moyenne incrémentale, SPDNet / MDM, en points (les intervalles sont dans le README) :
+
+| Modèle | W = 20 | W = 40 | W = 80 |
+|---|---|---|---|
+| Entre sujets, recentré | +0,1 / +2,2 | +0,5 / +1,3 | +0,0 / +0,2 |
+| Entre sujets, Procrustes | −0,1 / +0,7 | +0,3 / +1,1 | +0,3 / +0,4 |
+| Par sujet, recentré | +0,1 / +2,8 | +0,6 / +2,9 | +0,3 / +2,1 |
+
+- À même nombre d'essais, la fenêtre de 40 essais a une précision moyenne plus haute que le bloc de 40 essais pour les 6 couples (modèle, classifieur) : +1,0 à +2,4 points pour le SPDNet, +3,1 à +5,0 pour le MDM. L'intervalle à 95 % exclut 0 pour 2 couples sur 6 (MDM, Procrustes et par sujet). Sur les 18 couples fenêtre contre bloc (3 fenêtres), les 18 écarts sont positifs et 4 intervalles excluent 0, tous pour le MDM. Ces 18 couples ne sont pas indépendants (mêmes sujets, mêmes essais), et les intervalles ne sont pas corrigés du nombre de comparaisons. Avec une correction de Holm, aucun écart n'exclut 0 (plus petite valeur p corrigée : 0,17 sur les 18 couples, 0,19 sur les 6 couples à W = 40).
+- Le bloc et la fenêtre utilisent la même moyenne de Karcher : la comparaison fenêtre 40 contre bloc 40 ne dépend pas du type de moyenne. Seules les comparaisons avec la moyenne incrémentale en dépendent.
+- La fenêtre de 40 essais est au-dessus de la moyenne incrémentale pour les 6 couples (+0,3 à +2,9 points), mais l'intervalle n'exclut 0 que pour le MDM par sujet (+2,9, 9 sujets sur 9). Pour le MDM recentré entre sujets, la borne basse est −0,02.
+- La tendance avec W est nette seulement pour le MDM recentré entre sujets (écart avec l'incrémental : +2,2, +1,3, +0,2 pour W = 20, 40, 80). Elle n'est pas monotone pour les cinq autres couples. Les fenêtres de 20 et de 80 essais ne se distinguent pas de la fenêtre de 40 essais (écarts de −1,1 à +0,9 point, aucun intervalle n'exclut 0).
+- La distance de la moyenne utilisée à la moyenne de toute la session (diagnostic, qui utilise les essais futurs sans jamais les utiliser pour aligner) sur les essais 41 à 144 : bloc 0,71, fenêtre 20 0,79, fenêtre 40 0,59, fenêtre 80 0,44, incrémental 0,37. La fenêtre de 20 essais est plus loin de la moyenne de session que le bloc et classe mieux : cette distance ne prédit pas la précision.
+- La fenêtre de 40 essais est proche de la version hors ligne (toute la session 2) : l'écart est d'au plus 0,7 point en valeur absolue pour 5 couples, et +1,5 [+0,3 ; +2,8] pour le MDM par sujet.
+
+**Ce qui est montré** : à nombre d'essais égal, l'écart moyen entre une fenêtre récente et un bloc ancien est positif pour les 6 couples (modèle, classifieur) sur les essais 41 à 144 ; l'intervalle exclut 0 pour 2 couples (MDM), et pour aucun après correction de Holm. L'écart moyen entre la fenêtre de 40 essais et la moyenne incrémentale est positif pour les 6 couples (intervalle excluant 0 pour 1). C'est le sens que donnerait une dérive des covariances pendant la session 2. L'effet est plus grand pour le MDM.
+
+**Ce qui n'est pas montré** : que la dérive est la cause. Pour le SPDNet, aucun des 9 intervalles contre le bloc n'exclut 0, et pour le MDM 4 sur 9 l'excluent, sans correction du nombre de comparaisons. Le bloc est formé des 40 premiers essais, qui contiennent le premier run en entier : un effet propre au début de la session (échauffement du sujet) donnerait le même résultat, et seul un bloc pris ailleurs dans la session le séparerait (non calculé). Que le nombre d'essais n'a aucun effet : la fenêtre de 80 essais et la moyenne incrémentale ne sont pas meilleures que la fenêtre de 40 essais, mais ces écarts sont petits devant leur incertitude. L'équivalence entre une fenêtre et la moyenne incrémentale : avec 9 sujets, la borne basse la plus faible de l'intervalle à 95 % vaut −2,4 points pour W = 20, −0,9 pour W = 40 et −1,3 pour W = 80. Pour le MDM, les 3 graines donnent les mêmes prédictions : la moyenne sur les graines n'ajoute rien pour ce modèle. Le comportement avec des classes en longues séries : les sessions sont équilibrées et mélangées dans chaque run, et une fenêtre de 20 essais contient environ 10 essais de chaque classe. La moyenne de la fenêtre est une moyenne de Karcher, alors que la moyenne incrémentale est une récurrence géodésique : les deux diffèrent aussi par le type de moyenne (identiques pour des matrices diagonales).
 
 ## 9. Ce qui est montré et ce qui ne l'est pas
 
