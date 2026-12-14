@@ -2,7 +2,7 @@
 
 Ce document résume les résultats des notebooks 01 à 08 et des calculs sur le cluster, pour la rédaction du rapport et des comptes rendus. Chaque chiffre vient de la version commitée du notebook indiqué (exécution sur CPU). Les notebooks donnent le détail, les figures et le code.
 
-État au 10 décembre 2026. Les travaux en cours sont listés en section 10 et dans l'issue [#1](https://github.com/AlixANNERAUD/riemannian_eeg_counterfactuals/issues/1).
+État au 14 décembre 2026. Les travaux en cours sont listés en section 10 et dans l'issue [#1](https://github.com/AlixANNERAUD/riemannian_eeg_counterfactuals/issues/1).
 
 ## 1. Question
 
@@ -20,7 +20,8 @@ Deux classifieurs sont expliqués : le **MDM** (distance minimale aux centres de
 | Élément | Choix |
 |---|---|
 | Jeu de données | BNCI2014_001 (MOABB), 9 sujets, 2 sessions |
-| Second jeu de données (8.21 seulement) | Lee2019_MI (MOABB), 48 sujets sur 54, 2 sessions, 62 électrodes, 200 essais par session |
+| Second jeu de données (8.21 et 8.22) | Lee2019_MI (MOABB), 48 sujets sur 54, 2 sessions, 62 électrodes, 200 essais par session |
+| Troisième jeu de données (8.22 seulement) | Cho2017 (MOABB), 52 sujets, 1 session, 64 électrodes, 200 essais (240 pour 3 sujets) |
 | Classes | main gauche, main droite |
 | Signal | 22 électrodes, 4 s par essai, filtre 7-35 Hz |
 | Essais | 288 par sujet (144 par session), classes équilibrées |
@@ -630,7 +631,7 @@ Variation entre les essais 81-112 et les essais 113-144 (32 essais chacun), en p
 
 ### 8.21 Réplication sur un second jeu de données, Lee2019_MI (onzième lot)
 
-Question : la précision intra-sujet (8.2) et l'alignement causal entre sujets (8.18) tiennent-ils sur un autre jeu de données, avec plus de sujets ? En 8.18, avec 9 sujets, une perte de 2 points ne pouvait pas être exclue. Ici, la question est posée avec une marge : l'alignement incrémental perd-il **moins de 1 point** de précision équilibrée par rapport à l'alignement hors ligne ? BNCI2014_001 reste le jeu de données principal, et ses tables ne changent pas. Les contrefactuels ne sont pas calculés sur Lee2019_MI. Détail : section 21 de `results/sweeps/README.md`, figure `figures/29-replication-lee2019-mi.png`.
+Question : la précision intra-sujet (8.2) et l'alignement causal entre sujets (8.18) tiennent-ils sur un autre jeu de données, avec plus de sujets ? En 8.18, avec 9 sujets, une perte de 2 points ne pouvait pas être exclue. Ici, la question est posée avec une marge : l'alignement incrémental perd-il **moins de 1 point** de précision équilibrée par rapport à l'alignement hors ligne ? BNCI2014_001 reste le jeu de données principal, et ses tables ne changent pas. Les contrefactuels ne sont pas calculés dans ce lot (voir 8.22). Détail : section 21 de `results/sweeps/README.md`, figure `figures/29-replication-lee2019-mi.png`.
 
 Jeu de données : Lee2019_MI (OpenBMI) : 54 sujets, 62 électrodes, deux sessions enregistrées des jours différents, main gauche contre main droite. Chaque session a un run hors ligne puis un run en ligne avec retour visuel, 100 essais chacun ; les deux runs ont les étiquettes, donc 200 essais par session. Même prétraitement que BNCI2014_001 (bande 7-35 Hz, fenêtre de l'essai donnée par MOABB pour le jeu de données, ici de 0 à 4 s après l'indice, covariance de chaque essai, 62 × 62), sans sélection d'électrodes.
 
@@ -675,7 +676,56 @@ Méthode : même code que 8.2 et 8.18, avec le jeu de données en paramètre. Va
 
 **Ce qui est montré** : sur Lee2019_MI (48 sujets), le SPDNet fait mieux que le MDM sur chaque sujet en validation croisée par sujet. L'alignement incrémental, sans étiquette et sans essai futur, reste proche de l'alignement hors ligne : les 6 écarts moyens vont de −0,65 à +0,05 point. Sans correction, 5 intervalles sur 6 excluent une perte de 1 point ; avec la correction de Holm, 3 sur 6, dont 2 pour les modèles Procrustes, qui classent mal avec le SPDNet. Le gain du recentrage entre sujets se retrouve.
 
-**Ce qui n'est pas montré** : une perte inférieure à 1 point pour les 6 couples (modèle, classifieur) après correction : pour le SPDNet recentré entre sujets, la perte moyenne de 0,65 point se distingue de 0 et la borne basse est à −1,03 ; pour le MDM recentré entre sujets et le MDM par sujet, la valeur p corrigée est 0,032. Le rôle du changement de conditions dans la session 2 : elle a un run hors ligne puis un run en ligne avec retour visuel, et les résultats ne sont pas séparés par run. La cause du mauvais score du SPDNet avec la rotation de Procrustes, et de la faiblesse du MDM. Le résultat avec les 6 sujets exclus. Le test de non-infériorité et son seuil de 0,025 ont été ajoutés au code de fusion pendant le calcul, avant la lecture des résultats ; la marge de 1 point vient de la question posée avant le calcul. Au seuil de 0,05, la conclusion passerait à 6 couples sur 6 : elle dépend du seuil. Les contrefactuels sur Lee2019_MI (lot suivant).
+**Ce qui n'est pas montré** : une perte inférieure à 1 point pour les 6 couples (modèle, classifieur) après correction : pour le SPDNet recentré entre sujets, la perte moyenne de 0,65 point se distingue de 0 et la borne basse est à −1,03 ; pour le MDM recentré entre sujets et le MDM par sujet, la valeur p corrigée est 0,032. Le rôle du changement de conditions dans la session 2 : elle a un run hors ligne puis un run en ligne avec retour visuel, et les résultats ne sont pas séparés par run. La cause du mauvais score du SPDNet avec la rotation de Procrustes, et de la faiblesse du MDM. Le résultat avec les 6 sujets exclus. Le test de non-infériorité et son seuil de 0,025 ont été ajoutés au code de fusion pendant le calcul, avant la lecture des résultats ; la marge de 1 point vient de la question posée avant le calcul. Au seuil de 0,05, la conclusion passerait à 6 couples sur 6 : elle dépend du seuil. Les contrefactuels sur Lee2019_MI : voir 8.22 pour les cartes d'électrodes et le rang 1.
+
+### 8.22 Cartes d'électrodes et rang 1 sur Lee2019_MI et Cho2017 (douzième lot)
+
+Question : sur deux autres jeux de données, avec plus de sujets et plus d'électrodes, (1) le motif de rang 1 de l'axe du gradient (méthode 1 de 8.17) met-il son énergie sur les électrodes sensorimotrices (C3, C4 et leurs voisines), et le motif se lit-il mieux que le filtre ? (2) l'axe du gradient fait-il encore basculer le MDM et le SPDNet dans le budget (8.1, 8.3, 8.15) ? BNCI2014_001 reste le jeu de données principal, et ses tables ne changent pas. Détail : section 22 de `results/sweeps/README.md`, figures `figures/30-replication-energie-motrice-par-sujet.png`, `figures/31-replication-cartes-motif-filtre.png` et `figures/32-replication-rang-un.png`.
+
+Jeux de données :
+
+- Lee2019_MI : le fichier de covariances de 8.21 (48 sujets, 62 électrodes, 400 essais par sujet, les deux sessions mélangées dans les tirages 80/20).
+- Cho2017 : 52 sujets, 64 électrodes (Biosemi), une seule session de 100 essais par classe (120 pour les sujets 7, 9 et 46). Même prétraitement que BNCI2014_001 et Lee2019_MI (bande 7-35 Hz, fenêtre de l'essai donnée par MOABB, ici de 0 à 3 s, covariance de chaque essai, 64 × 64), sans nouvelle référence et sans sélection d'électrodes. Une seule session : seul le protocole intra-sujet (tirages 80/20) est possible, pas d'alignement entre sessions.
+- Noms des électrodes : MOABB donne aux électrodes de Cho2017 les noms du système 10-10 dans un ordre fixe (les fichiers d'origine n'ont pas de noms). Les deux jeux de données ont les 10 électrodes motrices de 8.17 sous ces noms : aucune correspondance de noms n'est nécessaire.
+- **Sujets exclus** : aucun pour Cho2017. La règle de 8.21 (au moins un essai avec une électrode plate) a été appliquée avant tout résultat ; aucun essai des 52 sujets n'a d'électrode plate (plus petite valeur propre d'une covariance : 12 µV²). MOABB 0.4 retirait les sujets 32, 46 et 49 de sa liste sans raison écrite dans son code ; MOABB 1.4 et les versions suivantes (le projet utilise 1.7.2) gardent les 52 sujets. Ces trois sujets passent les mêmes contrôles que les autres et sont gardés. Aucun sujet n'est exclu pour une précision faible.
+
+Méthode : le code des calculs 20 et 21 de 8.17, sans changement, avec le jeu de données en paramètre. MDM : 10 tirages 80/20 par sujet ; SPDNet : 5 tirages × 3 graines ; tous les essais de test bien classés ; budget = distance AIRM au centre MDM de la classe opposée. Le tirage des essais est celui de BNCI2014_001 : 2500 tâches en 34 minutes sur le cluster. Écarts appariés sur les sujets, intervalle à 95 % (loi de Student), valeur p du test t apparié avec correction de Holm dans chaque jeu de données (8 comparaisons pour la position du motif, 2 pour la latéralité). Sur BNCI2014_001, les mêmes tables redonnent les chiffres de 8.1, 8.3 et 8.15.
+
+**Rang 1** (axe le plus fort du gradient, essais regroupés ; moyenne des sujets de la part de bascules avec son intervalle à 95 %) :
+
+| Jeu de données, modèle | Essais | Bascules | Moyenne des sujets | Distance / référence, médiane | Distance / gradient complet, médiane |
+|---|---|---|---|---|---|
+| BNCI2014_001, MDM | 3830 | 97,7 % | 97,7 % [95,0 ; 100,3] | 0,60 | 1,68 |
+| BNCI2014_001, SPDNet | 6032 | 100 % | 100 % | | 1,94 |
+| Lee2019_MI, MDM | 23322 | 89,9 % | 89,8 % [85,3 ; 94,3] | 0,45 | 2,22 |
+| Lee2019_MI, SPDNet | 43708 | 99,99 % | 99,99 % | | 1,91 |
+| Cho2017, MDM | 12504 | 98,9 % | 98,9 % [98,2 ; 99,6] | 0,40 | 2,89 |
+| Cho2017, SPDNet | 21111 | 100 % | 100 % | | 2,10 |
+
+- **Le résultat du SPDNet se réplique** : l'axe du gradient fait basculer tous les essais de Cho2017 et tous sauf 5 des 43708 essais de Lee2019_MI dans le budget.
+- **Pour le MDM, l'axe du gradient fait basculer la plupart des essais, mais moins sur Lee2019_MI** : 89,9 %, et 15 sujets sur 48 sous 90 %. La part de bascules d'un sujet va avec la précision de son MDM (Spearman 0,61 sur les 48 sujets, association calculée après le calcul), sauf pour le sujet 29, le plus précis (94,5 %), qui a la part la plus basse (15,9 %).
+- **Le coût du rang 1 augmente avec la dimension pour le MDM** : l'axe bascule 2,2 fois (Lee2019_MI) et 2,9 fois (Cho2017) plus loin que le gradient complet, contre 1,7 fois sur BNCI2014_001 ; pour le SPDNet, 1,9 et 2,1 fois, contre 1,9. Le rapport dépasse 1 pour chaque sujet des trois jeux de données. La référence est ici le gradient complet, pas X* : en 8.15, X* est un peu plus proche que le gradient complet pour le MDM (0,986 fois en médiane), d'où 1,74 contre 1,68 sur BNCI2014_001.
+- Les rapports au budget ne se comparent pas d'un jeu de données à l'autre : le budget dépend des centres du MDM, donc de la dimension (le SPDNet bascule à 6 ou 7 % du budget en médiane en dimension 62 et 64, contre 20 % sur BNCI2014_001).
+
+**Cartes d'électrodes** : part de l'énergie sur les 10 électrodes motrices, moyenne des sujets (énergie du sujet : moyenne de xᵢ² sur ses contrefactuels de rang 1, vecteurs x de norme 1) :
+
+| Jeu de données, modèle | Motif / filtre / axe au hasard (répartition égale) | Motif − hasard [IC 95 %], p Holm | Motif − filtre [IC 95 %], p Holm |
+|---|---|---|---|
+| BNCI2014_001, MDM (9 sujets) | 0,60 / 0,60 / 0,49 (0,45) | +0,11 [+0,00 ; +0,21], p = 0,39 | −0,00 [−0,17 ; +0,17], p = 1 |
+| BNCI2014_001, SPDNet | 0,54 / 0,58 / 0,49 | +0,05 [−0,02 ; +0,13], p = 0,81 | −0,04 [−0,16 ; +0,08], p = 1 |
+| Lee2019_MI, MDM (48 sujets) | 0,27 / 0,33 / 0,16 (0,16) | +0,12 [+0,07 ; +0,16], p = 2·10⁻⁵ | −0,06 [−0,10 ; −0,02], p = 0,008 |
+| Lee2019_MI, SPDNet | 0,25 / 0,27 / 0,16 | +0,09 [+0,06 ; +0,13], p = 2·10⁻⁵ | −0,02 [−0,05 ; +0,02], p = 0,31 |
+| Cho2017, MDM (52 sujets) | 0,20 / 0,22 / 0,16 (0,16) | +0,04 [+0,01 ; +0,07], p = 0,019 | −0,03 [−0,06 ; +0,00], p = 0,21 |
+| Cho2017, SPDNet | 0,18 / 0,15 / 0,16 | +0,02 [−0,00 ; +0,04], p = 0,21 | +0,02 [+0,01 ; +0,04], p = 0,013 |
+
+- **Sur Lee2019_MI, le motif met son énergie sur les électrodes sensorimotrices, pour les deux modèles.** Tous essais regroupés, C4 est la première électrode sur 62 et C3 la deuxième (MDM) ou la troisième (SPDNet). Par sujet, le motif dépasse les axes au hasard pour 36 (MDM) et 34 (SPDNet) sujets sur 48. Contrairement à BNCI2014_001, les deux côtés portent de l'énergie : l'écart droite − gauche ne se distingue pas de 0 (p Holm 0,64 et 0,44). Mais la carte regroupée moyenne les sujets : C3 et C4 sont ensemble parmi les 10 premières électrodes pour 1 (MDM) et 5 (SPDNet) sujets seulement. Un motif de rang 1 d'un sujet ne contient toujours qu'une composante.
+- **Sur Cho2017, l'effet est plus faible et ne tient que pour le MDM** : +0,04 par rapport au hasard (p Holm 0,019), C4 et C3 aux rangs 2 et 4 de la carte regroupée, derrière AF4. Pour le SPDNet, l'écart avec le hasard ne se distingue pas de 0, et la carte regroupée est centro-pariétale droite (CP4, P4, C4), avec C3 au rang 22.
+- **Le motif n'est pas plus concentré que le filtre sur les aires motrices.** Le filtre a autant d'énergie motrice que le motif (BNCI2014_001, SPDNet de Lee2019_MI), ou plus (MDM de Lee2019_MI, p Holm 0,008 ; sur C3 et C4 seules, pour les deux modèles de Lee2019_MI et le MDM de Cho2017). Seul le SPDNet de Cho2017 donne plus au motif (p Holm 0,013), mais son filtre regroupé a son énergie d'abord sur les électrodes du bord (P9, P10, Iz). Avec cette mesure, les données ne montrent donc pas que le motif se lit mieux que le filtre. La mesure ne teste pas ce qui rend un motif interprétable (Haufe et al., 2014) : le motif est le champ de la source virtuelle sur les électrodes, alors que le filtre annule aussi l'activité commune aux électrodes. Le filtre varie plus d'un essai à l'autre d'un même sujet (part expliquée par le filtre principal 0,40 à 0,61 en médiane, contre 0,58 à 0,82 pour le motif).
+- Comme sur BNCI2014_001, les motifs d'un sujet se ressemblent d'un tirage à l'autre (|cos| médian 0,89 à 0,98), et les motifs de deux sujets se ressemblent peu (0,32 à 0,38, contre 0,90 à 0,96 pour les axes au hasard).
+
+**Ce qui est montré** : sur deux autres jeux de données (100 sujets en tout), l'axe du gradient fait basculer le SPDNet pour presque tous les essais et le MDM pour 90 à 99 % des essais, avec un coût du rang 1 plus élevé en dimension 62 et 64 ; sur Lee2019_MI, les motifs de rang 1 des deux modèles ont plus d'énergie sur C3, C4 et leurs voisines que des axes au hasard (intervalles au-dessus de 0 après correction de Holm) ; sur Cho2017, c'est vrai pour le MDM seulement, avec un effet plus faible.
+
+**Ce qui n'est pas montré** : que le motif se lise mieux que le filtre (la mesure par énergie motrice donne au filtre autant ou plus d'énergie motrice dans 5 cas sur 6) ; que C3 et C4 apparaissent ensemble dans le motif d'un sujet ; un lien avec l'imagerie motrice pour les sujets où le MDM est proche du hasard (précision moyenne des tâches du MDM : 60,7 % sur Lee2019_MI, 59,5 % sur Cho2017 ; l'écart motif − hasard va avec la précision, Spearman 0,10 à 0,55, analyse faite après le calcul) ; l'effet d'une autre référence sur Cho2017 (enregistré sans nouvelle référence, la composante commune est grande) ; le contrefactuel itératif de rang plein, les 20 directions au hasard et l'axe dominant de 8.1 et 8.3, non calculés sur ces jeux de données. Les tirages et les graines d'un sujet partagent des essais de test : les intervalles portent sur les sujets seulement.
 
 ## 9. Ce qui est montré et ce qui ne l'est pas
 
@@ -692,6 +742,7 @@ Méthode : même code que 8.2 et 8.18, avec le jeu de données en paramètre. Va
 - le MDM d'Océane et le nôtre donnent les mêmes prédictions sur les 90 couples (sujet, tirage) ; le protocole de Dimitri (même réseau d'un pli à l'autre, meilleure époque du pli de test) gonfle la précision de 9,6 points (8.16).
 - le long d'un rayon de rang 1, la marge du MDM tend vers une limite calculable, et la meilleure limite possible est la distance de Thompson entre les deux centres (8.12).
 - une seule composante de rang 1 suffit à faire basculer presque tous les essais dans le budget, mais elle coûte 1,7 à 1,9 fois la distance d'un contrefactuel de rang plein, et il en faut 5 à 6 pour s'en approcher à 10 % (8.15).
+- sur Lee2019_MI (48 sujets) et Cho2017 (52 sujets), l'axe du gradient fait basculer le SPDNet pour presque tous les essais et le MDM pour 89,9 % et 98,9 % des essais, à 1,9 à 2,9 fois la distance du gradient complet ; sur Lee2019_MI, les motifs de rang 1 des deux modèles ont plus d'énergie sur les électrodes motrices que des axes au hasard (+0,12 et +0,09, p Holm 2·10⁻⁵), sur Cho2017 pour le MDM seulement (+0,04, p Holm 0,019) (8.22).
 
 **Pas montré** :
 
@@ -704,6 +755,7 @@ Méthode : même code que 8.2 et 8.18, avec le jeu de données en paramètre. Va
 - qu'un modèle appris sur d'autres sujets fasse mieux qu'un modèle appris sur le sujet lui-même, à alignement égal (8.9) ;
 - que l'avantage d'une fenêtre récente sur un bloc fixe vienne d'une dérive de la session plutôt que d'un échauffement du sujet : un bloc pris plus tard donne un résultat entre les deux et aucune comparaison ne résiste à la correction de Holm (8.20) ;
 - que la rotation de Procrustes aide sur un autre jeu de données : sur Lee2019_MI, elle fait perdre 10,7 points au SPDNet, et pour le MDM l'écart ne se distingue pas de 0 (+0,6 [−2,0 ; +3,2]) (8.21) ;
+- que le motif de rang 1 se lise mieux que le filtre : sur les électrodes motrices, le filtre a autant ou plus d'énergie que le motif dans 5 cas (jeu de données, modèle) sur 6, et l'énergie sur une liste d'électrodes n'est qu'une mesure possible de la lisibilité (8.22) ;
 - qu'aucun rayon de rang 1 n'atteigne κ = 0,25 pour les sujets 2 et 5 à une distance finie : c'est prouvé pour la limite et pour l'axe du gradient, pas pour tous les axes (8.12).
 
 ## 10. Travaux en cours
