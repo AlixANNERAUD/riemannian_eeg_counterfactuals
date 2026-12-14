@@ -149,33 +149,33 @@ def rank_one_ray_margin_derivatives(problem, u, sign, distance) -> tuple[float, 
 # 2. Distance de basculement r*(u) et son gradient
 # ---------------------------------------------------------------------------
 
-def rank_one_flip_distance(
-    problem, u, sign, max_distance: float, *,
+def first_flip_on_ray(
+    margin_at, max_distance: float, *,
     grid_size: int = 65, tolerance: float = 1e-6, minimum_margin: float = 0.0,
 ) -> dict:
-    """Premier basculement sur le rayon s·u·uᵀ, avec les règles de `search_target_on_ray`.
+    """Premier basculement d'un rayon, pour une marge ``margin_at(r)`` quelconque.
 
     Grille de ``grid_size`` points entre 0 et ``max_distance`` (le budget),
     premier point où marge > ``minimum_margin``, puis dichotomie jusqu'à
     ``tolerance``. Renvoie ``success``, ``distance`` (borne haute de
-    l'intervalle final, comme `search_target_on_ray`), ``margin`` et le nombre
-    d'``evaluations``. Un échec renvoie ``distance = inf``.
+    l'intervalle final, comme `search_target_on_ray`), ``margin``,
+    ``bracket_width`` et le nombre d'``evaluations``. Un échec renvoie
+    ``distance = inf``. Sert au rang 1 (`rank_one_flip_distance`) et au rang 2
+    (`utilities/rank_two_optimization.py`).
     """
     _check_search_settings(grid_size, tolerance)
     if not np.isfinite(max_distance) or max_distance <= 0:
         raise ValueError("max_distance must be finite and positive")
     if not np.isfinite(minimum_margin) or minimum_margin < 0:
         raise ValueError("minimum_margin must be finite and non-negative")
-    u = _check_unit_vector(u, len(problem["C"]))
-    sign = _check_sign(sign)
-    if rank_one_ray_margin(problem, u, sign, 0.0) > minimum_margin:
+    if margin_at(0.0) > minimum_margin:
         raise ValueError("the trial already reaches the minimum margin")
 
     evaluations = 0
     lower = 0.0
     for upper in np.linspace(0, max_distance, grid_size)[1:]:
         evaluations += 1
-        margin = rank_one_ray_margin(problem, u, sign, upper)
+        margin = margin_at(upper)
         if margin <= minimum_margin:
             lower = float(upper)
             continue
@@ -185,7 +185,7 @@ def rank_one_flip_distance(
             if middle == lower or middle == upper:
                 break
             evaluations += 1
-            middle_margin = rank_one_ray_margin(problem, u, sign, middle)
+            middle_margin = margin_at(middle)
             if middle_margin > minimum_margin:
                 upper, margin = middle, middle_margin
             else:
@@ -194,6 +194,22 @@ def rank_one_flip_distance(
                 "bracket_width": upper - lower, "evaluations": evaluations}
     return {"success": False, "distance": np.inf, "margin": None,
             "bracket_width": None, "evaluations": evaluations}
+
+
+def rank_one_flip_distance(
+    problem, u, sign, max_distance: float, *,
+    grid_size: int = 65, tolerance: float = 1e-6, minimum_margin: float = 0.0,
+) -> dict:
+    """Premier basculement sur le rayon s·u·uᵀ, avec les règles de `search_target_on_ray`.
+
+    Voir `first_flip_on_ray` pour la recherche et le résultat.
+    """
+    u = _check_unit_vector(u, len(problem["C"]))
+    sign = _check_sign(sign)
+    return first_flip_on_ray(
+        lambda distance: rank_one_ray_margin(problem, u, sign, distance), max_distance,
+        grid_size=grid_size, tolerance=tolerance, minimum_margin=minimum_margin,
+    )
 
 
 def flip_distance_gradient(problem, u, sign, distance) -> tuple[np.ndarray, float]:
