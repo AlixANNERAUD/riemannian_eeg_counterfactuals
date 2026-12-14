@@ -421,7 +421,11 @@ def compute_alignments(data, test_subject: int, network_seed: int, aligned_align
             raise ValueError(f"unknown model training {model!r}; expected one of {known}")
     test_runs = data["runs"][~train_mask] if "runs" in data else None
     test_samples = data["event_samples"][~train_mask] if "event_samples" in data else None
-    expected_sessions = datasets.settings(datasets.dataset_of(data)).sessions
+    dataset_name = datasets.dataset_of(data)
+    if test_samples is None and dataset_name != datasets.DEFAULT_DATASET:
+        raise ValueError(f"the {dataset_name} covariance file has no 'event_samples' array, "
+                         "so the trial order inside a run cannot be checked")
+    expected_sessions = datasets.settings(dataset_name).sessions
     first, session_names = first_session_mask_and_names(data["sessions"][~train_mask], test_runs,
                                                         expected_sessions, test_samples)
     X_first, y_first = X_test[first], y_test[first]

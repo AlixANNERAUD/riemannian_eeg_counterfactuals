@@ -120,10 +120,19 @@ def merge_cross_validation(folds: pd.DataFrame) -> dict[str, pd.DataFrame]:
 
 
 def subject_means(runs: pd.DataFrame, model: str, alignment: str, column: str) -> pd.Series:
-    """Mean over the network seeds of each subject, for one model and one alignment."""
+    """Mean over the network seeds of each subject, for one model and one alignment.
+
+    Every subject must have the same number of seeds, so that no subject is a
+    mean over fewer seeds than the others.
+    """
     selected = runs[(runs["model_training"] == model) & (runs["alignment"] == alignment)
                     & (runs["first_evaluated_trial"] == COMPARISON_START)]
-    return selected.groupby("test_subject")[column].mean()
+    groups = selected.groupby("test_subject")[column]
+    seed_counts = groups.size()
+    if seed_counts.nunique() > 1:
+        found_counts = sorted(seed_counts.unique())
+        raise ValueError(f"{model}/{alignment}: the subjects have different seed counts {found_counts}")
+    return groups.mean()
 
 
 def two_sided_p_value(result: dict) -> float:
@@ -167,6 +176,9 @@ def comparison_table(runs: pd.DataFrame, dataset: str) -> pd.DataFrame:
             second = subject_means(runs, second_model, second_alignment, column)
             if first.empty or second.empty:
                 continue
+            if not first.index.equals(second.index):
+                raise ValueError(f"{first_model}/{first_alignment} and {second_model}/{second_alignment} "
+                                 "do not have the same subjects")
             row = {"dataset": dataset, "classifier": classifier,
                    "model_training": first_model, "alignment": first_alignment,
                    "reference_model_training": second_model, "reference_alignment": second_alignment,
@@ -222,7 +234,8 @@ def trial_counts(data: dict) -> pd.DataFrame:
                           "label": data["labels"], "flat_electrode_trials": flat.astype(int)})
     keys = ["subject", "session", "run", "label"]
     groups = frame.groupby(keys)
-    counts = groups.size().rename("trials").to_frame()
+    sizes = groups.size()
+    counts = sizes.to_frame("trials")
     counts["flat_electrode_trials"] = groups["flat_electrode_trials"].sum()
     return counts.reset_index()
 
