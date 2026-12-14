@@ -163,6 +163,19 @@
     "tasks": 1080,
     "tasks_with_result": 1080
   },
+  "mdm-rank-two-optimisation": {
+    "commits": {
+      "8c6676869abf521919503775c8fd2038067afd6b": 3830
+    },
+    "outputs": [
+      "mdm_rank_two_optimisation_agreement.csv",
+      "mdm_rank_two_optimisation_summary.csv",
+      "mdm_rank_two_optimisation_trials.csv.gz"
+    ],
+    "rows": 3830,
+    "tasks": 90,
+    "tasks_with_result": 90
+  },
   "procrustes-alignment": {
     "commits": {
       "2b9fce689d237f1a305f093720a3801885778904": 216
@@ -278,6 +291,19 @@
       "spdnet_rank_two_signs.csv",
       "spdnet_rank_two_summary.csv",
       "spdnet_rank_two_trials.csv.gz"
+    ],
+    "rows": 6032,
+    "tasks": 135,
+    "tasks_with_result": 135
+  },
+  "spdnet-rank-two-optimisation": {
+    "commits": {
+      "8c6676869abf521919503775c8fd2038067afd6b": 6032
+    },
+    "outputs": [
+      "spdnet_rank_two_optimisation_agreement.csv",
+      "spdnet_rank_two_optimisation_summary.csv",
+      "spdnet_rank_two_optimisation_trials.csv.gz"
     ],
     "rows": 6032,
     "tasks": 135,

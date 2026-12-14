@@ -1,0 +1,6 @@
+column,earlier_job,earlier_column,trials,missing_in_earlier_job,same_successes,both_successes,largest_difference
+gradient_distance,mdm-directions,gradient_distance,3830,0,3830,3829,0
+first_axis_distance,mdm-directions,gradient_rank1_distance,3830,0,3830,3741,0
+rank_two_distance,mdm-minimal-rank,gradient_k02_distance,3830,0,3830,3810,0
+budget,mdm-minimal-rank,budget,3830,0,3830,3830,0
+first_axis_distance,mdm-minimum-margin,rank_one_gradient_inner_distance,3830,0,3830,3741,9.6912578e-07
