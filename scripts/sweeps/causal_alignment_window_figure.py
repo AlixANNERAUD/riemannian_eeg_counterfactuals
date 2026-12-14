@@ -18,6 +18,7 @@ Usage, from the repository root::
 from __future__ import annotations
 
 import argparse
+import textwrap
 from pathlib import Path
 
 import numpy as np
@@ -29,10 +30,10 @@ DEFAULT_OUTPUT = REPOSITORY / "figures" / "27-fenetre-glissante-alignement-causa
 
 # Panel rows from top to bottom: (reference, French title, [(alignment, French label), ...]).
 PANELS = [
-    ("block_40", "écart de la fenêtre glissante avec le bloc fixe des 40 premiers essais",
+    ("block_40", "écart avec le bloc fixe de 40 essais",
      [("window_20", "fenêtre de 20 essais"), ("window_40", "fenêtre de 40 essais"),
       ("window_80", "fenêtre de 80 essais")]),
-    ("incremental_identity", "écart avec la moyenne incrémentale (départ identité)",
+    ("incremental_identity", "écart avec la moyenne incrémentale",
      [("window_20", "fenêtre de 20 essais"), ("window_40", "fenêtre de 40 essais"),
       ("window_80", "fenêtre de 80 essais"), ("block_40", "bloc fixe de 40 essais (lot 7)")]),
 ]
@@ -92,11 +93,12 @@ def draw_figure(comparisons: pd.DataFrame):
     figure.suptitle("Fenêtre glissante contre bloc fixe et moyenne incrémentale (essais 41 à 144, 3 graines)",
                     color=TEXT, fontsize=14, y=1.04)
     note = ("Point : moyenne sur 9 sujets de l'écart apparié (moyenne des 3 graines de chaque sujet). "
-            "Moustaches : intervalle à 95 % de cette moyenne (loi de Student à 8 degrés de liberté).\n"
+            "Moustaches : intervalle à 95 % de cette moyenne (loi de Student à 8 degrés de liberté). "
             "Les fenêtres n'utilisent que les essais passés de la session 2, sans étiquette. "
-            "La fenêtre de 40 essais a le nombre d'essais du bloc ; la fenêtre de 80 essais est égale à la "
-            "moyenne incrémentale jusqu'à l'essai 81 ; l'alignement « bloc fixe » est celui du lot 7.")
-    figure.text(0.01, -0.03, note, color=SECONDARY, fontsize=9, ha="left", va="top")
+            "La fenêtre de 40 essais a le nombre d'essais du bloc. La fenêtre de 80 essais est égale à la "
+            "moyenne incrémentale jusqu'à l'essai 81. La moyenne incrémentale part de l'identité. "
+            "La ligne « bloc fixe » est le résultat du lot 7.")
+    figure.text(0.01, -0.03, textwrap.fill(note, 150), color=SECONDARY, fontsize=9, ha="left", va="top")
     figure.tight_layout()
     return figure
 
