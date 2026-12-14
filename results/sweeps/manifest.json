@@ -14,6 +14,22 @@
     "tasks": 27,
     "tasks_with_result": 27
   },
+  "causal-alignment-window": {
+    "commits": {
+      "5424802641863def10335178f25a52a92b1b1b8f": 194400
+    },
+    "outputs": [
+      "causal_alignment_window_comparisons.csv",
+      "causal_alignment_window_reproduction.csv",
+      "causal_alignment_window_runs.csv",
+      "causal_alignment_window_summary.csv",
+      "causal_alignment_window_trial_bins.csv",
+      "causal_alignment_window_trials.csv.gz"
+    ],
+    "rows": 194400,
+    "tasks": 27,
+    "tasks_with_result": 27
+  },
   "cross-subject-axes-mdm": {
     "commits": {
       "2b9fce689d237f1a305f093720a3801885778904": 1814
