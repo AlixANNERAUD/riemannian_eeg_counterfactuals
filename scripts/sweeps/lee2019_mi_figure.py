@@ -153,6 +153,8 @@ def draw_figure(bnci_subjects: pd.DataFrame, lee_subjects: pd.DataFrame, compari
             "moustaches = intervalle à 95 % "
             f"(loi de Student, {bnci_degrees_of_freedom} degrés de liberté pour BNCI2014_001, "
             f"{lee_degrees_of_freedom} pour Lee2019_MI). "
+            "Intervalles non corrigés par Holm ; après correction, 3 couples sur 6 de Lee2019_MI "
+            "sont non inférieurs (marge 1 point). "
             "Bande grise : plus ou moins 1 point. Tous les essais de la session 2 sont évalués "
             "(144 pour BNCI2014_001, 200 pour Lee2019_MI). RESULTS.md section 8.21.")
     figure.text(0.01, -0.02, textwrap.fill(note, 150), color=SECONDARY, fontsize=9, ha="left", va="top")
