@@ -122,6 +122,17 @@ sbatch --job-name=causal-alignment-window-batch-9 --nodes=1 --ntasks=27 --time=0
 
 Run on 14 December 2026 with commit `5424802`, Slurm job 3499979. All 27 tasks completed without errors in 7 minutes 12 seconds of wall-clock time. The job `causal-alignment-window` runs the whole alignment list of batch 7 and then the three windows, so that it repeats every row of batch 7 (check in section 19, "Sliding window"). The merge was run for the two jobs `causal-alignment` and `causal-alignment-window` only, with the jobs `procrustes-alignment` and `within-subject-recentred` that the batch 7 merge reads. The files `causal_alignment_runs.csv`, `causal_alignment_summary.csv`, `causal_alignment_trial_bins.csv`, `causal_alignment_reproduction.csv` and `causal_alignment_trials.csv.gz` that it writes for batch 7 are byte-identical to the committed files. The merge of all jobs was not run again, so the entry of `causal-alignment-window` in `manifest.json` was added from this merge. The figure is made locally from the comparison table: `python -m scripts.sweeps.causal_alignment_window_figure` writes `figures/27-fenetre-glissante-alignement-causal.png`.
 
+Batch 8 (section 20) uses a separate directory, as batch 7, with the Python environment and the covariance file of the shared directory (symbolic links). It uses the allocation of batches 2 to 6 (192 tasks of 2 cores on 2 nodes):
+
+```bash
+sbatch --job-name=sweeps-batch-8 --time=01:00:00 scripts/sweeps/slurm/sweep_jobs.sbatch \
+    spdnet-rank-two-optimisation mdm-rank-two-optimisation
+sbatch --dependency=afterany:<first job> --job-name=sweeps-batch-8-resume --time=01:00:00 \
+    scripts/sweeps/slurm/sweep_jobs.sbatch spdnet-rank-two-optimisation mdm-rank-two-optimisation
+```
+
+Run on 14 December 2026 with commit `8c66768`, Slurm job 3501699. After the rebase on batch 9, this commit is `c32e558` in the history of the branch, with the same job code (the rebase adds the batch 9 entries to `tasks.py` and `merge_results.py`). All 225 tasks completed without errors in 4 minutes of wall-clock time (35 seconds per MDM task and 2.5 minutes per SPDNet task in median). The chained job 3501700 found no pending task. Before this run, Slurm job 3500632 computed 4 tasks (MDM and SPDNet, subjects 1 and 9, split 0, network seed 42) in `sweep-results-smoke-batch-8`, with an earlier version of the code (commit `838abbb`, not in the history of the branch, without the absolute columns of the derivative checks). The merge does not use these 4 files. The merge read a directory of symbolic links to the result directories of the jobs of batches 1 to 7 and to the new jobs. It gives the same files as before for every earlier table, except `manifest.json` (the new jobs) and `mdm_minimum_margin_summary.csv` (kept with its committed digits, see above). Batch 9 ran at the same time and was not in this merge. After the rebase of batch 8 on batch 9, the merge of all jobs of batches 1 to 9 with the final code gives byte-identical files for every committed table and for `manifest.json`, except `mdm_minimum_margin_summary.csv` (see above). The figure is made locally from the trial tables: `python -m scripts.sweeps.rank_two_optimisation_figure` writes `figures/26-rang-deux-optimise.png`.
+
 Provenance: each result row of batch 2 has the columns `job` and `commit`. The code on the cluster is a copy without the git history, so the commit comes from the file `sweep-commit` at the repository root (see `code_commit` in `scripts/sweeps/common.py`). `merge_results` writes `manifest.json`: for each job, the tasks with a result, the number of rows, the commits found in the rows (`not recorded` for batch 1) and the merged tables. Large trial tables of batch 2 are gzip files (`*.csv.gz`); pandas reads them directly.
 
 Reproducibility: the re-merge of batch 1 gives the same files. The merge with batch 3 gives the same files for batches 1 and 2, except `mdm_minimum_margin_summary.csv`: its committed version has 17 significant digits instead of the 8 of `merge_results` (same values to 1e-7 relative), and it was kept. The batch 2 jobs train the networks of batch 1 again with the same seeds and threads, and they give the same results: the `raw_all` rows of section 5 are equal to job 4, and the first-axis distance of section 6 is equal to job 3 on all 6032 trials (the `|cos|` on the 4894 trials where job 3 defines it).
@@ -153,6 +164,8 @@ Seeds and splits (`scripts/sweeps/tasks.py`):
 | `spdnet-electrode-maps` | 9 subjects x 80/20 splits 0-4 x network seeds 42, 0, 1 | 135 |
 | `causal-alignment` | 9 left-out subjects x network seeds 42, 0, 1 | 27 |
 | `causal-alignment-window` | 9 left-out subjects x network seeds 42, 0, 1 | 27 |
+| `mdm-rank-two-optimisation` | 9 subjects x 80/20 splits 0-9 | 90 |
+| `spdnet-rank-two-optimisation` | 9 subjects x 80/20 splits 0-4 x network seeds 42, 0, 1 | 135 |
 
 The network seed goes to both `build_spdnet` and `train_spdnet`, as in notebooks 06 and 07. Seed 42 is the seed of the notebooks. The random rank-one directions use seed 0 in every task, as in the notebooks.
 
@@ -871,7 +884,7 @@ Per subject (`gradient`, `magnitude` for k_min with the iterative counterfactual
 
 - k_min depends on the budget. Within the budget (distance to the opposite MDM centre), one component flips almost every trial of both models, so the answer "one component" is an answer about this budget. The distance-based sizes (smallest k within 10 % or 25 % of the full-rank distance) depend on the chosen tolerance.
 - X* is the end of a discretised steepest-ascent curve, not the closest counterfactual of any rank. A closer full-rank counterfactual would make the rank-one cost larger. The step check (0.005 against 0.00125) shows that the curve is resolved, not that it is optimal.
-- The truncations keep the eigenvalues of S* or G and follow a ray. Other rank-k counterfactuals (for example with optimised weights or axes, as in section 7) can be closer, so k_min is an upper bound of the smallest rank that flips within the budget along these constructions.
+- The truncations keep the eigenvalues of S* or G and follow a ray. Other rank-k counterfactuals (for example with optimised weights or axes, as in section 7) can be closer, so k_min is an upper bound of the smallest rank that flips within the budget along these constructions. Section 20 optimises the rank-two direction: it is 0.99 (MDM) and 0.9998 (SPDNet) times the k = 2 truncation of the gradient in median.
 - For the MDM, the independent check uses the same pyRiemann model as the search. For the SPDNet, the float32 network does not confirm half of the counterfactuals at kappa 0, and it confirms the class but not the margin at kappa 0.1.
 - The SPDNet seeds and splits share test trials. The subject-level comparisons use the 9 subjects as units; the per-trial shares and medians pool all the trials.
 
@@ -1208,6 +1221,80 @@ Limits of the batch 9 comparison:
 - Each second session is balanced and its classes alternate in short random series (see the limits of batch 7). A window of 20 trials holds about 10 trials of each class; a longer series of one class would bias the window mean, as in section 9. This job does not test unbalanced or blocked class orders.
 - The window mean is the Karcher mean of the window, computed with the default settings of `pyriemann.geometry.mean.mean_riemann`. The incremental mean is the geodesic recursion of batch 7, not the Karcher mean of the past trials, so the two differ by the recency and by the type of mean. For diagonal matrices they are equal (tested).
 - The networks are trained once per task and are not updated during the second session, as in batch 7. The stretching power of the windows is too large on the first trials, as for the identity start (see the limits above); the windows use the same minimum of 2 trials.
+
+## 20. Optimised rank-two direction (`mdm_rank_two_optimisation_*`, `spdnet_rank_two_optimisation_*`)
+
+Question: does an optimised rank-two counterfactual flip the model clearly closer than the optimised rank-one counterfactual? Same MDM, splits, trials (3830) and budget as sections 1 and 8, and same networks, splits, trials (6032) and budget as sections 6 and 7. The reference rank-one distance of a trial is the optimised axis of section 8 (MDM, kappa 0, `optimised_distance`) and of section 7 (SPDNet, start `gradient`). Code: `utilities/rank_two_optimization.py` (MDM), `utilities/spdnet_rank_two_optimization.py` (SPDNet), `scripts/sweeps/rank_two_optimisation_rows.py` (the computation of one trial and the list of columns), `scripts/sweeps/mdm_rank_two_optimisation.py`, `scripts/sweeps/spdnet_rank_two_optimisation.py`, `scripts/sweeps/rank_two_optimisation_summary.py` (the merged tables).
+
+Parametrisation. In the whitened coordinates of the trial C, a rank-two direction of norm 1 is S(U, theta) = U diag(cos theta, sin theta) Uᵀ, with U a 22 x 2 matrix with orthonormal columns (a point of the Stiefel manifold St(22, 2)) and theta an angle that sets the ratio and the signs of the two eigenvalues. The ray is C(r) = C^1/2 exp(r S) C^1/2 = C + V diag(e^{r cos theta} - 1, e^{r sin theta} - 1) Vᵀ, with the patterns V = C^1/2 U, so r is the AIRM distance to C and the change has rank at most two. The flip distance r*(U, theta) is the first r of the ray where the margin is above 0, with the search of the rank-one optimisation (grid of 65 points on the budget, then a bisection or a batched refinement to 1e-9). Start: U = [u_1, u_2], the two strongest axes of the margin gradient G, and theta = atan2(lambda_2, lambda_1). This start is the `rank_two` direction of section 6 and the k = 2 truncation of section 17.
+
+Derivatives. For the MDM, the margin along the ray has a closed form: with K = M^-1/2 C^1/2 for a class centre M, P = K Kᵀ, Q = K U and E = diag(e^{r cos theta} - 1, e^{r sin theta} - 1), d(C(r), M) = ||log(P + Q E Qᵀ)||. Its derivatives with respect to U, theta and r are exact (formulas in the docstring of `utilities/rank_two_optimization.py`). For the SPDNet, PyTorch automatic differentiation gives them through the frozen float64 network. The implicit function theorem gives the gradient of r*: dr*/d(U, theta) = -(dm/d(U, theta)) / (dm/dr), valid when dm/dr > 0 at the flip point.
+
+Descent. The point (U, theta) moves on St(22, 2) x R with the product metric. The Riemannian gradient in U is the projection Z - U sym(Uᵀ Z) of the Euclidean gradient Z. A step retracts U with the polar retraction (U + xi)(I + xiᵀ xi)^-1/2, computed with a singular value decomposition. The rules are those of the rank-one descent (`descend_on_sphere`): Armijo line search with the constant 1e-4, at most 10 halvings of the step, at most 100 accepted steps, first step 0.1, largest step 0.5, and a step is accepted only if r* decreases. The optimised distance is therefore never larger than the start. The descent starts only if the start direction flips the model inside the budget (`initial_failure` otherwise).
+
+Symmetries and the degenerate case. S does not change when a column of U changes sign, or when the two columns are swapped and theta becomes pi/2 - theta. When cos theta = sin theta (equal eigenvalues with equal signs), S = U Uᵀ / sqrt(2) and S does not change when U turns inside its plane: only the plane is defined. The descent needs no special case. The margin does not change along these turns, so the Riemannian gradient has no part along them (unit test), and the polar retraction does not depend on the basis of the plane (R(U Q, xi Q) = R(U, xi) Q, unit test). The reports compare the start and the optimised planes with their principal angles and give the eigenvalues in canonical order (larger magnitude first), so they do not depend on the basis either. With opposite signs (theta near 3 pi / 4), a turn inside the plane changes S, and U is defined up to the signs and the order of its columns.
+
+Checks. The unit tests (`tests/test_rank_two_optimization.py`, `tests/test_spdnet_rank_two_optimization.py`) compare the closed-form margin with the model, the derivatives and the gradient of r* with central finite differences, the search with the ray search of notebook 07, and they check the projection and the retraction. In the jobs, the first 2 trials of each task compare the derivatives of the margin at the start and its flip distance with central finite differences (step 1e-6), for r, theta and U along a random unit tangent direction (`derivative_check_*`, relative and absolute differences). Every optimised counterfactual is rebuilt with a matrix exponential (`rank_two_counterfactual`, not the closed form of the search), then `verify_counterfactual` checks the SPD matrix, the rank of the change (2), the AIRM distance (within the budget and equal to the reported distance to 1e-6) and the prediction. For the MDM, the prediction and the margin come from the pyRiemann MDM, the model of the search. For the SPDNet, they come from the frozen float64 network, and the original float32 network gives a second prediction and margin.
+
+- `<model>_rank_two_optimisation_trials.csv.gz`: one row per trial. Fixed directions of the gradient, with the search of sections 1 and 6 (tolerance 1e-6): `gradient_*` (rank 22), `first_axis_*` (rank one), `rank_two_*` (the start), each with `_success` and `_distance`. Optimised direction: `optimised_initial_distance`, `optimised_distance` (`inf` on failure), `optimised_iterations`, `optimised_stop_reason`, `optimised_gradient_norm`; `initial_angle`, `optimised_angle`, `angle_change` (radians); `initial_large_eigenvalue`, `initial_small_eigenvalue`, `optimised_large_eigenvalue`, `optimised_small_eigenvalue`, `optimised_opposite_signs`; `principal_angle_small`, `principal_angle_large` (degrees, between the start plane and the optimised plane); `optimised_first_axis`, `optimised_second_axis` (22 numbers each). Checks: `check_*` (and `check_float32_*` for the SPDNet), `derivative_check_*`. The merge adds `rank_one_optimised_distance` and `rank_one_gradient_inner_distance` from the jobs of sections 7 and 8. The docstring of `scripts/sweeps/rank_two_optimisation_rows.py` gives the details.
+- `<model>_rank_two_optimisation_summary.csv`: one row per scope (all trials, then each subject). The ratios count a failure as an infinite distance: a ratio is `inf` when the numerator fails and 0 when only the denominator fails.
+- `<model>_rank_two_optimisation_agreement.csv`: comparison of the fixed directions and of the budget with the earlier jobs.
+
+Agreement with the earlier jobs. MDM: `gradient` and `first_axis` are equal to the `gradient` and `gradient_rank1` directions of job 1, and `rank_two` to `gradient_k02` of `mdm-minimal-rank` (kappa 0), on all 3830 trials (difference 0). The budgets are equal. The gradient axis agrees with job 8 to 9.7e-7 (the search of job 8 uses the tolerance 1e-9). SPDNet: `gradient`, `first_axis`, `rank_two` and the budget are equal to job 6 on all 6032 trials (difference 0), and the gradient axis agrees with job 7 to 9.8e-7.
+
+### Results
+
+| | MDM (3830 trials) | SPDNet (6032 trials) |
+|---|---|---|
+| Flips inside the budget: optimised rank two / optimised rank one / full gradient | 99.48 / 97.68 / 99.97 % | 100 / 100 / 100 % |
+| Optimised rank two / optimised rank one, median (q1-q3) | 0.787 (0.747-0.831) | 0.744 (0.726-0.763) |
+| The same, trials where both flip: 5 %-95 %, smallest, largest | 0.692-0.861, 0.538, 0.893 (3741 trials) | 0.711-0.791, 0.707, 0.822 |
+| Rank two of the gradient (start) / optimised rank one, median | 0.804 | 0.745 |
+| Full gradient / optimised rank one, median | 0.606 | 0.516 |
+| Gradient axis / optimised rank one, median | 1.011 | 1.0004 |
+| Optimised rank two / rank two of the gradient, median (q1-q3), smallest | 0.990 (0.969-0.998), 0.729 | 0.99984 (0.99948-0.99996), 0.991 |
+| Gain over the start above 1 % / above 5 % | 50.6 / 14.5 % of the trials | 0 / 0 % |
+| Optimised rank two / full gradient, median (q1-q3) | 1.281 (1.209-1.427) | 1.444 (1.381-1.515) |
+| Optimised rank two closer than the full gradient | 25 trials (0.65 %) | 0 |
+| Principal angles between the start and the optimised plane, median (q3), largest | 4.8 / 8.1 degrees (8.4 / 13.6), 39.4 / 87.8 | 0.50 / 0.73 degrees (0.85 / 1.29), 4.0 / 5.6 |
+| Change of theta, median, largest | 1.08 degrees, 17.5 | 0.003 degrees, 0.16 |
+| Eigenvalue ratio `\|small\| / \|large\|`, median, start / optimised | 0.784 / 0.780 | 0.897 / 0.897 |
+| Opposite signs, start / optimised | 53.2 / 53.4 % | 98.5 / 98.5 % |
+| Accepted steps, median | 37 | 29 |
+| Stop: `no_decrease` / `max_iterations` / `stationary` / `initial_failure` | 70.0 / 25.9 / 3.6 / 0.5 % | 45.4 / 30.8 / 23.8 / 0 % |
+| Optimised counterfactuals checked / passed | 3810 / 3810 | 6032 / 6029 |
+| Float32 network predicts the target | | 3065 of 6032 |
+
+Per subject:
+
+| Subject | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+|---|---|---|---|---|---|---|---|---|---|
+| MDM: optimised rank two / optimised rank one, median | 0.832 | 0.732 | 0.723 | 0.769 | 0.749 | 0.826 | 0.858 | 0.781 | 0.828 |
+| MDM: optimised / start, median | 0.989 | 0.994 | 0.986 | 0.996 | 0.996 | 0.994 | 0.995 | 0.975 | 0.953 |
+| MDM: gain over the start above 5 % | 11.2 % | 13.5 % | 14.4 % | 3.1 % | 3.2 % | 3.4 % | 2.2 % | 22.3 % | 48.0 % |
+| MDM: opposite signs at the start | 57.2 % | 82.8 % | 99.8 % | 0 % | 6.1 % | 52.8 % | 57.1 % | 96.9 % | 0 % |
+| SPDNet: optimised rank two / optimised rank one, median | 0.728 | 0.755 | 0.776 | 0.729 | 0.726 | 0.733 | 0.746 | 0.755 | 0.739 |
+
+- **The optimised rank two flips clearly closer than the optimised rank one.** The ratio is 0.787 in median for the MDM and 0.744 for the SPDNet, and it is below 1 on every trial where both flip (largest 0.893 and 0.822). For the MDM, the rank two also flips 69 trials that the rank one does not flip inside the budget (ratio 0). It never fails where the rank one flips. 20 trials fail with both (15 of subject 9, 5 of subject 2): there the start does not flip, and the descent does not start.
+- **The gain comes from the second axis, not from the optimisation.** The rank two of the gradient (the start) is already at 0.804 (MDM) and 0.745 (SPDNet) of the optimised rank one. The optimisation moves the SPDNet direction by less than 6 degrees and gains 0.02 % in median: the gradient plane is almost a local optimum, as the gradient axis in section 7. For the MDM it gains 1 % in median, more than 5 % on 14.5 % of the trials, and up to 27 % (ratio 0.729). Most of this gain is on subjects 9 and 8 (48 % and 22 % of their trials gain more than 5 %), where the plane also moves most (140 of the 205 trials with a large principal angle above 30 degrees are of subject 9).
+- **The first-order estimate explains the ratio.** If the margin is linear along each ray, the flip distance is |margin| / slope, and the slope of S is (lambda_large^2 + lambda_small^2)^1/2 for the two eigenvalues of S in the gradient. With rho = |lambda_small| / |lambda_large|, rank two / rank one is about 1 / sqrt(1 + rho^2), between 1 / sqrt(2) = 0.707 (equal eigenvalues) and 1. The measured ratio divided by this estimate (rho of the optimised direction) is 1.0001 in median for the MDM and 1.00007 for the SPDNet. The correlation of rho with the ratio is -0.89 (MDM) and -0.9999 (SPDNet). The smallest SPDNet ratio is 0.7071, the first-order limit. The MDM ratio is below 0.707 on 306 trials (8 %, smallest 0.538), where the margin is not linear along the ray.
+- **The eigenvalue ratio and the signs stay those of the gradient.** The optimisation changes rho by little (0.784 to 0.780 in median for the MDM) and changes the signs of no trial. The SPDNet gradient has two axes of opposite signs on 98.5 % of the trials (section 6). For the MDM, the signs depend on the subject: opposite on almost all trials of subjects 3 and 8, equal on all trials of subjects 4 and 9.
+- **The degenerate case is rare in these data.** With equal signs, the direction is degenerate (only the plane is defined) when rho = 1. 3 MDM trials and no SPDNet trial have equal signs with rho above 0.99. The trials with equal signs (46.8 % of the MDM trials) and opposite signs move by about the same amount (median large principal angle 7.9 and 8.2 degrees, gain above 5 % for 14.2 % and 14.7 % of the trials).
+- **The full gradient stays closer.** The optimised rank two is 1.28 (MDM) and 1.44 (SPDNet) times further than the full gradient in median. The optimised MDM rank two is closer than the full gradient on 25 trials only.
+
+Checks:
+
+- MDM: the 3810 optimised counterfactuals pass every check: SPD matrix, change of rank 2, AIRM distance error at most 1.5e-12, target class predicted, smallest margin 1.0e-14. The derivative checks (177 trials) differ from the finite differences by at most 1.1e-8 (absolute) and 0.006 (relative, for theta, where the derivative is small).
+- SPDNet: 6029 of 6032 pass. The 3 others (subject 5 split 4 trial 38, subject 7 split 2 trial 0, subject 9 split 0 trial 5) pass the SPD, rank, distance and budget checks, but the margin of the rebuilt matrix is -1.3e-13 to -3.7e-13: the search places the counterfactual on the threshold, and the matrix exponential and the closed form differ at the level of the rounding errors. The float32 network predicts the target class for 3065 of 6032 counterfactuals only, as in section 17. The derivative checks (270 trials) differ by at most 8e-7 (absolute). The relative difference for theta reaches 6.2, because dm/dtheta is close to 0 at the start (median 1.4e-4, against dm/dr about 5.9): the start is almost stationary in theta, and the absolute difference is of the order of the finite-difference error.
+- The search of the descent and the search of the fixed directions are the same code with two tolerances (1e-9 and 1e-6). The optimised distance at the start (`optimised_initial_distance`) is the `rank_two` distance to 1e-6.
+
+### Limits
+
+- The result is a local minimum near the gradient plane, not the closest rank-two counterfactual. Only one start was run. Section 7 shows for the rank one that another start leads to a different and worse local minimum; this was not tested for the rank two.
+- 25.9 % (MDM) and 30.8 % (SPDNet) of the descents stop at 100 accepted steps. Their median remaining gradient norm is 3.9e-4 (MDM) and 3.3e-6 (SPDNet). These descents were still moving, so their optimised distance is an upper bound of the local minimum. The first-order estimate explains the ratios, so more steps would probably change the ratios by little. This was not tested.
+- The rank-one reference is also a local optimum from the gradient axis (sections 7 and 8). A better rank-one axis would make the ratio larger. The first-order estimate suggests that the ratio cannot go below 1 / sqrt(2) while the margin is close to linear.
+- For the MDM, the independent check uses the same pyRiemann model as the search. For the SPDNet, the float32 network does not confirm half of the counterfactuals, which sit on the threshold (kappa 0).
+- The SPDNet seeds and splits share test trials. The medians pool all the trials. No subject-level interval is computed.
 
 ## Deviations from the notebooks
 
