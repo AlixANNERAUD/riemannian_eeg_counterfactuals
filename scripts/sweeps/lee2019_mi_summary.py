@@ -39,6 +39,7 @@ import numpy as np
 import pandas as pd
 
 from scripts.sweeps import causal_alignment_summary as base
+from scripts.sweeps import datasets
 from scripts.sweeps.causal_alignment_window_summary import paired_difference
 
 CROSS_VALIDATION_JOB = "lee2019-mi-spdnet-cross-validation"
@@ -154,10 +155,18 @@ def merge_causal_alignment(rows: pd.DataFrame, bnci_rows: pd.DataFrame | None) -
 
 
 def trial_counts(data: dict) -> pd.DataFrame:
-    """Number of trials of each subject, session, run and class in a covariance file."""
+    """Number of trials of each subject, session, run and class in a covariance file.
+
+    ``flat_electrode_trials`` counts the trials with a flat electrode
+    (`datasets.flat_electrode_trials`); it is 0 for the subjects of the task grids.
+    """
+    flat = datasets.flat_electrode_trials(data["covariances"])
     frame = pd.DataFrame({"subject": data["subjects"], "session": data["sessions"], "run": data["runs"],
-                          "label": data["labels"]})
-    counts = frame.groupby(["subject", "session", "run", "label"]).size().rename("trials")
+                          "label": data["labels"], "flat_electrode_trials": flat.astype(int)})
+    keys = ["subject", "session", "run", "label"]
+    groups = frame.groupby(keys)
+    counts = groups.size().rename("trials").to_frame()
+    counts["flat_electrode_trials"] = groups["flat_electrode_trials"].sum()
     return counts.reset_index()
 
 
