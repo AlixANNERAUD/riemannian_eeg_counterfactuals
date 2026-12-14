@@ -129,6 +129,15 @@ JOBS = {
         "module": "scripts.sweeps.causal_alignment_window",
         "parameters": {"test_subject": SUBJECTS, "network_seed": (42, 0, 1)},
     },
+    # Batch 8: same grids as jobs 8 (kappa = 0) and 7.
+    "mdm-rank-two-optimisation": {
+        "module": "scripts.sweeps.mdm_rank_two_optimisation",
+        "parameters": {"subject": SUBJECTS, "split_seed": tuple(range(10))},
+    },
+    "spdnet-rank-two-optimisation": {
+        "module": "scripts.sweeps.spdnet_rank_two_optimisation",
+        "parameters": {"subject": SUBJECTS, "split_seed": tuple(range(5)), "network_seed": (42, 0, 1)},
+    },
 }
 
 _FILE_NAME_LABELS = {
