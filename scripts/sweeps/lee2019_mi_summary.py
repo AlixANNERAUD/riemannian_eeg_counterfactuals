@@ -31,34 +31,53 @@ a subject, then over the subjects. Tables:
   deviation with ``ddof=1`` divided by the square root of the number of
   subjects), the t statistic and the 95 % Student interval with n - 1
   degrees of freedom (`causal_alignment_window_summary.paired_difference`).
+  It also gives the two-sided p-value of the paired t test, with a Holm
+  correction inside each dataset and ``holm_family``
+  (`causal_alignment_late_block_summary.holm_adjust`). The family
+  ``causal_minus_offline`` holds the 6 comparisons of the question of batch
+  11 (incremental minus offline alignment, 3 models x 2 classifiers). For
+  this family only, the table also gives a non-inferiority test with the
+  margin `NON_INFERIORITY_MARGIN` (1 point of balanced accuracy): the null
+  hypothesis is a mean difference of at most minus the margin, the test is
+  the one-sided paired t test of the difference plus the margin, and its
+  p-value also has a Holm correction inside the family. The causal
+  alignment loses less than the margin when the corrected p-value is below
+  0.025, the level of the lower bound of a two-sided 95 % interval.
 """
 
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+from scipy import stats
 
 from scripts.sweeps import causal_alignment_summary as base
 from scripts.sweeps import datasets
+from scripts.sweeps.causal_alignment_late_block_summary import holm_adjust
 from scripts.sweeps.causal_alignment_window_summary import paired_difference
 
 CROSS_VALIDATION_JOB = "lee2019-mi-spdnet-cross-validation"
 CAUSAL_ALIGNMENT_JOB = "lee2019-mi-causal-alignment"
 TRIAL_ALIGNMENTS = ("none", "session_one_mean", "offline_session_two", "incremental_identity")
 COMPARISON_START = 0
-# ((model, alignment), (model, alignment)): the difference is first - second.
+PRIMARY_FAMILY = "causal_minus_offline"
+OTHER_FAMILY = "other"
+# Largest loss of balanced accuracy (a fraction) that the non-inferiority test accepts.
+NON_INFERIORITY_MARGIN = 0.01
+# ((model, alignment), (model, alignment), holm_family): the difference is first - second.
 COMPARISON_PAIRS = (
-    (("recentred", "incremental_identity"), ("recentred", "offline_session_two")),
-    (("rotated", "incremental_identity"), ("rotated", "offline_session_two")),
-    (("within_recentred", "incremental_identity"), ("within_recentred", "offline_session_two")),
-    (("recentred", "incremental_identity"), ("recentred", "session_one_mean")),
-    (("rotated", "incremental_identity"), ("rotated", "session_one_mean")),
-    (("recentred", "incremental_identity"), ("raw", "none")),
-    (("recentred", "offline_session_two"), ("raw", "none")),
-    (("rotated", "incremental_identity"), ("recentred", "incremental_identity")),
-    (("within_recentred", "incremental_identity"), ("rotated", "incremental_identity")),
-    (("within", "none"), ("rotated", "incremental_identity")),
-    (("within_recentred", "incremental_identity"), ("within", "none")),
+    (("recentred", "incremental_identity"), ("recentred", "offline_session_two"), PRIMARY_FAMILY),
+    (("rotated", "incremental_identity"), ("rotated", "offline_session_two"), PRIMARY_FAMILY),
+    (("within_recentred", "incremental_identity"), ("within_recentred", "offline_session_two"),
+     PRIMARY_FAMILY),
+    (("recentred", "incremental_identity"), ("recentred", "session_one_mean"), OTHER_FAMILY),
+    (("rotated", "incremental_identity"), ("rotated", "session_one_mean"), OTHER_FAMILY),
+    (("recentred", "incremental_identity"), ("raw", "none"), OTHER_FAMILY),
+    (("recentred", "offline_session_two"), ("raw", "none"), OTHER_FAMILY),
+    (("rotated", "incremental_identity"), ("recentred", "incremental_identity"), OTHER_FAMILY),
+    (("within_recentred", "incremental_identity"), ("rotated", "incremental_identity"), OTHER_FAMILY),
+    (("within", "none"), ("rotated", "incremental_identity"), OTHER_FAMILY),
+    (("within_recentred", "incremental_identity"), ("within", "none"), OTHER_FAMILY),
 )
 
 
@@ -107,10 +126,41 @@ def subject_means(runs: pd.DataFrame, model: str, alignment: str, column: str) -
     return selected.groupby("test_subject")[column].mean()
 
 
+def two_sided_p_value(result: dict) -> float:
+    """Two-sided p-value of the paired t test of a `paired_difference` result."""
+    statistic = result["t_statistic"]
+    if np.isnan(statistic):
+        return np.nan
+    degrees_of_freedom = result["subjects"] - 1
+    return float(2 * stats.t.sf(abs(statistic), degrees_of_freedom))
+
+
+def non_inferiority_p_value(result: dict, margin: float) -> float:
+    """One-sided p-value of the null hypothesis "mean difference at most -margin"."""
+    standard_error = result["standard_error"]
+    if not standard_error > 0:
+        return np.nan
+    statistic = (result["difference"] + margin) / standard_error
+    degrees_of_freedom = result["subjects"] - 1
+    return float(stats.t.sf(statistic, degrees_of_freedom))
+
+
+def add_tests(table: pd.DataFrame) -> pd.DataFrame:
+    """Add the Holm corrections of the p-values of `comparison_table`, inside each family."""
+    table = table.copy()
+    table["p_value_holm"] = np.nan
+    table["non_inferiority_p_value_holm"] = np.nan
+    for _, group in table.groupby("holm_family", sort=False):
+        table.loc[group.index, "p_value_holm"] = holm_adjust(group["p_value"].to_numpy())
+        p_values = group["non_inferiority_p_value"].to_numpy()
+        table.loc[group.index, "non_inferiority_p_value_holm"] = holm_adjust(p_values)
+    return table
+
+
 def comparison_table(runs: pd.DataFrame, dataset: str) -> pd.DataFrame:
-    """Paired differences of `COMPARISON_PAIRS` over the subjects, for each classifier."""
+    """Paired differences of `COMPARISON_PAIRS` over the subjects, for each classifier, with the tests."""
     rows = []
-    for (first_model, first_alignment), (second_model, second_alignment) in COMPARISON_PAIRS:
+    for (first_model, first_alignment), (second_model, second_alignment), family in COMPARISON_PAIRS:
         for classifier in base.CLASSIFIERS:
             column = f"{classifier}_balanced_accuracy"
             first = subject_means(runs, first_model, first_alignment, column)
@@ -120,12 +170,19 @@ def comparison_table(runs: pd.DataFrame, dataset: str) -> pd.DataFrame:
             row = {"dataset": dataset, "classifier": classifier,
                    "model_training": first_model, "alignment": first_alignment,
                    "reference_model_training": second_model, "reference_alignment": second_alignment,
-                   "first_evaluated_trial": COMPARISON_START,
+                   "holm_family": family, "first_evaluated_trial": COMPARISON_START,
                    "balanced_accuracy": float(first.mean()),
                    "reference_balanced_accuracy": float(second.mean())}
-            row.update(paired_difference(first, second))
+            result = paired_difference(first, second)
+            row.update(result)
+            row["p_value"] = two_sided_p_value(result)
+            row["non_inferiority_margin"] = np.nan
+            row["non_inferiority_p_value"] = np.nan
+            if family == PRIMARY_FAMILY:
+                row["non_inferiority_margin"] = NON_INFERIORITY_MARGIN
+                row["non_inferiority_p_value"] = non_inferiority_p_value(result, NON_INFERIORITY_MARGIN)
             rows.append(row)
-    return pd.DataFrame(rows)
+    return add_tests(pd.DataFrame(rows))
 
 
 def causal_runs(rows: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
