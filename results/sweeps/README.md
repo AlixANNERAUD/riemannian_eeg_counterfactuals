@@ -122,6 +122,17 @@ sbatch --job-name=causal-alignment-window-batch-9 --nodes=1 --ntasks=27 --time=0
 
 Run on 14 December 2026 with commit `5424802`, Slurm job 3499979. All 27 tasks completed without errors in 7 minutes 12 seconds of wall-clock time. The job `causal-alignment-window` runs the whole alignment list of batch 7 and then the three windows, so that it repeats every row of batch 7 (check in section 19, "Sliding window"). The merge was run for the two jobs `causal-alignment` and `causal-alignment-window` only, with the jobs `procrustes-alignment` and `within-subject-recentred` that the batch 7 merge reads. The files `causal_alignment_runs.csv`, `causal_alignment_summary.csv`, `causal_alignment_trial_bins.csv`, `causal_alignment_reproduction.csv` and `causal_alignment_trials.csv.gz` that it writes for batch 7 are byte-identical to the committed files. The merge of all jobs was not run again, so the entry of `causal-alignment-window` in `manifest.json` was added from this merge. The figure is made locally from the comparison table: `python -m scripts.sweeps.causal_alignment_window_figure` writes `figures/27-fenetre-glissante-alignement-causal.png`.
 
+Batch 10 (section 19, late fixed block) runs one job on one node (27 tasks of 2 cores), with the same method as batch 9: a separate directory, with its own `sweep-results` and `sweep-logs`, and two symbolic links to the Python environment and the covariance file of the shared directory.
+
+```bash
+export SWEEP_PYTHON=<shared directory>/.venv/bin/python
+export SWEEP_COVARIANCES=<shared directory>/sweep-data/covariances.npz
+sbatch --job-name=causal-alignment-late-block-batch-10 --nodes=1 --ntasks=27 --time=00:40:00 \
+    scripts/sweeps/slurm/sweep_jobs.sbatch causal-alignment-late-block
+```
+
+Run on 14 December 2026 with commit `6db3035`, Slurm job 3509341. All 27 tasks completed without errors in 7 minutes 26 seconds of wall-clock time. The job `causal-alignment-late-block` runs the alignment list of batch 7, the three windows of batch 9 and then the late block, so that it repeats every row of batches 7 and 9 (check in section 19, "Late fixed block"). The merge was run for the jobs `causal-alignment`, `causal-alignment-window` and `causal-alignment-late-block` only, on a directory of symbolic links to their result directories. The committed tables of batches 7 and 9 (`causal_alignment_*` and `causal_alignment_window_*`) computed again with the code of batch 10, with the jobs `procrustes-alignment` and `within-subject-recentred` that the batch 7 merge reads, are byte-identical. The merge of all jobs was not run again, so the entry of `causal-alignment-late-block` in `manifest.json` was added from this merge. The figure is made locally from the comparison and drift tables: `python -m scripts.sweeps.causal_alignment_late_block_figure` writes `figures/28-bloc-fixe-tardif-alignement-causal.png`.
+
 Batch 8 (section 20) uses a separate directory, as batch 7, with the Python environment and the covariance file of the shared directory (symbolic links). It uses the allocation of batches 2 to 6 (192 tasks of 2 cores on 2 nodes):
 
 ```bash
@@ -164,6 +175,7 @@ Seeds and splits (`scripts/sweeps/tasks.py`):
 | `spdnet-electrode-maps` | 9 subjects x 80/20 splits 0-4 x network seeds 42, 0, 1 | 135 |
 | `causal-alignment` | 9 left-out subjects x network seeds 42, 0, 1 | 27 |
 | `causal-alignment-window` | 9 left-out subjects x network seeds 42, 0, 1 | 27 |
+| `causal-alignment-late-block` | 9 left-out subjects x network seeds 42, 0, 1 | 27 |
 | `mdm-rank-two-optimisation` | 9 subjects x 80/20 splits 0-9 | 90 |
 | `spdnet-rank-two-optimisation` | 9 subjects x 80/20 splits 0-4 x network seeds 42, 0, 1 | 135 |
 
@@ -1216,11 +1228,79 @@ Reading:
 Limits of the batch 9 comparison:
 
 - 9 subjects, 8 degrees of freedom. A difference smaller than 2.3 standard errors cannot be told from 0 at the 5 % level, and 14 of the 18 windows-against-block intervals include 0. A difference of 1 to 2 points is of the order of 1 or 2 trials per subject.
-- The block of 40 trials is the first 40 trials of the second session (the whole first run of 24 trials and 16 trials of the second run). A window of 40 trials is the 40 previous trials. The window result mixes the recency and any property of the first run (for example a warm-up of the subject). Only a block taken at another place of the session would separate the two. This block was not run.
+- The block of 40 trials is the first 40 trials of the second session (the whole first run of 24 trials and 16 trials of the second run). A window of 40 trials is the 40 previous trials. The window result mixes the recency and any property of the first run (for example a warm-up of the subject). Only a block taken at another place of the session would separate the two. Batch 10 runs this block (see below).
 - The window is one fixed number of trials. It is not tuned, but 3 sizes are compared on 9 subjects and 3 models, and the best size depends on the model and the classifier.
 - Each second session is balanced and its classes alternate in short random series (see the limits of batch 7). A window of 20 trials holds about 10 trials of each class; a longer series of one class would bias the window mean, as in section 9. This job does not test unbalanced or blocked class orders.
 - The window mean is the Karcher mean of the window, computed with the default settings of `pyriemann.geometry.mean.mean_riemann`. The incremental mean is the geodesic recursion of batch 7, not the Karcher mean of the past trials, so the two differ by the recency and by the type of mean. For diagonal matrices they are equal (tested).
 - The networks are trained once per task and are not updated during the second session, as in batch 7. The stretching power of the windows is too large on the first trials, as for the identity start (see the limits above); the windows use the same minimum of 2 trials.
+
+### Late fixed block (batch 10, `causal_alignment_late_block_*`)
+
+Question: on the trials 41 to 144, the window of 40 trials has a higher mean score than the fixed block of the first 40 trials of the second session (batch 9). The block holds the whole first run (24 trials) and 16 trials of the second run. A start-of-session effect (a warm-up of the subject) and a drift of the covariances during the session both give this result. A fixed block of the same size taken later in the session separates them. Code: `scripts/sweeps/causal_alignment.py` (`Alignment.block_start`, `late_block_alignments`), `scripts/sweeps/causal_alignment_late_block.py` (the task), `scripts/sweeps/causal_alignment_late_block_summary.py` (the merged tables), `scripts/sweeps/causal_alignment_late_block_figure.py` (figure 28).
+
+Alignment `block_40_from_40`. The mean is the Riemannian mean (the Karcher mean of the block and of the windows) of the trials 41 to 80 of the second session (counted from 1), applied to every trial. The stretching power of the `rotated` model is the one that gives a dispersion of 1 to the 40 trials of the block around their mean. The rotation comes from the labels of the first session, as in batch 7. The trials 1 to 80 are calibration trials: they are not evaluated (`evaluated` is false), so the block is scored from trial 81. The block uses no label of the second session. It uses no trial from trial 81, so no trial that it aligns and scores. The field `block_start` (first trial of a block, index 0-based, 40 here; 0 for every other alignment) is new in the task rows. A block of N trials from S is complete from the trial S + N.
+
+Reading fixed before the computation. If a warm-up is the cause, `block_40_from_40` is close to `window_40` and `block_40` is lower. If a drift is the cause, `block_40_from_40` is below `window_40`, and fixed blocks get worse with the distance from their trials.
+
+Unit tests (`tests/test_sweeps_batch_ten.py`, synthetic sessions of 144 trials): the mean of every trial is the Riemannian mean of the trials 41 to 80, and the late block is the block of 40 trials of the session that starts at trial 41; a change of the trials 81 and later (from index 80, 81, 100 or 143) changes no mean, no power and no aligned trial before the changed trial; a change of a trial of the block moves the mean, a change just before or just after it does not; a block of the trials 42 to 81 fails the same test; the trials 1 to 80 are not evaluated, and a change of their predictions changes no score; the rows of batch 7 and of the windows computed by the job are equal to the rows of the earlier jobs; labels of the second session do not change the rows.
+
+The task is the job `causal-alignment-late-block`: the same grid, models, seeds and settings as batch 7 and batch 9. It runs the 13 alignments of batch 7, the 3 windows of batch 9 and then the late block, in this order. The late block comes last in the stacked test set, so that the earlier rows keep their position. One row per model, alignment and trial; the columns are those of batch 9 and `block_start`.
+
+Tables:
+
+- `causal_alignment_late_block_trials.csv.gz`: the late block rows only (11664 rows: 3 models x 27 runs x 144 trials), with the columns of `causal_alignment_window_trials.csv.gz` and `block_start`.
+- `causal_alignment_late_block_runs.csv`, `causal_alignment_late_block_summary.csv`: same columns as the batch 9 tables (plus `block_start`) for the late block and for the rows that it is compared with: `block_40`, the three windows, `incremental_identity`, `offline_session_two` and `session_one_mean`, for the three models that get a causal alignment. The scores are computed for `first_evaluated_trial` 0, 5, 10, 20, 40 and 80. The extra start 80 is a parameter of the batch 10 merge (`EVALUATION_STARTS` of `causal_alignment_late_block_summary.py`): the default list of batch 7 is unchanged, so the batch 7 and batch 9 tables do not change. The late block has scores only for start 80 (64 trials per run).
+- `causal_alignment_late_block_comparisons.csv`: paired comparisons on the trials 81 to 144 (`first_evaluated_trial` 80). For each model, classifier and pair (`alignment` minus `reference`): the mean balanced accuracy of both rows, the difference (mean over the 9 subjects of the seed means), its standard error, the t statistic, the 95 % interval (`lower_95`, `upper_95`, Student quantile 2.306 with 8 degrees of freedom), the number of subjects with a positive and a negative difference, the two-sided p-value of the paired t test (`p_value`) and the p-value with a Holm correction (`p_value_holm`). The Holm correction is applied inside each `holm_family`: `primary` (18 rows: `block_40_from_40` against `window_40`, `block_40` against `window_40`, `block_40_from_40` against `block_40`; 6 pairs of a model and a classifier) and `incremental` (18 rows: the two blocks and `window_40` against `incremental_identity`). The three pairs of the first family were chosen before the computation.
+- `causal_alignment_late_block_halves.csv`: for each model, alignment and half of the trials 81 to 144 (trials 81-112 and 113-144, 32 trials per run), the mean over the 9 subjects of the balanced accuracy and of the accuracy, and the standard deviation over the subjects.
+- `causal_alignment_late_block_drift.csv`: change of the score from the first half to the second half. `half_change` is the score on the trials 113-144 minus the score on the trials 81-112, for `block_40`, `block_40_from_40`, `window_40` and `incremental_identity`. `gap_change` is the same change for the difference between a fixed block and `window_40` (`reference`). The window is the control: a change of the difficulty of the trials moves the block and the window together and leaves the difference unchanged. A fixed block that gets worse with the distance has a negative `gap_change`. Same statistics as the comparison table (`first_half_value` and `second_half_value` are the means of the two halves), with one Holm family for each statistic (`half_change` 24 rows, `gap_change` 12 rows).
+- `causal_alignment_late_block_reproduction.csv`: for each model and alignment of batch 7 (41 pairs) and each window of batch 9 (3 windows x 3 models), the rows of the earlier job (`reference_batch` 7 or 9; 3888 rows each, 27 runs) compared with the rows of the same keys in the new job: missing rows, number of differing labels and predictions, largest differences of `stretch_power` and `mean_distance_to_session_mean`.
+
+Reproduction. All 194400 rows of the earlier jobs are in the new job (159408 of batch 7 and 34992 of the windows of batch 9), with the same labels (0 differences), the same SPDNet and MDM predictions (0 differences) and the same `stretch_power` and `mean_distance_to_session_mean` (largest difference 0.0).
+
+Balanced accuracy on the trials 81 to 144 (64 trials per run), mean over the 9 subjects of the seed means, SPDNet / MDM. Block 1-40 is `block_40` (the trials 1 to 40, batch 7), block 41-80 is `block_40_from_40`.
+
+| Model | Block 1-40 | Block 41-80 | Window 40 | Incremental, identity start |
+|---|---|---|---|---|
+| cross-subject, recentred | 69.2 / 65.5 % | 70.1 / 67.1 % | 70.8 / 69.1 % | 69.9 / 67.5 % |
+| cross-subject, Procrustes | 74.5 / 73.5 % | 76.4 / 77.4 % | 76.7 / 77.6 % | 76.3 / 76.5 % |
+| within-subject, recentred | 79.1 / 69.8 % | 81.1 / 74.6 % | 82.5 / 76.7 % | 81.2 / 73.2 % |
+
+Paired difference in points of balanced accuracy on the same trials: mean over the 9 subjects ± standard error, in square brackets the 95 % interval, in round brackets the number of subjects with a positive difference. The p-values are in the table `causal_alignment_late_block_comparisons.csv`.
+
+| Pair | recentred SPDNet | recentred MDM | Procrustes SPDNet | Procrustes MDM | within-subject SPDNet | within-subject MDM |
+|---|---|---|---|---|---|---|
+| block 41-80 - window 40 | -0.7 ± 1.0 [-2.9; +1.5] (3) | -2.0 ± 1.4 [-5.1; +1.2] (2) | -0.3 ± 0.9 [-2.3; +1.7] (3) | -0.2 ± 0.7 [-1.8; +1.4] (4) | -1.4 ± 0.6 [-2.9; +0.04] (2) | -2.1 ± 1.1 [-4.7; +0.4] (1) |
+| block 1-40 - window 40 | -1.6 ± 1.1 [-4.2; +1.0] (3) | -3.6 ± 2.1 [-8.3; +1.2] (2) | -2.2 ± 1.8 [-6.2; +1.9] (3) | -4.1 ± 1.8 [-8.3; +0.2] (2) | -3.4 ± 1.6 [-7.2; +0.4] (2) | -6.9 ± 2.6 [-12.8; -0.9] (1) |
+| block 41-80 - block 1-40 | +0.9 ± 0.8 [-0.9; +2.7] (4) | +1.6 ± 2.2 [-3.5; +6.7] (6) | +1.9 ± 1.2 [-1.0; +4.7] (5) | +3.8 ± 1.6 [+0.3; +7.4] (6) | +2.0 ± 1.3 [-1.1; +5.0] (6) | +4.7 ± 1.6 [+1.0; +8.4] (6) |
+| block 41-80 - incremental | +0.2 ± 0.5 [-0.9; +1.3] (5) | -0.4 ± 1.2 [-3.1; +2.4] (3) | +0.1 ± 0.3 [-0.5; +0.6] (3) | +0.9 ± 0.8 [-1.1; +2.8] (4) | -0.1 ± 0.3 [-0.9; +0.6] (2) | +1.4 ± 0.6 [-0.01; +2.8] (4) |
+| block 1-40 - incremental | -0.7 ± 0.8 [-2.6; +1.3] (5) | -2.0 ± 1.6 [-5.6; +1.7] (2) | -1.8 ± 1.4 [-5.0; +1.4] (2) | -3.0 ± 1.7 [-6.9; +0.9] (1) | -2.1 ± 1.4 [-5.4; +1.2] (4) | -3.3 ± 1.2 [-6.0; -0.6] (0) |
+| window 40 - incremental | +0.9 ± 0.8 [-0.9; +2.8] (6) | +1.6 ± 1.0 [-0.6; +3.9] (4) | +0.4 ± 0.9 [-1.7; +2.4] (4) | +1.1 ± 0.9 [-1.1; +3.2] (6) | +1.3 ± 0.5 [+0.1; +2.5] (7) | +3.5 ± 1.6 [-0.06; +7.1] (7) |
+
+Change of the balanced accuracy from the trials 81-112 to the trials 113-144 (32 trials each, points, SPDNet / MDM), and change of the difference with the window of 40 trials. Mean over the 9 subjects; the intervals are in `causal_alignment_late_block_drift.csv`.
+
+| Model | block 1-40 | block 41-80 | window 40 | incremental | block 1-40 - window | block 41-80 - window |
+|---|---|---|---|---|---|---|
+| cross-subject, recentred | -3.1 / -2.0 | -5.7 / -3.3 | -6.2 / -3.0 | -4.9 / -3.9 | +3.1 / +1.0 | +0.5 / -0.3 |
+| cross-subject, Procrustes | -6.0 / -5.7 | -5.1 / -6.1 | -5.5 / -4.8 | -5.6 / -4.9 | -0.5 / -0.9 | +0.4 / -1.3 |
+| within-subject, recentred | -2.3 / -4.4 | -0.8 / -8.3 | -1.2 / -5.1 | -1.2 / -4.9 | -1.1 / +0.7 | +0.4 / -3.3 |
+
+Reading:
+
+- The block 41-80 is between the block 1-40 and the window of 40 trials for all 6 pairs of a model and a classifier. It is above the block 1-40 (+0.9 to +4.7 points; the 95 % interval excludes 0 for 2 pairs, both MDM) and below the window (-0.2 to -2.1 points; no interval excludes 0, and the lower ends are -5.1 to -1.8). The block 1-40 is below the window for the 6 pairs (-1.6 to -6.9; the interval excludes 0 for the within-subject MDM).
+- The block 41-80 recovers 0.45 to 0.95 of the difference between the block 1-40 and the window (cross-subject recentred 0.55 SPDNet and 0.45 MDM; Procrustes 0.86 and 0.95; within-subject 0.58 and 0.69). A warm-up alone would give 1.0. A drift that grows linearly with the mean age of the trials of the mean would give about 0.56. For the evaluated trials 81 to 144 (mean trial 112.5) the mean age is 92 trials for the block 1-40 (centre of the trials at 20.5), 52 for the block 41-80 (centre 60.5) and 20.5 for the window of 40 trials, so the difference with the window of the block 41-80 is (52 - 20.5) / (92 - 20.5) = 0.44 of the one of the block 1-40. This is an arithmetic illustration, not a fitted model. 4 pairs of 6 are near 0.56 and the 2 Procrustes pairs are near 1.0.
+- The block 41-80 is above the block 1-40 because it is later in the session, and also because it is nearer to the evaluated trials. Both a warm-up and a drift predict a positive difference. Only the comparison with the window, which is always recent, separates the two.
+- Change of the difference with the window between the two halves: for the block 1-40, 3 pairs are positive (+0.7 to +3.1) and 3 are negative; for the block 41-80, 3 are positive (+0.4 to +0.5) and 3 are negative. One interval of 12 excludes 0: the within-subject MDM of the block 41-80 (-3.3 [-6.1; -0.5]). A drift that grows with the distance gives negative changes for both blocks. Each block has 3 pairs of 6 with the other sign. The intervals are wide (half-width 1.5 to 6.5 points) and do not exclude a loss of 1 to 3 points.
+- The trials 113-144 are harder than the trials 81-112 for all alignments: the 24 changes (4 alignments, 6 pairs) are negative (-0.8 to -8.3 points), also for the window and the incremental mean. 3 of the 24 intervals exclude 0. This common drop does not come from an old fixed block.
+- Holm correction: the smallest corrected p-value is 0.32 over the 18 primary comparisons (raw 0.018: within-subject MDM, block 41-80 against block 1-40), 0.41 over the 18 comparisons with the incremental mean, 0.39 over the 24 changes of the score and 0.32 over the 12 changes of the difference with the window. No comparison stays significant after the correction. 3 of the 18 primary intervals exclude 0 without the correction.
+- The distance of the mean used to the mean of the complete second session (a diagnostic that uses the later trials, never used to align) on the trials 81 to 144: block 1-40 0.71, block 41-80 0.55, window 40 0.58, incremental mean 0.23. The block 41-80 is closer than the window to the session mean and has a slightly lower score: the distance does not predict the score, as in batch 9.
+
+Limits of the batch 10 comparison:
+
+- 9 subjects, 8 degrees of freedom, 64 evaluated trials per subject (32 per half). Differences of 1 to 2 points are of the order of 1 trial per subject. No comparison stays significant after a Holm correction. The result neither shows a warm-up nor a drift as the main cause: the block 41-80 is compatible with both (see the reading above).
+- One late block was taken (the trials 41 to 80), at one place of the session, with one size. A block taken at another place or with another size could give another result. The block 41-80 is scored on the trials 81 to 144 only. The batch 9 comparison on the trials 41 to 144 is not repeated for it.
+- The three primary comparisons were chosen before the computation. The other comparisons (with the incremental mean, the halves, the changes of the difference) are descriptive. The 6 pairs of a model and a classifier are not independent (same subjects, same trials), and the Holm correction is applied to the rows as if they were separate tests.
+- The change between the two halves mixes the age of the block with other effects (fatigue, the network trained on other sessions, the class mix of the half). The window and the incremental mean lose 1 to 6 points between the halves.
+- The class order, the Karcher mean of the block, the stretching power on few trials and the networks trained once per task are the same as in batches 7 and 9 (see their limits). For the MDM, the 3 network seeds give the same predictions.
 
 ## 20. Optimised rank-two direction (`mdm_rank_two_optimisation_*`, `spdnet_rank_two_optimisation_*`)
 
