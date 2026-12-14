@@ -33,8 +33,8 @@ electrodes names of the 10-10 system in a fixed order (the original files
 have no names), so the electrode names need no mapping. One session means
 that only the within-subject jobs (80/20 splits) can run on it, not the
 causal alignment. The exclusion rule of Lee2019_MI (a flat electrode in at
-least one trial) is applied before any result; `CHO2017_EXCLUDED` gives the
-subjects that it excludes. MOABB 0.4 removed subjects 32, 46 and 49 from
+least one trial) is applied before any result. It excludes no subject
+(`CHO2017_EXCLUDED` is empty). MOABB 0.4 removed subjects 32, 46 and 49 from
 its subject list without a reason in its code; MOABB 1.4 and later (the
 project uses 1.7.2) keep all 52 subjects, and the sweeps apply only the
 rule above (see results/sweeps/README.md, section 22).
@@ -55,7 +55,8 @@ DEFAULT_DATA_DIRECTORY = "sweep-data"
 FLAT_VARIANCE = 1e-6
 LEE2019_MI_EXCLUSION = "at least one trial has a flat electrode (see results/sweeps/README.md, section 21)"
 CHO2017_EXCLUSION = "at least one trial has a flat electrode (see results/sweeps/README.md, section 22)"
-# Subjects of Cho2017 excluded by the rule above (filled from the preparation log of batch 12).
+# Subjects of Cho2017 excluded by the rule above. The preparation of batch 12 found no trial
+# with a flat electrode in the 52 subjects (smallest eigenvalue of a covariance: 12 µV²).
 CHO2017_EXCLUDED = ()
 
 
