@@ -1201,7 +1201,10 @@ def merge_all(results_directory) -> tuple[dict[str, pd.DataFrame], dict]:
             loaded["causal-alignment-window"], loaded["causal-alignment"]))
     if loaded["causal-alignment-late-block"] is not None:
         tables.update(causal_alignment_late_block_summary.merge_causal_alignment_late_block(
-            loaded["causal-alignment-late-block"], loaded["causal-alignment"], loaded["causal-alignment-window"]))
+            loaded["causal-alignment-late-block"],
+            loaded["causal-alignment"],
+            loaded["causal-alignment-window"],
+        ))
     rank_one = {job: loaded[job] for job in ("mdm-directions", "mdm-minimum-margin", "mdm-minimal-rank",
                                              "spdnet-rank-two", "spdnet-axis-optimisation")}
     for model in ("mdm", "spdnet"):

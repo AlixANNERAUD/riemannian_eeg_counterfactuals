@@ -107,7 +107,8 @@ def draw_figure(comparisons: pd.DataFrame, drift: pd.DataFrame):
             axis.axvline(0, color=SECONDARY, linewidth=1, linestyle=":")
             axis.set_yticks(range(len(rows)), [label for _, label in rows], color=TEXT)
             axis.invert_yaxis()
-            title = f"{classifier_title} : {textwrap.fill(row_title, 48)}"
+            wrapped_row_title = textwrap.fill(row_title, 48)
+            title = f"{classifier_title} : {wrapped_row_title}"
             axis.set_title(title, color=TEXT, fontsize=10.5, loc="left")
             axis.grid(axis="x", color=GRID, linewidth=1)
             axis.tick_params(colors=SECONDARY, length=0)

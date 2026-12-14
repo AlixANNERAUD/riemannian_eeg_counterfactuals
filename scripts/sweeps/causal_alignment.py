@@ -67,7 +67,7 @@ only recentre.
   the N trials S + 1 to S + N of the second session. The trials 1 to S + N
   are calibration trials: they are not evaluated. The block is fixed, like
   ``block_<N>``, but it starts later in the session, so a start-of-session
-  effect does not apply to it;
+  effect shorter than S trials does not apply to it;
 - ``window_<W>`` (batch 9, `window_alignments`): the mean before trial n is the
   Riemannian mean of the W previous trials (the trials n - W to n - 1,
   counted from 1; fewer at the start). Trial n and the later trials are never
