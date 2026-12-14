@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
-from scripts.sweeps import tasks
+from scripts.sweeps import datasets, tasks
 
 # Settings of the notebooks (05, 06 and 07).
 FILTER_BAND = (7, 35)
@@ -27,7 +27,6 @@ LEARNING_RATE = 1e-3
 BATCH_SIZE = 8
 LR_STEP, LR_GAMMA = 20, 0.9
 
-DEFAULT_COVARIANCES = "sweep-data/covariances.npz"
 DEFAULT_RESULTS = "sweep-results"
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 COMMIT_FILE = "sweep-commit"
@@ -59,22 +58,35 @@ def code_commit() -> str:
 
 
 def parse_task_arguments(job: str, description: str, arguments=None) -> tuple[argparse.Namespace, dict]:
-    """Parse the common command line of an entry point and resolve the task parameters."""
+    """Parse the common command line of an entry point and resolve the task parameters.
+
+    ``--job`` selects another job of `tasks.JOBS` that uses the same module,
+    for example a job of another dataset. The default covariance file is the
+    file of the dataset of the job (`datasets.default_covariance_path`).
+    """
     parser = argparse.ArgumentParser(description=description)
+    parser.add_argument("--job", default=job, help=f"job of the task (default: {job})")
     parser.add_argument("--task-index", type=int, default=None,
                         help="task to compute (default: SLURM_ARRAY_TASK_ID)")
-    parser.add_argument("--covariances", default=os.environ.get("SWEEP_COVARIANCES", DEFAULT_COVARIANCES),
-                        help="file written by scripts.sweeps.prepare_covariances")
+    parser.add_argument("--covariances", default=None,
+                        help="file written by scripts.sweeps.prepare_covariances "
+                             "(default: the file of the dataset of the job)")
     parser.add_argument("--results-directory", default=os.environ.get("SWEEP_RESULTS", DEFAULT_RESULTS))
     parser.add_argument("--threads", type=int, default=None,
                         help="CPU threads (default: SLURM_CPUS_PER_TASK, then OMP_NUM_THREADS, then 1)")
     parser.add_argument("--force", action="store_true", help="recompute a task that already has a result")
     options = parser.parse_args(arguments)
+    module = tasks.JOBS[job]["module"]
+    if options.job != job and tasks.JOBS.get(options.job, {}).get("module") != module:
+        raise ValueError(f"job {options.job!r} does not use the module {module}")
+    options.dataset = tasks.job_dataset(options.job)
+    if options.covariances is None:
+        options.covariances = datasets.default_covariance_path(options.dataset)
     options.task_index = tasks.resolve_task_index(options.task_index)
     if options.threads is None:
         options.threads = int(os.environ.get("SLURM_CPUS_PER_TASK") or os.environ.get("OMP_NUM_THREADS") or 1)
-    options.output = tasks.result_path(options.results_directory, job, options.task_index)
-    return options, tasks.task_parameters(job, options.task_index)
+    options.output = tasks.result_path(options.results_directory, options.job, options.task_index)
+    return options, tasks.task_parameters(options.job, options.task_index)
 
 
 def limit_threads(threads: int) -> None:
@@ -117,18 +129,22 @@ def run_task(job: str, description: str, compute, arguments=None) -> None:
     """Common main function: parse, skip a finished task, compute, add the parameters, write.
 
     Each row also gets the job name (``job``) and the code commit (``commit``, see `code_commit`).
+    The covariance file must hold the dataset of the job (`datasets.check_dataset`).
     """
     options, parameters = parse_task_arguments(job, description, arguments)
     if options.output.exists() and not options.force:
         print(f"{options.output} already exists, nothing to do")
         return
     limit_threads(options.threads)
-    provenance = {"job": job, "commit": code_commit()}
+    provenance = {"job": options.job, "commit": code_commit()}
     start = time.perf_counter()
-    rows = compute(load_covariances(options.covariances), **parameters)
+    data = load_covariances(options.covariances)
+    datasets.check_dataset(data, options.dataset)
+    rows = compute(data, **parameters)
     seconds = time.perf_counter() - start
     for row in rows:
         row["task_seconds"] = seconds
         row["threads"] = options.threads
     write_rows([{**parameters, **row, **provenance} for row in rows], options.output)
-    print(f"{job} task {options.task_index} {parameters}: {len(rows)} rows in {seconds:.0f} s -> {options.output}")
+    print(f"{options.job} task {options.task_index} {parameters}: {len(rows)} rows in {seconds:.0f} s "
+          f"-> {options.output}")

@@ -48,7 +48,7 @@ status=0
 printf '%s\n' "${indices[@]}" | xargs -r -P "$SLURM_NTASKS" -I '{}' \
     srun --exact --ntasks=1 --cpus-per-task="$SLURM_CPUS_PER_TASK" \
     --output="$SWEEP_LOGS/$job/task-{}.log" \
-    "$SWEEP_PYTHON" -m "$module" --task-index '{}' || status=$?
+    "$SWEEP_PYTHON" -m "$module" --job "$job" --task-index '{}' || status=$?
 
 remaining_tasks="$("$SWEEP_PYTHON" -m scripts.sweeps.tasks pending "$job" --results-directory "$SWEEP_RESULTS")"
 remaining="$(printf '%s' "$remaining_tasks" | grep -c . || true)"
