@@ -1,0 +1,6 @@
+column,earlier_job,earlier_column,trials,missing_in_earlier_job,same_successes,both_successes,largest_difference
+gradient_distance,spdnet-rank-two,gradient_distance,6032,0,6032,6032,0
+first_axis_distance,spdnet-rank-two,first_axis_distance,6032,0,6032,6032,0
+rank_two_distance,spdnet-rank-two,rank_two_distance,6032,0,6032,6032,0
+budget,spdnet-rank-two,budget,6032,0,6032,6032,0
+first_axis_distance,spdnet-axis-optimisation,rank_one_gradient_inner_distance,6032,0,6032,6032,9.7668269e-07

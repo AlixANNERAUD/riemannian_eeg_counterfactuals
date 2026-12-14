@@ -31,8 +31,14 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from scripts.sweeps import causal_alignment_summary, causal_alignment_window_summary
-from scripts.sweeps import electrode_map_summary, minimal_rank_summary, tasks
+from scripts.sweeps import (
+    causal_alignment_summary,
+    causal_alignment_window_summary,
+    electrode_map_summary,
+    minimal_rank_summary,
+    rank_two_optimisation_summary,
+    tasks,
+)
 from utilities.reporting import quantile
 
 MDM_DIRECTIONS = ("reference", "dominant", "dominant_flipped", "gradient", "gradient_rank1", "random")
@@ -1192,6 +1198,12 @@ def merge_all(results_directory) -> tuple[dict[str, pd.DataFrame], dict]:
     if loaded["causal-alignment-window"] is not None:
         tables.update(causal_alignment_window_summary.merge_causal_alignment_window(
             loaded["causal-alignment-window"], loaded["causal-alignment"]))
+    rank_one = {job: loaded[job] for job in ("mdm-directions", "mdm-minimum-margin", "mdm-minimal-rank",
+                                             "spdnet-rank-two", "spdnet-axis-optimisation")}
+    for model in ("mdm", "spdnet"):
+        if loaded[f"{model}-rank-two-optimisation"] is not None:
+            tables.update(rank_two_optimisation_summary.merge_rank_two_optimisation(
+                model, loaded[f"{model}-rank-two-optimisation"], rank_one))
     for job, entry in manifest.items():
         entry["outputs"] = sorted(name for name in tables if _output_job(name) == job)
     return tables, manifest
@@ -1204,6 +1216,8 @@ _OUTPUT_PREFIXES = {
     "spdnet_directions_": "spdnet-directions",
     "leave_one_subject_out_recentred": "leave-one-subject-out-recentred",
     "leave_one_subject_out": "leave-one-subject-out",
+    # Before "spdnet_rank_two_": the first matching prefix wins.
+    "spdnet_rank_two_optimisation_": "spdnet-rank-two-optimisation",
     "spdnet_rank_two_": "spdnet-rank-two",
     "spdnet_axis_optimisation_": "spdnet-axis-optimisation",
     "unbalanced_recentring_": "unbalanced-recentring",
@@ -1227,6 +1241,7 @@ _OUTPUT_PREFIXES = {
     # Before "causal_alignment_": the first matching prefix wins.
     "causal_alignment_window_": "causal-alignment-window",
     "causal_alignment_": "causal-alignment",
+    "mdm_rank_two_optimisation_": "mdm-rank-two-optimisation",
 }
 
 

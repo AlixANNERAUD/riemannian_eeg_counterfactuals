@@ -110,19 +110,22 @@ def spdnet_gradient_axis(model, C, target: int) -> tuple[np.ndarray, float]:
     return u, float(np.sign(eigenvalue))
 
 
-def spdnet_rank_one_flip_distance(
-    problem: SpdnetRankOneProblem, u, sign, max_distance: float, *,
+def batched_first_flip_on_ray(
+    margins_at, max_distance: float, *,
     grid_size: int = 65, tolerance: float = 1e-6, minimum_margin: float = 0.0,
     refinement_points: int = 16,
 ) -> dict:
-    """First point of the ray s·u·uᵀ where the margin is above ``minimum_margin``.
+    """First point of a ray where the margin is above ``minimum_margin``, with batched evaluations.
 
-    Grid of ``grid_size`` points between 0 and ``max_distance`` (the budget),
-    first grid point above ``minimum_margin``, then batched refinement of the
-    bracket until its width is at most ``tolerance``. Returns ``success``,
-    ``distance`` (upper end of the final bracket), ``margin``,
-    ``bracket_width`` and ``evaluations`` (number of margins computed). A
-    failure returns ``distance = inf``.
+    ``margins_at(distances)`` returns the margin at each distance of an array
+    (one batch through the network). Grid of ``grid_size`` points between 0
+    and ``max_distance`` (the budget), first grid point above
+    ``minimum_margin``, then batched refinement of the bracket until its width
+    is at most ``tolerance``. Returns ``success``, ``distance`` (upper end of
+    the final bracket), ``margin``, ``bracket_width`` and ``evaluations``
+    (number of margins computed). A failure returns ``distance = inf``. Used
+    for rank one (`spdnet_rank_one_flip_distance`) and rank two
+    (`utilities/spdnet_rank_two_optimization.py`).
     """
     _check_search_settings(grid_size, tolerance)
     if not np.isfinite(max_distance) or max_distance <= 0:
@@ -131,11 +134,11 @@ def spdnet_rank_one_flip_distance(
         raise ValueError("minimum_margin must be finite and non-negative")
     if not isinstance(refinement_points, (int, np.integer)) or refinement_points < 1:
         raise ValueError("refinement_points must be a positive integer")
-    if problem.margins(u, sign, [0.0])[0] > minimum_margin:
+    if margins_at([0.0])[0] > minimum_margin:
         raise ValueError("the trial already reaches the minimum margin")
 
     grid = np.linspace(0, max_distance, grid_size)[1:]
-    margins = problem.margins(u, sign, grid)
+    margins = margins_at(grid)
     evaluations = 1 + len(grid)
     hits = np.flatnonzero(margins > minimum_margin)
     if not len(hits):
@@ -149,7 +152,7 @@ def spdnet_rank_one_flip_distance(
         points = points[(points > lower) & (points < upper)]
         if not len(points):
             break  # floating-point resolution reached
-        values = problem.margins(u, sign, points)
+        values = margins_at(points)
         evaluations += len(points)
         hits = np.flatnonzero(values > minimum_margin)
         if len(hits):
@@ -160,6 +163,22 @@ def spdnet_rank_one_flip_distance(
             lower = float(points[-1])
     return {"success": True, "distance": upper, "margin": margin,
             "bracket_width": upper - lower, "evaluations": evaluations}
+
+
+def spdnet_rank_one_flip_distance(
+    problem: SpdnetRankOneProblem, u, sign, max_distance: float, *,
+    grid_size: int = 65, tolerance: float = 1e-6, minimum_margin: float = 0.0,
+    refinement_points: int = 16,
+) -> dict:
+    """First point of the ray s·u·uᵀ where the margin is above ``minimum_margin``.
+
+    See `batched_first_flip_on_ray` for the search and the result.
+    """
+    return batched_first_flip_on_ray(
+        lambda distances: problem.margins(u, sign, distances), max_distance,
+        grid_size=grid_size, tolerance=tolerance, minimum_margin=minimum_margin,
+        refinement_points=refinement_points,
+    )
 
 
 def spdnet_flip_distance_gradient(problem: SpdnetRankOneProblem, u, sign, distance) -> tuple[np.ndarray, float]:
