@@ -7,8 +7,10 @@ from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
+from scipy import stats
 
-from scripts.sweeps import causal_alignment, common, datasets, lee2019_mi_summary, merge_results
+from scripts.sweeps import causal_alignment, common, datasets, lee2019_mi_figure, lee2019_mi_summary
+from scripts.sweeps import merge_results
 from scripts.sweeps import prepare_covariances, tasks
 from tests.test_sweeps_batch_seven import TEST_SUBJECT, synthetic_data
 from tests.test_sweeps_batch_three import fake_train_and_predict
@@ -250,6 +252,34 @@ class LeeSummaryTests(unittest.TestCase):
         self.assertAlmostEqual(row["difference"], difference.mean())
         self.assertEqual(row["subjects"], 3)
         self.assertLessEqual(row["lower_95"], row["difference"])
+        self.assertEqual(row["holm_family"], lee2019_mi_summary.PRIMARY_FAMILY)
+        self.assertAlmostEqual(row["non_inferiority_margin"], lee2019_mi_summary.NON_INFERIORITY_MARGIN)
+
+    def test_tests_of_the_comparisons(self):
+        rows = self.causal_rows()
+        tables = lee2019_mi_summary.merge_causal_alignment(rows, None)
+        comparisons = tables["lee2019_mi_causal_alignment_comparisons.csv"]
+        primary = comparisons[comparisons["holm_family"] == lee2019_mi_summary.PRIMARY_FAMILY]
+        other = comparisons[comparisons["holm_family"] == lee2019_mi_summary.OTHER_FAMILY]
+        self.assertEqual(len(primary), 6)
+        self.assertTrue(other["non_inferiority_p_value"].isna().all())
+        self.assertTrue(other["non_inferiority_p_value_holm"].isna().all())
+        tested = comparisons.dropna(subset=["p_value"])
+        self.assertTrue((tested["p_value_holm"] >= tested["p_value"]).all())
+        tested = primary.dropna(subset=["non_inferiority_p_value"])
+        corrected = tested["non_inferiority_p_value_holm"]
+        self.assertTrue((corrected >= tested["non_inferiority_p_value"]).all())
+
+    def test_non_inferiority_p_value(self):
+        result = {"difference": -0.005, "standard_error": 0.002, "subjects": 10, "t_statistic": -2.5}
+        p_value = lee2019_mi_summary.non_inferiority_p_value(result, 0.01)
+        expected = stats.t.sf(2.5, 9)
+        self.assertAlmostEqual(p_value, expected)
+        two_sided = lee2019_mi_summary.two_sided_p_value(result)
+        expected_two_sided = 2 * stats.t.sf(2.5, 9)
+        self.assertAlmostEqual(two_sided, expected_two_sided)
+        constant = {"difference": 0.0, "standard_error": 0.0, "subjects": 10, "t_statistic": np.nan}
+        self.assertTrue(np.isnan(lee2019_mi_summary.non_inferiority_p_value(constant, 0.01)))
 
     def test_cross_validation_summary(self):
         folds = pd.DataFrame({
@@ -271,6 +301,24 @@ class LeeSummaryTests(unittest.TestCase):
         self.assertEqual(int(counts["trials"].sum()), len(data["labels"]))
         self.assertEqual(set(counts["run"]), {"1train", "4test"})
         self.assertEqual(int(counts["flat_electrode_trials"].sum()), 0)
+
+
+class LeeFigureTests(unittest.TestCase):
+    def test_figure_is_written(self):
+        rows = LeeSummaryTests().causal_rows()
+        tables = lee2019_mi_summary.merge_causal_alignment(rows, rows)
+        subjects = pd.DataFrame({"subject": [1, 2, 3], "mdm_accuracy": [0.6, 0.7, 0.8],
+                                 "spdnet_accuracy_mean": [0.65, 0.75, 0.85]})
+        with scratch_directory() as directory:
+            subjects.to_csv(os.path.join(directory, "spdnet_cross_validation_subjects.csv"), index=False)
+            lee_subjects = os.path.join(directory, "lee2019_mi_spdnet_cross_validation_subjects.csv")
+            subjects.to_csv(lee_subjects, index=False)
+            comparisons = tables["lee2019_mi_causal_alignment_comparisons.csv"]
+            comparisons.to_csv(os.path.join(directory, "lee2019_mi_causal_alignment_comparisons.csv"),
+                               index=False)
+            output = os.path.join(directory, "figure.png")
+            lee2019_mi_figure.main(["--results-directory", directory, "--output", output])
+            self.assertGreater(os.path.getsize(output), 0)
 
 
 if __name__ == "__main__":
