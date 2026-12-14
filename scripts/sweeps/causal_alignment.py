@@ -17,15 +17,21 @@ only:
 No label of the second session is used. The trial order is the order of
 the covariance file: MOABB gives the runs of a session in increasing order
 ("0" to "5") and the trials of a run in increasing time of their event. The
-task checks that the session names are exactly ``0train`` and ``1test``,
-that the file has a ``runs`` array and that the run numbers of the second
-session do not decrease. It cannot check the order of the events inside a
-run, because the covariance file has no event time. That order is the file
-order, and it was checked by hand on subject 1 only.
+task checks that the session names are exactly the sessions of the dataset
+(``0train`` and ``1test`` for BNCI2014_001, ``1`` and ``2`` for
+Lee2019_MI, see `scripts.sweeps.datasets`), that the file has a ``runs``
+array and that the run numbers of the second session do not decrease. The
+BNCI2014_001 file has no event time, so the order of the events inside a
+run cannot be checked there: it is the file order, checked by hand on
+subject 1 only. A file with the array ``event_samples`` (Lee2019_MI) is also
+checked for increasing event times inside each run.
 
 Same sources, models, seeds and settings as job 10. One task trains five
 pairs of models (SPDNet and MDM) for one left-out subject and one network
-seed:
+seed. The Lee2019_MI job (batch 11) has the model as a task parameter
+(``model_training``): one task trains one pair of models. The "8 training
+subjects" below are then the 53 other subjects, and the first session has
+200 trials:
 
 - ``raw``: the 8 training subjects without alignment (job 4);
 - ``recentred``: each training subject whitened by its own Riemannian mean
@@ -101,7 +107,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from scripts.sweeps import common
+from scripts.sweeps import common, datasets
 from scripts.sweeps.leave_one_subject_out_recentred import riemannian_mean, whiten
 from scripts.sweeps.procrustes_alignment import align_domain, align_sources, rotate_sources, stretch_power
 from scripts.sweeps.spdnet_cross_validation import train_and_predict
@@ -334,25 +340,38 @@ def aligned_second_session(alignment: Alignment, X_first, X_second, first_mean, 
     return aligned, means, np.full(count, power if stretching else np.nan)
 
 
-EXPECTED_SESSIONS = ("0train", "1test")
+EXPECTED_SESSIONS = datasets.settings(datasets.DEFAULT_DATASET).sessions
 
 
-def first_session_mask_and_names(test_sessions, test_runs) -> tuple[np.ndarray, np.ndarray]:
-    """Mask of the first session and the session names; checks the sessions and the run order.
+def first_session_mask_and_names(test_sessions, test_runs, expected_sessions=EXPECTED_SESSIONS,
+                                 test_event_samples=None) -> tuple[np.ndarray, np.ndarray]:
+    """Mask of the first session and the session names; checks the sessions and the trial order.
 
-    The session names must be exactly `EXPECTED_SESSIONS`, and the runs of
-    the second session must not decrease. A missing ``test_runs`` is an
-    error. The order of the events inside a run cannot be checked.
+    The session names must be exactly ``expected_sessions`` (the sessions of
+    the dataset, `datasets.DatasetSettings.sessions`), and the runs of the
+    second session must not decrease. The run order is the integer at the
+    start of the run name (MOABB: ``0`` to ``5`` for BNCI2014_001, ``1train``
+    and ``4test`` for Lee2019_MI). A missing ``test_runs`` is an error. When
+    the file gives the event samples (``test_event_samples``), the events of
+    each run of the second session must also be in increasing time; without
+    them, the order inside a run cannot be checked.
     """
     if test_runs is None:
         raise ValueError("the covariance file has no 'runs' array, so the trial order cannot be checked")
     session_names = np.unique(test_sessions)
-    if tuple(str(name) for name in session_names) != EXPECTED_SESSIONS:
-        raise ValueError(f"expected the sessions {list(EXPECTED_SESSIONS)}, found {list(session_names)}")
+    if tuple(str(name) for name in session_names) != tuple(expected_sessions):
+        raise ValueError(f"expected the sessions {list(expected_sessions)}, found {list(session_names)}")
     first = test_sessions == session_names[0]
-    runs = np.asarray(test_runs[~first]).astype(int)
-    if np.any(np.diff(runs) < 0):
+    second_runs = np.asarray(test_runs[~first])
+    run_numbers = np.array([datasets.leading_number(run) for run in second_runs])
+    if np.any(np.diff(run_numbers) < 0):
         raise ValueError("the trials of the second session are not in run order")
+    if test_event_samples is not None:
+        second_samples = np.asarray(test_event_samples)[~first]
+        for run in np.unique(second_runs):
+            samples = second_samples[second_runs == run]
+            if np.any(np.diff(samples) <= 0):
+                raise ValueError(f"the trials of run {run} of the second session are not in time order")
     return first, session_names
 
 
@@ -369,16 +388,22 @@ def diagnostic_mean_distances(means, X_second) -> np.ndarray:
     return np.array([distance_riemann(mean, complete_session_mean) for mean in means])
 
 
-def compute(data, test_subject: int, network_seed: int) -> list[dict]:
-    return compute_alignments(data, test_subject, network_seed, alignments())
+def compute(data, test_subject: int, network_seed: int, model_training: str | None = None) -> list[dict]:
+    """Rows of one task. The task of a job with the parameter ``model_training`` trains this model only."""
+    model_trainings = MODEL_TRAININGS if model_training is None else (model_training,)
+    return compute_alignments(data, test_subject, network_seed, alignments(), model_trainings)
 
 
-def compute_alignments(data, test_subject: int, network_seed: int, aligned_alignments) -> list[dict]:
+def compute_alignments(data, test_subject: int, network_seed: int, aligned_alignments,
+                       model_trainings=MODEL_TRAININGS) -> list[dict]:
     """Rows of one task, with the alignments ``aligned_alignments`` for the models of `ALIGNED_MODELS`.
 
     The alignments are stacked in the given order to form the test set of
     each pair of models. A job that adds alignments to the batch 7 list
     must put them after it, so that the batch 7 rows keep their position.
+    ``model_trainings`` selects the models to train, in the order of
+    `MODEL_TRAININGS`. Each model has its own seeded training, so a model
+    gives the same rows alone or with the other models.
     """
     from utilities.classification.mdm import evaluate_mdm
 
@@ -388,8 +413,14 @@ def compute_alignments(data, test_subject: int, network_seed: int, aligned_align
     train_mask = subjects != test_subject
     X_train, y_train, groups = covariances[train_mask], labels[train_mask], subjects[train_mask]
     X_test, y_test = covariances[~train_mask], labels[~train_mask]
+    for model in model_trainings:
+        if model not in MODEL_TRAININGS:
+            raise ValueError(f"unknown model training {model!r}; expected one of {list(MODEL_TRAININGS)}")
     test_runs = data["runs"][~train_mask] if "runs" in data else None
-    first, session_names = first_session_mask_and_names(data["sessions"][~train_mask], test_runs)
+    test_samples = data["event_samples"][~train_mask] if "event_samples" in data else None
+    expected_sessions = datasets.settings(datasets.dataset_of(data)).sessions
+    first, session_names = first_session_mask_and_names(data["sessions"][~train_mask], test_runs,
+                                                        expected_sessions, test_samples)
     X_first, y_first = X_test[first], y_test[first]
     X_second, y_second = X_test[~first], y_test[~first]
     second_runs = test_runs[~first]
@@ -398,16 +429,20 @@ def compute_alignments(data, test_subject: int, network_seed: int, aligned_align
     # Statistics of the first session (labels allowed) and the models of job 10 and job 14.
     first_mean = riemannian_mean(X_first)
     first_power = stretch_power(whiten(X_first, first_mean))
-    recentred_sources, stretched_sources, _ = align_sources(X_train, groups)
-    aligned_first = align_domain(X_first, first_mean, first_power)
-    rotated_sources, _ = rotate_sources(stretched_sources, y_train, groups, aligned_first, y_first)
     trainings = {
         "raw": (X_train, y_train),
-        "recentred": (recentred_sources, y_train),
-        "rotated": (rotated_sources, y_train),
         "within": (X_first, y_first),
         "within_recentred": (whiten(X_first, first_mean), y_first),
     }
+    # The aligned sources are computed only when a selected model needs them (memory).
+    if "recentred" in model_trainings or "rotated" in model_trainings:
+        recentred_sources, stretched_sources, _ = align_sources(X_train, groups)
+        trainings["recentred"] = (recentred_sources, y_train)
+        if "rotated" in model_trainings:
+            aligned_first = align_domain(X_first, first_mean, first_power)
+            rotated_sources, _ = rotate_sources(stretched_sources, y_train, groups, aligned_first, y_first)
+            trainings["rotated"] = (rotated_sources, y_train)
+        del stretched_sources
 
     common_columns = {
         "train_subjects": " ".join(str(subject) for subject in np.unique(groups)),
@@ -417,6 +452,8 @@ def compute_alignments(data, test_subject: int, network_seed: int, aligned_align
     }
     rows = []
     for model in MODEL_TRAININGS:
+        if model not in model_trainings:
+            continue
         X_model, y_model = trainings[model]
         if model in ALIGNED_MODELS:
             stretching = ALIGNED_MODELS[model]
