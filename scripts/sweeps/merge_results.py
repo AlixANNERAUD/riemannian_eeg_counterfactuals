@@ -32,6 +32,7 @@ import numpy as np
 import pandas as pd
 
 from scripts.sweeps import (
+    causal_alignment_late_block_summary,
     causal_alignment_summary,
     causal_alignment_window_summary,
     electrode_map_summary,
@@ -1198,6 +1199,9 @@ def merge_all(results_directory) -> tuple[dict[str, pd.DataFrame], dict]:
     if loaded["causal-alignment-window"] is not None:
         tables.update(causal_alignment_window_summary.merge_causal_alignment_window(
             loaded["causal-alignment-window"], loaded["causal-alignment"]))
+    if loaded["causal-alignment-late-block"] is not None:
+        tables.update(causal_alignment_late_block_summary.merge_causal_alignment_late_block(
+            loaded["causal-alignment-late-block"], loaded["causal-alignment"], loaded["causal-alignment-window"]))
     rank_one = {job: loaded[job] for job in ("mdm-directions", "mdm-minimum-margin", "mdm-minimal-rank",
                                              "spdnet-rank-two", "spdnet-axis-optimisation")}
     for model in ("mdm", "spdnet"):
@@ -1239,6 +1243,7 @@ _OUTPUT_PREFIXES = {
     "spdnet_electrode_maps_": "spdnet-electrode-maps",
     "spdnet_pattern_": "spdnet-electrode-maps",
     # Before "causal_alignment_": the first matching prefix wins.
+    "causal_alignment_late_block_": "causal-alignment-late-block",
     "causal_alignment_window_": "causal-alignment-window",
     "causal_alignment_": "causal-alignment",
     "mdm_rank_two_optimisation_": "mdm-rank-two-optimisation",
