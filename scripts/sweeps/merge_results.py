@@ -39,6 +39,7 @@ from scripts.sweeps import (
     lee2019_mi_summary,
     minimal_rank_summary,
     rank_two_optimisation_summary,
+    replication_electrode_maps,
     tasks,
 )
 from utilities.reporting import quantile
@@ -1218,6 +1219,7 @@ def merge_all(results_directory) -> tuple[dict[str, pd.DataFrame], dict]:
     if loaded[lee2019_mi_summary.CAUSAL_ALIGNMENT_JOB] is not None:
         tables.update(lee2019_mi_summary.merge_causal_alignment(
             loaded[lee2019_mi_summary.CAUSAL_ALIGNMENT_JOB], loaded["causal-alignment"]))
+    tables.update(replication_electrode_maps.merge_replication(loaded))
     for job, entry in manifest.items():
         entry["outputs"] = sorted(name for name in tables if _output_job(name) == job)
     return tables, manifest
@@ -1259,6 +1261,16 @@ _OUTPUT_PREFIXES = {
     "mdm_rank_two_optimisation_": "mdm-rank-two-optimisation",
     "lee2019_mi_spdnet_cross_validation_": "lee2019-mi-spdnet-cross-validation",
     "lee2019_mi_causal_alignment_": "lee2019-mi-causal-alignment",
+    "lee2019_mi_mdm_electrode_maps_": "lee2019-mi-mdm-electrode-maps",
+    "lee2019_mi_mdm_pattern_": "lee2019-mi-mdm-electrode-maps",
+    "lee2019_mi_spdnet_electrode_maps_": "lee2019-mi-spdnet-electrode-maps",
+    "lee2019_mi_spdnet_pattern_": "lee2019-mi-spdnet-electrode-maps",
+    "cho2017_mdm_electrode_maps_": "cho2017-mdm-electrode-maps",
+    "cho2017_mdm_pattern_": "cho2017-mdm-electrode-maps",
+    "cho2017_spdnet_electrode_maps_": "cho2017-spdnet-electrode-maps",
+    "cho2017_spdnet_pattern_": "cho2017-spdnet-electrode-maps",
+    # The tables of the three datasets together: listed with the last job of batch 12.
+    "replication_": "cho2017-spdnet-electrode-maps",
 }
 
 
