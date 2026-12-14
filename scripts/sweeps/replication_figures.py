@@ -163,8 +163,8 @@ def scalp_maps_figure(results_directory: Path, path: Path) -> None:
                    va="center", transform=first.transAxes, fontsize=9, fontweight="bold", color=TEXT_PRIMARY)
         figure.colorbar(image, ax=axes[row, :], shrink=0.8, pad=0.01, label="Énergie moyenne xᵢ²")
     figure.suptitle("Énergie moyenne du motif, du filtre et des motifs au hasard (tous les sujets)",
-                    fontsize=11, fontweight="bold", color=TEXT_PRIMARY)
-    figure.text(0.01, 0.0,
+                    fontsize=11, fontweight="bold", color=TEXT_PRIMARY, y=0.93)
+    figure.text(0.01, 0.08,
                 "Motif ṽᵢ = vᵢ / √Cᵢᵢ avec v = C^1/2 u, filtre w̃ᵢ = wᵢ / √(C⁻¹)ᵢᵢ avec w = C^-1/2 u, "
                 "ramenés à une norme de 1 ; u : axe le plus fort du gradient de la marge.\n"
                 "Une échelle par ligne. Électrodes nommées : C3 et C4.",
