@@ -101,16 +101,28 @@ def run_metrics(trials: pd.DataFrame, first_trial: int, last_trial: int | None =
     return pd.DataFrame(rows)
 
 
-def all_run_metrics(trials: pd.DataFrame, alignment_columns=ALIGNMENT_COLUMNS) -> pd.DataFrame:
-    """Scores of each run for each first evaluated trial in `EVALUATION_STARTS` (complete evaluations only).
+def first_complete_start(table: pd.DataFrame) -> pd.Series:
+    """First trial index from which every trial of an alignment is evaluated.
 
-    A run of a block alignment of N trials is kept only for starts >= N, so
+    This is ``block_start + block_size``. A table without the column
+    ``block_start`` (batches 7 and 9) has blocks that start at trial 0.
+    """
+    if "block_start" in table.columns:
+        return table["block_start"] + table["block_size"]
+    return table["block_size"]
+
+
+def all_run_metrics(trials: pd.DataFrame, alignment_columns=ALIGNMENT_COLUMNS,
+                    starts=EVALUATION_STARTS) -> pd.DataFrame:
+    """Scores of each run for each first evaluated trial in ``starts`` (complete evaluations only).
+
+    A run of a block alignment is kept only for starts >= ``block_start + block_size``, so
     that every row scores the same trials for all alignments.
     """
     tables = []
-    for start in EVALUATION_STARTS:
+    for start in starts:
         table = run_metrics(trials, start, alignment_columns=alignment_columns)
-        tables.append(table[table["block_size"] <= start])
+        tables.append(table[first_complete_start(table) <= start])
     return pd.concat(tables, ignore_index=True)
 
 
@@ -184,7 +196,7 @@ def summarise_trial_bins(trials: pd.DataFrame, alignment_columns=ALIGNMENT_COLUM
     rows = []
     for first, last in TRIAL_BINS:
         runs = run_metrics(trials, first, last, alignment_columns)
-        runs = runs[runs["block_size"] <= first]
+        runs = runs[first_complete_start(runs) <= first]
         for (model, alignment), group in runs.groupby(["model_training", "alignment"], sort=False):
             row = {"model_training": model, "alignment": alignment, "bin": bin_label(first, last, count),
                    "first_trial": first, "trials_per_run": int(group["evaluated_trials"].iloc[0]),
