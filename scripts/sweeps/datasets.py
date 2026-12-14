@@ -63,7 +63,8 @@ DATASETS = {
 def settings(name: str) -> DatasetSettings:
     """Settings of the dataset ``name``."""
     if name not in DATASETS:
-        raise ValueError(f"unknown dataset {name!r}; expected one of {sorted(DATASETS)}")
+        known = sorted(DATASETS)
+        raise ValueError(f"unknown dataset {name!r}; expected one of {known}")
     return DATASETS[name]
 
 

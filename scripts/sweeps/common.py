@@ -146,5 +146,6 @@ def run_task(job: str, description: str, compute, arguments=None) -> None:
         row["task_seconds"] = seconds
         row["threads"] = options.threads
     write_rows([{**parameters, **row, **provenance} for row in rows], options.output)
-    print(f"{options.job} task {options.task_index} {parameters}: {len(rows)} rows in {seconds:.0f} s "
+    row_count = len(rows)
+    print(f"{options.job} task {options.task_index} {parameters}: {row_count} rows in {seconds:.0f} s "
           f"-> {options.output}")

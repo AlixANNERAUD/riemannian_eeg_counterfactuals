@@ -148,7 +148,8 @@ def main(arguments=None) -> None:
             blocks.append(arrays)
             channel_lists.append(channel_names)
         write_arrays(output, merge_blocks(blocks, channel_lists, options.dataset))
-        print(f"written {output} ({len(blocks)} subjects)")
+        subject_count = len(blocks)
+        print(f"written {output} ({subject_count} subjects)")
         return
 
     import mne
@@ -170,8 +171,10 @@ def main(arguments=None) -> None:
                 print(f"{path} already exists, nothing to do")
                 continue
         arrays, channel_names = subject_arrays(dataset, subject)
-        print(f"subject {subject}: {len(arrays['labels'])} trials, {len(channel_names)} channels; "
-              f"{trial_count_text(arrays)}")
+        trial_count = len(arrays["labels"])
+        channel_count = len(channel_names)
+        counts = trial_count_text(arrays)
+        print(f"subject {subject}: {trial_count} trials, {channel_count} channels; {counts}")
         if options.subject_directory is None:
             blocks.append(arrays)
             channel_lists.append(channel_names)

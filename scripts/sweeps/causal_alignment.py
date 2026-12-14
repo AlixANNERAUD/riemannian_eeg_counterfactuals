@@ -360,7 +360,9 @@ def first_session_mask_and_names(test_sessions, test_runs, expected_sessions=EXP
         raise ValueError("the covariance file has no 'runs' array, so the trial order cannot be checked")
     session_names = np.unique(test_sessions)
     if tuple(str(name) for name in session_names) != tuple(expected_sessions):
-        raise ValueError(f"expected the sessions {list(expected_sessions)}, found {list(session_names)}")
+        expected_names = list(expected_sessions)
+        found_names = list(session_names)
+        raise ValueError(f"expected the sessions {expected_names}, found {found_names}")
     first = test_sessions == session_names[0]
     second_runs = np.asarray(test_runs[~first])
     run_numbers = np.array([datasets.leading_number(run) for run in second_runs])
@@ -415,7 +417,8 @@ def compute_alignments(data, test_subject: int, network_seed: int, aligned_align
     X_test, y_test = covariances[~train_mask], labels[~train_mask]
     for model in model_trainings:
         if model not in MODEL_TRAININGS:
-            raise ValueError(f"unknown model training {model!r}; expected one of {list(MODEL_TRAININGS)}")
+            known = list(MODEL_TRAININGS)
+            raise ValueError(f"unknown model training {model!r}; expected one of {known}")
     test_runs = data["runs"][~train_mask] if "runs" in data else None
     test_samples = data["event_samples"][~train_mask] if "event_samples" in data else None
     expected_sessions = datasets.settings(datasets.dataset_of(data)).sessions
