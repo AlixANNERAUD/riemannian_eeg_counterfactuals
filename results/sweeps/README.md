@@ -144,6 +144,33 @@ sbatch --dependency=afterany:<first job> --job-name=sweeps-batch-8-resume --time
 
 Run on 14 December 2026 with commit `8c66768`, Slurm job 3501699. After the rebase on batch 9, this commit is `c32e558` in the history of the branch, with the same job code (the rebase adds the batch 9 entries to `tasks.py` and `merge_results.py`). All 225 tasks completed without errors in 4 minutes of wall-clock time (35 seconds per MDM task and 2.5 minutes per SPDNet task in median). The chained job 3501700 found no pending task. Before this run, Slurm job 3500632 computed 4 tasks (MDM and SPDNet, subjects 1 and 9, split 0, network seed 42) in `sweep-results-smoke-batch-8`, with an earlier version of the code (commit `838abbb`, not in the history of the branch, without the absolute columns of the derivative checks). The merge does not use these 4 files. The merge read a directory of symbolic links to the result directories of the jobs of batches 1 to 7 and to the new jobs. It gives the same files as before for every earlier table, except `manifest.json` (the new jobs) and `mdm_minimum_margin_summary.csv` (kept with its committed digits, see above). Batch 9 ran at the same time and was not in this merge. After the rebase of batch 8 on batch 9, the merge of all jobs of batches 1 to 9 with the final code gives byte-identical files for every committed table and for `manifest.json`, except `mdm_minimum_margin_summary.csv` (see above). The figure is made locally from the trial tables: `python -m scripts.sweeps.rank_two_optimisation_figure` writes `figures/26-rang-deux-optimise.png`.
 
+Batch 11 (section 21) replicates jobs 2 and 19 on a second dataset, Lee2019_MI. It uses its own directory, as batch 7, with the Python environment of the shared directory (symbolic link). The sweep code has a dataset parameter (`scripts/sweeps/datasets.py`): a job of `tasks.py` can name its dataset, and a task of another dataset reuses the module of a BNCI2014_001 job with `--job`. Lee2019_MI takes about 66 GB (108 files of about 610 MB), more than the free space of the home quota (34 GB). The compute nodes of Arctic can reach its download server, so each job step downloads one subject, writes its covariances to `sweep-data/lee2019-mi-subjects/subject-XX.npz` and deletes the raw files of the subject. At most 10 subjects of raw files (about 12 GB) are on the disk at the same time:
+
+```bash
+sbatch --job-name=prepare-lee2019-mi --ntasks=10 --time=01:30:00 scripts/sweeps/slurm/prepare_subjects.sbatch \
+    Lee2019_MI sweep-data/lee2019-mi-subjects sweep-data/lee2019-mi-covariances.npz $(seq 1 54)
+# After the exclusions of section 21: merge of the subject files of the 48 subjects of the task grids.
+sbatch --job-name=merge-lee2019-mi-subjects --ntasks=1 --time=00:20:00 scripts/sweeps/slurm/prepare_subjects.sbatch \
+    Lee2019_MI sweep-data/lee2019-mi-subjects sweep-data/lee2019-mi-covariances.npz <48 subjects>
+sbatch --dependency=afterok:<merge job> --job-name=sweep-lee2019-mi --time=03:00:00 \
+    scripts/sweeps/slurm/sweep_jobs.sbatch lee2019-mi-causal-alignment lee2019-mi-spdnet-cross-validation
+```
+
+Run on 14 December 2026. Slurm job 3509497 computed subject 1 (test of the preparation) and job 3509505 the other 53 subjects in 14 minutes, both with the preparation code of commit `24ddc39` (copied to the cluster before the commit). The later commits change only the log messages of the preparation. The preparation stopped for subjects 27, 30, 50 and 51 (section 21). Job 3509584 diagnosed them, job 3509615 merged the 48 subject files (592 MB) and job 3509616 ran the 1440 tasks, both with commit `86f21a3`. All 1440 tasks completed without errors in 1 hour 21 minutes of wall-clock time (17 minutes per causal alignment task in median, 45 minutes at most; 20 seconds per cross-validation task). The chained job 3509618 found no pending task. Each task of the `rotated` model logs the pyRiemann warning "Convergence not reached" of the Grassmann optimisation of the rotation, once per task (144 tasks), as the tasks of batch 7 do. The covariance file and the subject files are on the cluster in `<batch 11 directory>/sweep-data/`.
+
+The branch was then rebased on batch 10. The commits `24ddc39` and `86f21a3` above are `49c7770` and `9b54fdf` in the history of the branch, with the batch 10 code added: the job `causal-alignment-late-block` in `tasks.py` and `merge_results.py`, and the start of a fixed block in `causal_alignment.py` (column `block_start`). The start is 0 for every alignment of the Lee2019_MI job, so the rebased code gives the same rows with one more column, `block_start` = 0. The task rows keep the commit of the run, `86f21a3`. Two merges read a directory of symbolic links to the result directories of all earlier jobs and to the new jobs:
+
+- Slurm job 3509619, with the code of the run (without batch 10): every table of batches 1 to 9 is byte-identical, except `mdm_minimum_margin_summary.csv` (kept with its committed digits, see above), and every earlier entry of `manifest.json` is identical;
+- Slurm job 3509749, with the rebased code and the non-inferiority test of section 21 (commit `cb5c743`), and with the batch 10 job: the same result for the 90 tables of batches 1 to 10 and for every earlier entry of `manifest.json`. The committed batch 11 tables and `manifest.json` come from this merge.
+
+A first merge with the generalised code and without the Lee2019_MI results (Slurm job 3509518) gave the same result for the 83 tables of batches 1 to 9. The trial count table is written from the covariance file, and the figure locally from the merged tables:
+
+```bash
+python -m scripts.sweeps.lee2019_mi_summary --covariances sweep-data/lee2019-mi-covariances.npz \
+    --output results/sweeps/lee2019_mi_trial_counts.csv
+python -m scripts.sweeps.lee2019_mi_figure          # figures/29-replication-lee2019-mi.png
+```
+
 Provenance: each result row of batch 2 has the columns `job` and `commit`. The code on the cluster is a copy without the git history, so the commit comes from the file `sweep-commit` at the repository root (see `code_commit` in `scripts/sweeps/common.py`). `merge_results` writes `manifest.json`: for each job, the tasks with a result, the number of rows, the commits found in the rows (`not recorded` for batch 1) and the merged tables. Large trial tables of batch 2 are gzip files (`*.csv.gz`); pandas reads them directly.
 
 Reproducibility: the re-merge of batch 1 gives the same files. The merge with batch 3 gives the same files for batches 1 and 2, except `mdm_minimum_margin_summary.csv`: its committed version has 17 significant digits instead of the 8 of `merge_results` (same values to 1e-7 relative), and it was kept. The batch 2 jobs train the networks of batch 1 again with the same seeds and threads, and they give the same results: the `raw_all` rows of section 5 are equal to job 4, and the first-axis distance of section 6 is equal to job 3 on all 6032 trials (the `|cos|` on the 4894 trials where job 3 defines it).
@@ -178,6 +205,8 @@ Seeds and splits (`scripts/sweeps/tasks.py`):
 | `causal-alignment-late-block` | 9 left-out subjects x network seeds 42, 0, 1 | 27 |
 | `mdm-rank-two-optimisation` | 9 subjects x 80/20 splits 0-9 | 90 |
 | `spdnet-rank-two-optimisation` | 9 subjects x 80/20 splits 0-4 x network seeds 42, 0, 1 | 135 |
+| `lee2019-mi-spdnet-cross-validation` | Lee2019_MI: 48 subjects x 3 folds (`random_state=42`) x network seeds 42, 0, 1, 2, 3 | 720 |
+| `lee2019-mi-causal-alignment` | Lee2019_MI: 5 models x 48 left-out subjects x network seeds 42, 0, 1 | 720 |
 
 The network seed goes to both `build_spdnet` and `train_spdnet`, as in notebooks 06 and 07. Seed 42 is the seed of the notebooks. The random rank-one directions use seed 0 in every task, as in the notebooks.
 
@@ -1375,6 +1404,97 @@ Checks:
 - The rank-one reference is also a local optimum from the gradient axis (sections 7 and 8). A better rank-one axis would make the ratio larger. The first-order estimate suggests that the ratio cannot go below 1 / sqrt(2) while the margin is close to linear.
 - For the MDM, the independent check uses the same pyRiemann model as the search. For the SPDNet, the float32 network does not confirm half of the counterfactuals, which sit on the threshold (kappa 0).
 - The SPDNet seeds and splits share test trials. The medians pool all the trials. No subject-level interval is computed.
+
+## 21. Replication on Lee2019_MI (`lee2019_mi_*`)
+
+Question: do the within-subject accuracy of section 2 and the causal alignment of section 19 hold on a second dataset, with more subjects? The question of section 19 is reformulated with a margin: does the causal (incremental) alignment lose less than 1 point of balanced accuracy against the offline alignment? Section 19 could not answer it with 9 subjects (the lower bounds of the 95 % intervals go to -2.1 points). BNCI2014_001 stays the main dataset of the project, and its tables do not change (see "How the tables were produced"). Code: `scripts/sweeps/datasets.py` (the registry of the datasets and the exclusions), `scripts/sweeps/lee2019_mi_summary.py` (the merged tables and the trial counts), `scripts/sweeps/lee2019_mi_figure.py` (the figure). The tasks are the modules of jobs 2 and 19 (`spdnet_cross_validation`, `causal_alignment`) with the dataset of the job.
+
+Dataset. Lee2019_MI (MOABB, OpenBMI motor imagery): 54 subjects, 62 EEG channels at 1000 Hz, two sessions recorded on different days, left hand against right hand. Each session has an offline run (`1train`, 100 trials) and then an online run with feedback (`4test`, 100 trials). Both runs have the cue labels, and the sweeps use both runs (`test_run=True`): 200 trials per session, 50 of each class in each run (`lee2019_mi_trial_counts.csv`). The preprocessing is the one of BNCI2014_001: MOABB `FilterBankMotorImagery` with the band 7-35 Hz, the epoch window of the dataset in MOABB (0 to 4 s after the cue), and the sample covariance of each trial (62 x 62). No channel is removed and no channel selection is made.
+
+Excluded subjects. 6 subjects of 54 are excluded: 27, 30, 50 and 51, then 12 and 48. At least one trial of each of these subjects has a flat electrode (variance below 1e-6 µV², the signal is zero). The sample covariance of such a trial has rank 61. For subjects 27, 30, 50 and 51 it is not positive definite, and the preparation stops. For subjects 12 and 48 its smallest eigenvalue is positive only through rounding (6e-16 and 2e-9 µV², against at least 0.03 for the trials of the other subjects and 0.015 for BNCI2014_001), so the same rule excludes them. The rule was fixed before any result of the sweeps. The task grids use the 48 other subjects. No trial of these 48 subjects has a flat electrode (column `flat_electrode_trials` of the trial count table). An excluded subject has a recording problem, not necessarily a low accuracy, but the exclusion can still change the mean over the subjects.
+
+Jobs (grids in "Seeds and splits"):
+
+- `lee2019-mi-spdnet-cross-validation`: protocol of section 2 for each subject. The two sessions are mixed (400 trials), 3 stratified folds (`random_state=42`, 266 or 267 training trials and 133 or 134 test trials), a new network for each fold, 5 network seeds (42, 0, 1, 2, 3), the scores of the final epoch. The MDM uses the same folds.
+- `lee2019-mi-causal-alignment`: protocol of section 19 for each left-out subject, with 3 network seeds (42, 0, 1). The cross-subject models train on the 47 other subjects (18800 trials), the within-subject models on the 200 trials of the first session of the left-out subject. The second session (200 trials) is the test session. Its trial order is the order of MOABB: run `1train`, then run `4test`, and the trials of a run in increasing time of their event. The task checks this order with the event samples of the covariance file, which the BNCI2014_001 file does not have. One task trains one model (`model_training`), so that a task stays under the time limit of a job. The alignments, the causal rule and the unit tests are those of section 19. The 200 trials replace the 144 trials of BNCI2014_001, so the block sizes and the starts s of the scores are the same (5 to 40), and the last trial bin is `41-200`.
+
+Tables:
+
+- `lee2019_mi_trial_counts.csv`: number of trials of each subject, session, run and class in the covariance file of the 48 subjects, with the number of trials with a flat electrode (0 everywhere).
+- `lee2019_mi_spdnet_cross_validation_folds.csv`, `lee2019_mi_spdnet_cross_validation_subjects.csv`: same columns as the tables of section 2.
+- `lee2019_mi_spdnet_cross_validation_summary.csv`: for each classifier, the distribution over the 48 subjects of the accuracy (mean of the folds, and of the seeds for the SPDNet): mean, standard deviation, quartiles, number of subjects at 70 % or more and below 60 %. The row `spdnet_minus_mdm` is the paired difference over the subjects, with its standard error and its 95 % Student interval (47 degrees of freedom).
+- `lee2019_mi_causal_alignment_trials.csv.gz`: the trial rows of the alignments `none`, `session_one_mean`, `offline_session_two` and `incremental_identity` only (316800 rows), to limit the size of the repository. The run table has the scores of all the alignments.
+- `lee2019_mi_causal_alignment_runs.csv.gz`, `lee2019_mi_causal_alignment_summary.csv`, `lee2019_mi_causal_alignment_trial_bins.csv`: same columns as the tables of section 19, over 48 subjects.
+- `lee2019_mi_causal_alignment_comparisons.csv`: paired differences over the subjects (`dataset` Lee2019_MI, 48 subjects, and BNCI2014_001, 9 subjects, from the rows of section 19), on all the trials of the second session. Each subject is the mean of its 3 seeds. For each pair (`model_training`/`alignment` minus `reference_model_training`/`reference_alignment`): the mean balanced accuracy of both rows, the mean difference, its standard error, the t statistic, the 95 % Student interval, the number of subjects above and below 0, the two-sided p-value of the paired t test and its Holm correction inside each dataset and `holm_family`. The family `causal_minus_offline` has the 6 comparisons of the question (incremental minus offline, 3 models x 2 classifiers); the family `other` has the 16 other comparisons. For the first family only, the columns `non_inferiority_*` give a non-inferiority test with a margin of 1 point: the null hypothesis is a mean difference of -1 point or less, and the test is the one-sided paired t test of the difference plus 1 point. Its p-value has a Holm correction inside the family. A corrected p-value below 0.025 shows a loss of less than 1 point. The level 0.025 is the level of the lower bound of a two-sided 95 % interval, so without the correction the test and the rule "lower bound above -1 point" agree.
+
+Figure: `figures/29-replication-lee2019-mi.png` (within-subject accuracy of each subject, and the 6 differences of the question for both datasets).
+
+### Results, within-subject accuracy
+
+Accuracy of the 3-fold cross-validation, distribution over the subjects (SPDNet: mean of the 5 seeds of each subject):
+
+| Dataset, classifier | Subjects | Mean | Standard deviation | Minimum | Quartiles (25 %, 50 %, 75 %) | Maximum | Subjects >= 70 % | Subjects < 60 % |
+|---|---|---|---|---|---|---|---|---|
+| BNCI2014_001, MDM | 9 | 74.0 % | 14.8 % | 53.8 % | 66.0 %, 72.6 %, 83.0 % | 95.1 % | 5 | 2 |
+| BNCI2014_001, SPDNet | 9 | 79.7 % | 13.0 % | 60.4 % | 72.7 %, 82.1 %, 86.1 % | 96.9 % | 7 | 0 |
+| Lee2019_MI, MDM | 48 | 57.4 % | 11.5 % | 46.3 % | 48.7 %, 53.3 %, 61.1 % | 94.2 % | 5 | 35 |
+| Lee2019_MI, SPDNet | 48 | 75.7 % | 13.9 % | 56.9 % | 63.4 %, 72.8 %, 88.9 % | 98.5 % | 28 | 9 |
+
+- The SPDNet is more accurate than the MDM on each of the 48 subjects (mean over the seeds). The paired difference is +18.3 points (standard error 1.3, 95 % interval [+15.7 ; +20.9]). Seed by seed, the SPDNet is at least as accurate as the MDM on the 5 seeds for 47 subjects, and on 3 seeds of 5 for subject 54 (58.9 % against 57.8 %, mean of the seeds).
+- The mean over the 48 subjects goes from 75.3 % to 76.3 % with the seed. The standard deviation over the seeds of a subject is 1.9 points in median.
+- The MDM is near chance for many subjects: 26 of 48 subjects are below 55 %. On BNCI2014_001 (22 channels) the MDM is 5.7 points below the SPDNet; here (62 channels, no channel selection) it is 18.3 points below. This section does not test the cause (number of channels, subjects with a weak motor imagery, or other).
+
+### Results, causal alignment
+
+Reproduction. The BNCI2014_001 rows of the comparison table are computed again from the rows of section 19 and give the values of section 19 (for example `recentred`, incremental minus offline: +0.39 ± 0.46 for the SPDNet and -0.46 ± 0.65 for the MDM).
+
+Balanced accuracy of the second session (200 trials), mean over the 48 subjects of the seed means, SPDNet / MDM:
+
+| Model | Offline (complete second session, not causal) | First session only | Incremental | No alignment |
+|---|---|---|---|---|
+| Cross-subject, recentred | 77.1 / 66.5 | 69.1 / 60.4 | 76.4 / 66.5 | 71.1 / 59.7 (`raw`) |
+| Cross-subject, Procrustes (`rotated`) | 65.9 / 67.3 | 59.8 / 59.6 | 65.7 / 67.1 | |
+| Within-subject, recentred | 74.4 / 65.3 | 67.5 / 60.1 | 74.4 / 65.0 | 67.8 / 60.1 (`within`) |
+
+Paired difference incremental minus offline, in points: mean over the subjects ± standard error, 95 % interval, subjects above / below 0, and the p-value of the non-inferiority test (margin 1 point) with the Holm correction over the 6 comparisons of each dataset:
+
+| Dataset | Model | Classifier | Difference | 95 % interval | Above / below | Non-inferiority p (Holm) |
+|---|---|---|---|---|---|---|
+| Lee2019_MI | cross-subject, recentred | SPDNet | -0.65 ± 0.19 | [-1.03 ; -0.26] | 17 / 30 | 0.035 |
+| Lee2019_MI | cross-subject, recentred | MDM | -0.04 ± 0.42 | [-0.89 ; +0.81] | 21 / 23 | 0.032 |
+| Lee2019_MI | cross-subject, Procrustes | SPDNet | -0.17 ± 0.25 | [-0.67 ; +0.32] | 18 / 29 | 0.004 |
+| Lee2019_MI | cross-subject, Procrustes | MDM | -0.20 ± 0.29 | [-0.79 ; +0.39] | 22 / 22 | 0.018 |
+| Lee2019_MI | within-subject, recentred | SPDNet | +0.05 ± 0.18 | [-0.32 ; +0.41] | 22 / 24 | 0.000002 |
+| Lee2019_MI | within-subject, recentred | MDM | -0.22 ± 0.33 | [-0.88 ; +0.44] | 20 / 22 | 0.032 |
+| BNCI2014_001 | cross-subject, recentred | SPDNet | +0.39 ± 0.46 | [-0.68 ; +1.45] | 4 / 3 | 0.052 |
+| BNCI2014_001 | cross-subject, recentred | MDM | -0.46 ± 0.65 | [-1.97 ; +1.05] | 3 / 5 | 0.44 |
+| BNCI2014_001 | cross-subject, Procrustes | SPDNet | +0.10 ± 0.45 | [-0.93 ; +1.13] | 4 / 5 | 0.097 |
+| BNCI2014_001 | cross-subject, Procrustes | MDM | +0.08 ± 0.44 | [-0.94 ; +1.09] | 4 / 3 | 0.097 |
+| BNCI2014_001 | within-subject, recentred | SPDNet | -0.44 ± 0.41 | [-1.38 ; +0.50] | 2 / 6 | 0.31 |
+| BNCI2014_001 | within-subject, recentred | MDM | -0.62 ± 0.64 | [-2.09 ; +0.86] | 3 / 5 | 0.44 |
+
+The subjects with a difference of exactly 0 are neither above nor below.
+
+- **Lee2019_MI, without correction**: the lower bound of the 95 % interval is above -1 point for 5 of the 6 comparisons (from -0.89 to -0.32). For the cross-subject recentred SPDNet it is -1.03.
+- **Lee2019_MI, with the Holm correction**: the non-inferiority test shows a loss of less than 1 point for 3 of the 6 comparisons (Procrustes SPDNet and MDM, within-subject recentred SPDNet; corrected p-values 0.004, 0.018 and 0.000002). For the 3 other comparisons the corrected p-value is 0.032 to 0.035, above 0.025.
+- One loss is different from 0: the cross-subject recentred SPDNet, -0.65 points (two-sided p-value 0.009 after the Holm correction over the 6 comparisons; 30 subjects below 0, 17 above). Part of it comes from the first trials: on the trials 1 to 10, its accuracy (not balanced) is 68.9 % with the incremental alignment and 74.4 % offline, and on the trials 41 to 200 it is 76.7 % and 77.1 %. The 5 other differences are not different from 0.
+- **BNCI2014_001**: with 9 subjects, no comparison shows a loss of less than 1 point (corrected p-values 0.052 to 0.44), as in section 19.
+- The other effects of section 19 hold on Lee2019_MI (family `other`, all with a Holm-corrected p-value below 0.001): the incremental recentring gains +5.4 points (SPDNet, [+3.8 ; +6.9]) and +6.8 points (MDM, [+4.6 ; +9.0]) on no alignment, against +6.0 and +6.8 offline; and the incremental alignment gains +5.9 to +7.5 points on the alignment with the first session only, for the recentred and the Procrustes models.
+- **The Procrustes rotation does not replicate for the SPDNet.** On Lee2019_MI, the `rotated` SPDNet is 10.7 points below the recentred SPDNet ([-13.6 ; -7.9], 44 subjects of 48 below), and the `rotated` MDM is not different from the recentred MDM (+0.6, [-2.0 ; +3.2]). On BNCI2014_001 the rotation gains +5.2 points (SPDNet) and +7.3 points (MDM). The cause is not tested. Two possible causes: the rotation is estimated from the class means of 200 first-session trials in dimension 62, and its Grassmann optimisation logs "Convergence not reached" in every `rotated` task (also on BNCI2014_001).
+- At equal (incremental) alignment, the within-subject recentred SPDNet is 8.8 points above the `rotated` SPDNet, but 2.0 points below the recentred cross-subject SPDNet (76.4 against 74.4, means of the table above; this pair is not in the comparison table). For the MDM, the within-subject recentred model is 2.1 points below the `rotated` model ([-3.4 ; -0.7]).
+- The exponential forgetting (section 19) gives the recentred MDM a higher mean: 68.3 % to 69.7 %, against 66.5 % for the incremental mean and 66.5 % offline. On BNCI2014_001 the forgetting was +1.0 to +1.4 points above the offline alignment for the MDM (section 19). These differences have no interval in the Lee2019_MI tables.
+- The AIRM distance between the incremental mean and the mean of the complete second session is 6.1 on the trials 1 to 10 and 1.5 on the trials 41 to 200 (2.70 and 0.37 on BNCI2014_001). With 62 channels, the distances are not comparable with those of BNCI2014_001.
+
+### Limits
+
+- The answer depends on the correction. Without correction, 5 of the 6 intervals exclude a loss of 1 point. With the Holm correction over the 6 comparisons, 3 of 6 do. The margin of 1 point was fixed before the computation (the question of batch 11), but the non-inferiority test was added to the merge code after the run, before the results were read.
+- The second session of Lee2019_MI is an offline run and then an online run with feedback. The incremental mean goes through a change of conditions at trial 101, and the offline mean averages two conditions. The results are not separated by run.
+- 6 subjects are excluded for a flat electrode (see above). The cross-subject models train on 47 subjects, not 53.
+- The MDM is near chance for half of the subjects. A difference between two alignments of a model near chance carries less information. No subject is excluded for a low accuracy.
+- The comparisons use all the trials of the second session, including the first trials where the incremental mean has few trials. The question is the loss of an online system from its first trial, so this choice is intended, but it makes the result depend on the length of the session (200 trials here, 144 for BNCI2014_001).
+- Each subject is the mean of 3 network seeds for the causal alignment. The intervals are over the subjects only.
+- The cause of the low score of the Procrustes SPDNet is not known (see above). Its comparison incremental minus offline is valid for the model as it is, not for a better rotation.
+- The counterfactuals (sections 3 to 18 and 20) are not computed on Lee2019_MI.
 
 ## Deviations from the notebooks
 
