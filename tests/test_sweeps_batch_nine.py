@@ -9,6 +9,7 @@ import pandas as pd
 from scripts.sweeps import causal_alignment as base_job
 from scripts.sweeps import causal_alignment_window as job
 from scripts.sweeps import causal_alignment_summary as base_summary
+from scripts.sweeps import causal_alignment_window_figure as figure_script
 from scripts.sweeps import causal_alignment_window_summary as summary
 from scripts.sweeps import merge_results, tasks
 from scripts.sweeps.leave_one_subject_out_recentred import riemannian_mean, whiten
@@ -366,6 +367,36 @@ class WindowSummaryTests(unittest.TestCase):
         self.assertTrue(set(WINDOW_NAMES) <= set(bins["alignment"]))
         window = bins[(bins["alignment"] == "window_20") & (bins["model_training"] == "recentred")]
         self.assertEqual(list(window["bin"]), ["1-10", "11-20", "21-40", "41-48"])
+
+
+class WindowFigureTests(unittest.TestCase):
+    def comparisons(self):
+        rows = []
+        for model in base_job.ALIGNED_MODELS:
+            for classifier in summary.base.CLASSIFIERS:
+                for alignment, reference in summary.COMPARISON_PAIRS:
+                    rows.append({"model_training": model, "classifier": classifier, "alignment": alignment,
+                                 "reference": reference, "difference": 0.01, "lower_95": -0.01,
+                                 "upper_95": 0.03})
+        return pd.DataFrame(rows)
+
+    def test_four_panels_with_one_dot_per_series_and_row(self):
+        import matplotlib.pyplot as plt
+
+        figure = figure_script.draw_figure(self.comparisons())
+        try:
+            axes = [axis for axis in figure.axes if axis.get_title(loc="left")]
+            self.assertEqual(len(axes), 4)
+            counts = []
+            for axis in axes:
+                dots = [line for line in axis.lines if line.get_marker() == "o"]
+                counts.append(sum(len(line.get_xdata()) for line in dots))
+                for line in dots:
+                    self.assertTrue(np.isfinite(np.asarray(line.get_xdata(), dtype=float)).all())
+            # Top panels: 3 windows. Bottom panels: 3 windows and the block. 3 series each.
+            self.assertEqual(counts, [9, 9, 12, 12])
+        finally:
+            plt.close(figure)
 
 
 if __name__ == "__main__":
