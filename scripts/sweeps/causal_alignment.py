@@ -426,6 +426,9 @@ def compute_alignments(data, test_subject: int, network_seed: int, aligned_align
         raise ValueError(f"the {dataset_name} covariance file has no 'event_samples' array, "
                          "so the trial order inside a run cannot be checked")
     expected_sessions = datasets.settings(dataset_name).sessions
+    if len(expected_sessions) != 2:
+        session_count = len(expected_sessions)
+        raise ValueError(f"the causal alignment needs two sessions, {dataset_name} has {session_count}")
     first, session_names = first_session_mask_and_names(data["sessions"][~train_mask], test_runs,
                                                         expected_sessions, test_samples)
     X_first, y_first = X_test[first], y_test[first]

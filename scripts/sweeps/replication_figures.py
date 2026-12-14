@@ -200,7 +200,9 @@ def rank_one_figure(rank_one: pd.DataFrame, path: Path) -> None:
                 axis.hlines(median, position + shift - 0.12, position + shift + 0.12, color=TEXT_PRIMARY,
                             linewidth=1.5)
             ticks.append(position)
-            count = int(rank_one[rank_one["dataset"] == dataset]["subject"].nunique())
+            dataset_rows = rank_one[rank_one["dataset"] == dataset]
+            subjects = dataset_rows["subject"]
+            count = subjects.nunique()
             tick_labels.append(f"{dataset}\n({count} sujets)")
         axis.set_xticks(ticks)
         axis.set_xticklabels(tick_labels, fontsize=8)
