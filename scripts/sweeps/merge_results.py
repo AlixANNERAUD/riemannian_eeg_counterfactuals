@@ -31,7 +31,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from scripts.sweeps import causal_alignment_summary, electrode_map_summary, minimal_rank_summary, tasks
+from scripts.sweeps import causal_alignment_summary, causal_alignment_window_summary
+from scripts.sweeps import electrode_map_summary, minimal_rank_summary, tasks
 from utilities.reporting import quantile
 
 MDM_DIRECTIONS = ("reference", "dominant", "dominant_flipped", "gradient", "gradient_rank1", "random")
@@ -1188,6 +1189,9 @@ def merge_all(results_directory) -> tuple[dict[str, pd.DataFrame], dict]:
     if loaded["causal-alignment"] is not None:
         tables.update(causal_alignment_summary.merge_causal_alignment(
             loaded["causal-alignment"], loaded["procrustes-alignment"], loaded["within-subject-recentred"]))
+    if loaded["causal-alignment-window"] is not None:
+        tables.update(causal_alignment_window_summary.merge_causal_alignment_window(
+            loaded["causal-alignment-window"], loaded["causal-alignment"]))
     for job, entry in manifest.items():
         entry["outputs"] = sorted(name for name in tables if _output_job(name) == job)
     return tables, manifest
@@ -1220,6 +1224,8 @@ _OUTPUT_PREFIXES = {
     "mdm_pattern_": "mdm-electrode-maps",
     "spdnet_electrode_maps_": "spdnet-electrode-maps",
     "spdnet_pattern_": "spdnet-electrode-maps",
+    # Before "causal_alignment_": the first matching prefix wins.
+    "causal_alignment_window_": "causal-alignment-window",
     "causal_alignment_": "causal-alignment",
 }
 
