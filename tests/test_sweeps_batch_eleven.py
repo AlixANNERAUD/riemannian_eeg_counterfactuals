@@ -54,8 +54,8 @@ class DatasetSettingsTests(unittest.TestCase):
         self.assertEqual(bnci.subjects, tuple(range(1, 10)))
         self.assertEqual(bnci.sessions, ("0train", "1test"))
         self.assertEqual(lee.all_subjects, tuple(range(1, 55)))
-        self.assertEqual(sorted(lee.excluded_subjects), [27, 30, 50, 51])
-        self.assertEqual(len(lee.subjects), 50)
+        self.assertEqual(sorted(lee.excluded_subjects), [12, 27, 30, 48, 50, 51])
+        self.assertEqual(len(lee.subjects), 48)
         self.assertNotIn(27, lee.subjects)
         self.assertEqual(lee.sessions, ("1", "2"))
         self.assertEqual(lee.moabb_options, {"test_run": True})
@@ -79,6 +79,10 @@ class DatasetSettingsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "holds BNCI2014_001"):
             datasets.check_dataset({}, "Lee2019_MI")
 
+    def test_flat_electrode_trials(self):
+        covariances = np.stack([np.eye(3), np.diag([1.0, 1e-9, 2.0]), np.diag([3.0, 2.0, 1e-6])])
+        np.testing.assert_array_equal(datasets.flat_electrode_trials(covariances), [False, True, False])
+
     def test_leading_number_of_session_and_run_names(self):
         self.assertEqual(datasets.leading_number("4test"), 4)
         self.assertEqual(datasets.leading_number("0"), 0)
@@ -89,8 +93,8 @@ class DatasetSettingsTests(unittest.TestCase):
 
 class DatasetJobTests(unittest.TestCase):
     def test_grids_of_the_lee2019_jobs(self):
-        self.assertEqual(tasks.task_count("lee2019-mi-spdnet-cross-validation"), 50 * 3 * 5)
-        self.assertEqual(tasks.task_count("lee2019-mi-causal-alignment"), 5 * 50 * 3)
+        self.assertEqual(tasks.task_count("lee2019-mi-spdnet-cross-validation"), 48 * 3 * 5)
+        self.assertEqual(tasks.task_count("lee2019-mi-causal-alignment"), 5 * 48 * 3)
         self.assertEqual(tasks.job_dataset("lee2019-mi-causal-alignment"), "Lee2019_MI")
         self.assertEqual(tasks.job_dataset("causal-alignment"), "BNCI2014_001")
         first = tasks.task_parameters("lee2019-mi-causal-alignment", 0)
@@ -266,6 +270,7 @@ class LeeSummaryTests(unittest.TestCase):
         counts = lee2019_mi_summary.trial_counts(data)
         self.assertEqual(int(counts["trials"].sum()), len(data["labels"]))
         self.assertEqual(set(counts["run"]), {"1train", "4test"})
+        self.assertEqual(int(counts["flat_electrode_trials"].sum()), 0)
 
 
 if __name__ == "__main__":

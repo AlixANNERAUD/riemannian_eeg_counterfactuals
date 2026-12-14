@@ -18,9 +18,14 @@ Lee2019_MI. Each session (one day) has an offline run (``1train``, 100
 trials) and an online run with feedback (``4test``, 100 trials). Both runs
 have the cue labels in the original files (``y_dec``), so the sweeps load
 both runs (``test_run=True``): 200 trials per session, offline run first.
-Subjects 27, 30, 50 and 51 are excluded: with the estimator of
-BNCI2014_001 (sample covariance, no regularisation), at least one of their
-trials has a covariance that is not positive definite.
+Subjects 12, 27, 30, 48, 50 and 51 are excluded: at least one of their
+trials has a flat electrode (variance below `FLAT_VARIANCE` in µV², the
+signal is zero). The sample covariance of such a trial has rank 61. For
+subjects 27, 30, 50 and 51, it is not positive definite, and the
+preparation stops. For subjects 12 and 48, its smallest eigenvalue is
+positive only through rounding (6e-16 and 2e-9 µV², against at least 0.03
+for the other trials and 0.015 for BNCI2014_001), so these subjects are
+excluded by the same rule.
 """
 
 from __future__ import annotations
@@ -33,8 +38,10 @@ import numpy as np
 
 DEFAULT_DATASET = "BNCI2014_001"
 DEFAULT_DATA_DIRECTORY = "sweep-data"
-LEE2019_MI_EXCLUSION = ("at least one trial has a sample covariance that is not positive definite "
-                        "(see results/sweeps/README.md, section 21)")
+# Variance of a flat electrode, in µV² (the variance of an EEG electrode is
+# above 1 µV² in the trials of BNCI2014_001 and Lee2019_MI).
+FLAT_VARIANCE = 1e-6
+LEE2019_MI_EXCLUSION = "at least one trial has a flat electrode (see results/sweeps/README.md, section 21)"
 
 
 @dataclass(frozen=True)
@@ -71,7 +78,7 @@ DATASETS = {
         sessions=("1", "2"),
         covariance_file="lee2019-mi-covariances.npz",
         moabb_options={"test_run": True},
-        excluded_subjects={subject: LEE2019_MI_EXCLUSION for subject in (27, 30, 50, 51)},
+        excluded_subjects={subject: LEE2019_MI_EXCLUSION for subject in (12, 27, 30, 48, 50, 51)},
     ),
 }
 
@@ -121,6 +128,12 @@ def check_dataset(data: dict, expected: str) -> None:
     found = dataset_of(data)
     if found != expected:
         raise ValueError(f"the covariance file holds {found}, but the job uses {expected}")
+
+
+def flat_electrode_trials(covariances) -> np.ndarray:
+    """Mask of the trials with at least one flat electrode (diagonal below `FLAT_VARIANCE`)."""
+    variances = np.diagonal(np.asarray(covariances, dtype=float), axis1=-2, axis2=-1)
+    return np.any(variances < FLAT_VARIANCE, axis=-1)
 
 
 def leading_number(name) -> int:

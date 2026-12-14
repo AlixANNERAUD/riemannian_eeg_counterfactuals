@@ -174,7 +174,9 @@ def main(arguments=None) -> None:
         trial_count = len(arrays["labels"])
         channel_count = len(channel_names)
         counts = trial_count_text(arrays)
-        print(f"subject {subject}: {trial_count} trials, {channel_count} channels; {counts}")
+        flat_trials = int(datasets.flat_electrode_trials(arrays["covariances"]).sum())
+        print(f"subject {subject}: {trial_count} trials, {channel_count} channels, "
+              f"{flat_trials} trials with a flat electrode; {counts}")
         if options.subject_directory is None:
             blocks.append(arrays)
             channel_lists.append(channel_names)
