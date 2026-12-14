@@ -200,7 +200,7 @@ Chaque modèle apprend sur les 8 autres sujets et est testé sur le sujet laiss�
 - Ces scores restent loin de l'intra-sujet (79,7 % pour le SPDNet), ce qui confirme le choix de travailler par sujet.
 
 **Avec recentrage riemannien par sujet** (deuxième lot de calculs). Chaque sujet est « blanchi » par sa propre moyenne riemannienne M : C devient M^(-1/2) C M^(-1/2). Pour le sujet de test, deux variantes :
-- *sans étiquettes* : M est la moyenne de tous ses essais de test, sans utiliser leurs classes ;
+- *sans étiquettes* : M est la moyenne de tous ses essais de test, sans utiliser leurs classes. Cette moyenne utilise aussi les essais futurs : elle n'est pas calculable en ligne telle quelle (version causale en 8.18) ;
 - *calibration* : M est la moyenne de sa première session, et le test porte sur la seconde session seule.
 
 | Sujet testé | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | Moyenne |
@@ -270,12 +270,13 @@ Trois étapes (Rodrigues et al., 2019) : recentrage, étirement (C devient C^p, 
 | Variante | SPDNet | MDM |
 |---|---|---|
 | Entre sujets, sans alignement | 66,0 % | 59,8 % |
-| Entre sujets, recentré sur la session 2 (sans étiquettes) | 72,4 % | 71,5 % |
-| Entre sujets, recentré, étiré et tourné, session 2 sans étiquettes | 77,9 % | 78,2 % |
+| Entre sujets, recentré sur toute la session 2 (sans étiquettes, hors ligne) | 72,4 % | 71,5 % |
+| Entre sujets, recentré, étiré et tourné, toute la session 2 sans étiquettes (hors ligne) | 77,9 % | 78,2 % |
 | Entre sujets, recentré, étiré et tourné, session 2 alignée sur la session 1 | 73,4 % | 71,4 % |
 | Par sujet (appris sur la session 1), sans alignement | 74,3 % | 73,1 % |
 | Par sujet, chaque session recentrée sur sa propre moyenne (témoin) | **81,6 %** | 76,9 % |
 
+- Les variantes « hors ligne » recentrent et étirent avec la moyenne et la dispersion de toute la session 2, essais futurs compris. Elles ne sont pas applicables en ligne telles quelles. La section 8.18 les refait avec des statistiques causales : 72,8 / 71,0 (recentrage) et 78,0 / 78,3 (Procrustes), pour le SPDNet et le MDM.
 - La rotation apporte 5 à 7 points de plus que le recentrage, pour 8 sujets sur 9 avec les deux modèles. Le sujet 5 fait exception. L'étirement change peu.
 - Le modèle entre sujets tourné semble battre le modèle par sujet (+3,5 points pour le SPDNet, +5,1 pour le MDM), mais la comparaison est **biaisée** : seul le premier aligne la session 2 sur ses propres statistiques. Avec le même alignement (témoin), le modèle par sujet est meilleur pour le SPDNet (−3,7 points pour le modèle entre sujets, meilleur pour 1 sujet sur 9) et équivalent pour le MDM (+1,4 point, intervalle à 95 % de −0,3 à +3,5).
 - L'unité de comparaison est le sujet (moyenne des 3 graines), car les graines d'un sujet partagent les mêmes essais de test. Le sujet 7 pèse lourd : son modèle par sujet sans alignement est presque au hasard.
@@ -511,7 +512,7 @@ Précision équilibrée sur la session 2, moyenne des 9 sujets (SPDNet / MDM). �
 - le SPDNet classe au moins aussi bien que le MDM sur chacun des 9 sujets, en moyenne sur 5 graines ;
 - l'axe du MDM est presque dans le plan des deux axes les plus forts du gradient du SPDNet, et c'est l'axe de même signe qui lui ressemble (99,75 %) ;
 - un contrefactuel de rang 2 fait basculer le SPDNet à environ 0,74 fois la distance du meilleur rang 1 trouvé ;
-- entre sujets, recentrer chaque sujet aide (+6,3 points pour le SPDNet, +12,5 pour le MDM, sur des sujets de test équilibrés), et la rotation de l'analyse de Procrustes ajoute 5 à 7 points ;
+- entre sujets, recentrer chaque sujet aide (+6,3 points pour le SPDNet, +12,5 pour le MDM, sur des sujets de test équilibrés), et la rotation de l'analyse de Procrustes ajoute 5 à 7 points. Ces chiffres utilisent la moyenne de toute la session de test. Une moyenne incrémentale, qui ne regarde pas les essais futurs, donne une précision que 9 sujets ne permettent pas de distinguer de la version hors ligne, mais une perte de 2 points ne peut pas être exclue (8.18) ;
 - recentrer sur la moyenne du jeu de test, sans étiquettes, force des prédictions équilibrées : sur un jeu déséquilibré, la précision baisse (8.8).
 - le MDM d'Océane et le nôtre donnent les mêmes prédictions sur les 90 couples (sujet, tirage) ; le protocole de Dimitri (même réseau d'un pli à l'autre, meilleure époque du pli de test) gonfle la précision de 9,6 points (8.16).
 - le long d'un rayon de rang 1, la marge du MDM tend vers une limite calculable, et la meilleure limite possible est la distance de Thompson entre les deux centres (8.12).

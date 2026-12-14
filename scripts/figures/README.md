@@ -35,7 +35,7 @@ Run the scripts one at a time on a machine with little memory.
 | `02-mdm-directions-rang1.png` | `make_figures.py` | MDM: flip rate and flip distance of five counterfactual directions. |
 | `03-mdm-marge-minimale-kappa.png` | `make_figures.py` | MDM: share of trials that reach the margin kappa, as a function of the budget. |
 | `04-plafond-thompson-par-sujet.png` | `make_figures.py` | Thompson distance between the class centres of each subject. It limits the margin of a rank-one change. |
-| `05-entre-sujets-alignement.png` | `make_figures.py` | Accuracy between subjects, with and without alignment. |
+| `05-entre-sujets-alignement.png` | `make_figures.py` | Accuracy between subjects, with and without alignment. The alignment uses the statistics of the whole test session (offline); figure 25 shows the causal version. |
 | `06-spdnet-rang2-contre-rang1.png` | `make_figures.py` | SPDNet: flip distance of the rank-two change compared with the rank-one change. |
 | `07-notebook05-essai-exemple.png` | `make_figures.py` | MDM: decision margin along two rays for trial 0 of the test set of subject 1. Image copied from the saved output of notebook 05. |
 | `08-notebook05-filtre-et-motif.png` | `make_figures.py` | MDM: covariance change M − C (µV²) of three candidate counterfactuals. Image copied from notebook 05. The file name is kept for compatibility. |

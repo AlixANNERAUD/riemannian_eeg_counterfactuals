@@ -193,7 +193,12 @@ axis.set(yticks=positions, yticklabels=[label for _, _, label in variants], xlim
          xlabel="Précision équilibrée sur la session 2 (%), moyenne des 9 sujets",
          title="Entre sujets : l'alignement aide, mais à alignement égal le modèle par sujet reste meilleur ou équivalent")
 axis.legend(loc="upper right", fontsize=9)
-source_note(figure, "Procrustes riemannienne (Rodrigues et al., 2019). Test sur la session 2, 3 graines. RESULTS.md section 8.9.")
+source_note(
+    figure,
+    "Procrustes riemannienne (Rodrigues et al., 2019). Test sur la session 2, 3 graines. RESULTS.md section 8.9.\n"
+    "Recentrage et étirement avec la moyenne de toute la session 2 (hors ligne). "
+    "Version causale : figure 25, section 8.18.",
+)
 save(figure, "05-entre-sujets-alignement.png")
 
 
