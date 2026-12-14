@@ -1,11 +1,34 @@
-"""Download BNCI2014_001, or compute the covariances of its 9 subjects into one file.
+"""Download a MOABB dataset, or compute the covariances of its subjects into one file.
 
-Two separate steps, because the compute nodes may have no Internet access:
+Two separate steps, because the compute nodes may have no Internet access
+(the compute nodes of Arctic can reach the download server of Lee2019_MI, so
+`scripts/sweeps/slurm/prepare_subjects.sbatch` downloads in the job):
 
 1. ``--download-only`` (login node): MOABB downloads the raw files, no processing.
 2. without it (compute node): same loading as notebook 06 (7-35 Hz
    `FilterBankMotorImagery`, left hand and right hand, one subject at a time),
    then one sample covariance per trial (`compute_covariances`, in µV²).
+
+``--dataset`` selects the dataset (`scripts.sweeps.datasets`, default
+BNCI2014_001). Without ``--subject-directory``, all subjects are computed in
+memory and written to ``--output``.
+
+A large dataset (Lee2019_MI: about 610 MB per subject and session) can be
+processed one subject at a time:
+
+- ``--subject-directory DIRECTORY``: write one file per subject,
+  ``DIRECTORY/subject-XX.npz``, and skip the subjects that already have a
+  file;
+- ``--delete-raw``: after a subject file is written, delete the raw files
+  of that subject;
+- ``--merge-subject-files DIRECTORY``: concatenate the subject files of the
+  selected subjects, in subject order, into ``--output``.
+
+The output file has the arrays ``covariances``, ``labels``, ``subjects``,
+``sessions``, ``runs`` and ``channel_names`` (the BNCI2014_001 file of the
+earlier batches has only these), and also ``dataset`` (dataset name) and
+``event_samples`` (sample of the cue event of each trial, from the MOABB
+epochs; it gives the order of the trials inside a run).
 
 Set ``MNE_DATA`` to choose where MOABB stores the raw files.
 """
@@ -18,58 +41,149 @@ from pathlib import Path
 
 import numpy as np
 
-from scripts.sweeps.common import DEFAULT_COVARIANCES, EVENTS, FILTER_BAND
-from scripts.sweeps.tasks import SUBJECTS
+from scripts.sweeps import datasets
+from scripts.sweeps.common import EVENTS, FILTER_BAND
+
+ARRAY_NAMES = ("covariances", "labels", "subjects", "sessions", "runs", "event_samples")
+
+
+def subject_file(directory, subject: int) -> Path:
+    """File of one subject in a subject directory: ``subject-07.npz``."""
+    return Path(directory) / f"subject-{subject:02d}.npz"
+
+
+def subject_arrays(dataset, subject: int) -> tuple[dict, list]:
+    """Covariances and trial descriptions of one subject, and its channel names."""
+    from utilities.covariances import compute_covariances
+    from utilities.preprocessing import load_motor_imagery_epochs
+
+    epochs, labels, metadata = load_motor_imagery_epochs(
+        dataset, subjects=[subject], filters=[FILTER_BAND], events=EVENTS
+    )
+    arrays = {
+        "covariances": compute_covariances(epochs.get_data()),
+        # Fixed-width strings: object arrays would need pickle to be read back.
+        "labels": np.asarray(labels, dtype=str),
+        "subjects": np.full(len(labels), subject),
+        "sessions": np.asarray(metadata["session"].astype(str), dtype=str),
+        "runs": np.asarray(metadata["run"].astype(str), dtype=str),
+        "event_samples": np.asarray(epochs.events[:, 0], dtype=np.int64),
+    }
+    channel_names = list(epochs.ch_names)
+    del epochs
+    return arrays, channel_names
+
+
+def trial_count_text(arrays: dict) -> str:
+    """Number of trials of each session, run and class, for the log."""
+    parts = []
+    keys = zip(arrays["sessions"], arrays["runs"], arrays["labels"])
+    names, counts = np.unique(np.array(list(keys), dtype=str), axis=0, return_counts=True)
+    for (session, run, label), count in zip(names, counts):
+        parts.append(f"{session}/{run}/{label}={count}")
+    return " ".join(parts)
+
+
+def merge_blocks(blocks: list[dict], channel_lists: list[list], dataset_name: str) -> dict:
+    """One array per name, in the order of the blocks; every block must have the same channels."""
+    if not blocks:
+        raise ValueError("no subject to merge")
+    channel_names = channel_lists[0]
+    for block, channels in zip(blocks, channel_lists):
+        if list(channels) != list(channel_names):
+            subject = int(block["subjects"][0])
+            raise RuntimeError(f"subject {subject} has different channels")
+    merged = {name: np.concatenate([block[name] for block in blocks]) for name in ARRAY_NAMES}
+    merged["channel_names"] = np.asarray(channel_names, dtype=str)
+    merged["dataset"] = np.asarray(dataset_name, dtype=str)
+    return merged
+
+
+def write_arrays(path, arrays: dict) -> None:
+    """Write the arrays to ``path``. The file appears only when it is complete."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_name(f"{path.stem}.partial.npz")
+    np.savez(partial, **arrays)
+    partial.replace(path)
+
+
+def read_subject_file(path) -> tuple[dict, list]:
+    with np.load(path, allow_pickle=False) as archive:
+        arrays = {name: archive[name] for name in ARRAY_NAMES}
+        channel_names = [str(name) for name in archive["channel_names"]]
+    return arrays, channel_names
+
+
+def delete_raw_files(dataset, subject: int) -> None:
+    """Delete the raw files of one subject (the paths that MOABB gives for it)."""
+    for path in dataset.data_path(subject):
+        Path(path).unlink(missing_ok=True)
+        print(f"deleted {path}")
 
 
 def main(arguments=None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--dataset", default=datasets.DEFAULT_DATASET, choices=sorted(datasets.DATASETS))
+    parser.add_argument("--subjects", type=int, nargs="+", default=None,
+                        help="subjects to process (default: every subject of the dataset)")
     parser.add_argument("--download-only", action="store_true")
-    parser.add_argument("--output", default=DEFAULT_COVARIANCES)
+    parser.add_argument("--output", default=None,
+                        help="covariance file (default: the file of the dataset in SWEEP_DATA)")
+    parser.add_argument("--subject-directory", default=None,
+                        help="write one file per subject in this directory")
+    parser.add_argument("--delete-raw", action="store_true",
+                        help="delete the raw files of a subject after its file is written")
+    parser.add_argument("--merge-subject-files", default=None, metavar="DIRECTORY",
+                        help="concatenate the subject files of DIRECTORY into --output")
     options = parser.parse_args(arguments)
+    settings = datasets.settings(options.dataset)
+    subjects = settings.subjects if options.subjects is None else tuple(options.subjects)
+    output = options.output or datasets.default_covariance_path(options.dataset)
+
+    if options.merge_subject_files is not None:
+        blocks, channel_lists = [], []
+        for subject in subjects:
+            arrays, channel_names = read_subject_file(subject_file(options.merge_subject_files, subject))
+            blocks.append(arrays)
+            channel_lists.append(channel_names)
+        write_arrays(output, merge_blocks(blocks, channel_lists, options.dataset))
+        print(f"written {output} ({len(blocks)} subjects)")
+        return
 
     import mne
-    from moabb.datasets import BNCI2014_001
 
     mne.set_log_level("WARNING")
     warnings.filterwarnings("ignore", message="Montage name 'standard_1005'")
-    dataset = BNCI2014_001()
+    dataset = datasets.moabb_dataset(options.dataset)
     if options.download_only:
-        for subject in SUBJECTS:
+        for subject in subjects:
             dataset.data_path(subject)
             print(f"subject {subject} downloaded")
         return
 
-    from utilities.covariances import compute_covariances
-    from utilities.preprocessing import load_motor_imagery_epochs
+    blocks, channel_lists = [], []
+    for subject in subjects:
+        if options.subject_directory is not None:
+            path = subject_file(options.subject_directory, subject)
+            if path.exists():
+                print(f"{path} already exists, nothing to do")
+                continue
+        arrays, channel_names = subject_arrays(dataset, subject)
+        print(f"subject {subject}: {len(arrays['labels'])} trials, {len(channel_names)} channels; "
+              f"{trial_count_text(arrays)}")
+        if options.subject_directory is None:
+            blocks.append(arrays)
+            channel_lists.append(channel_names)
+            continue
+        write_arrays(path, {**arrays, "channel_names": np.asarray(channel_names, dtype=str)})
+        print(f"written {path}")
+        if options.delete_raw:
+            delete_raw_files(dataset, subject)
 
-    blocks = {"covariances": [], "labels": [], "subjects": [], "sessions": [], "runs": []}
-    channel_names = None
-    for subject in SUBJECTS:
-        epochs, labels, metadata = load_motor_imagery_epochs(
-            dataset, subjects=[subject], filters=[FILTER_BAND], events=EVENTS
-        )
-        if channel_names is None:
-            channel_names = list(epochs.ch_names)
-        elif list(epochs.ch_names) != channel_names:
-            raise RuntimeError(f"subject {subject} has different channels")
-        blocks["covariances"].append(compute_covariances(epochs.get_data()))
-        # Fixed-width strings: object arrays would need pickle to be read back.
-        blocks["labels"].append(np.asarray(labels, dtype=str))
-        blocks["subjects"].append(np.full(len(labels), subject))
-        blocks["sessions"].append(np.asarray(metadata["session"].astype(str), dtype=str))
-        blocks["runs"].append(np.asarray(metadata["run"].astype(str), dtype=str))
-        print(f"subject {subject}: {len(labels)} trials")
-        del epochs
-
-    output = Path(options.output)
-    output.parent.mkdir(parents=True, exist_ok=True)
-    np.savez(
-        output,
-        channel_names=np.asarray(channel_names, dtype=str),
-        **{name: np.concatenate(values) for name, values in blocks.items()},
-    )
-    print(f"written {output}")
+    if options.subject_directory is None:
+        write_arrays(output, merge_blocks(blocks, channel_lists, options.dataset))
+        print(f"written {output}")
 
 
 if __name__ == "__main__":
