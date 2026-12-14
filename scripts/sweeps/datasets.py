@@ -26,6 +26,18 @@ preparation stops. For subjects 12 and 48, its smallest eigenvalue is
 positive only through rounding (6e-16 and 2e-9 µV², against at least 0.03
 for the other trials and 0.015 for BNCI2014_001), so these subjects are
 excluded by the same rule.
+
+Cho2017 (batch 12). 52 subjects, 64 EEG electrodes (Biosemi), one session
+(``0``) of one run (``0``): 100 or 120 trials per class. MOABB gives the
+electrodes names of the 10-10 system in a fixed order (the original files
+have no names), so the electrode names need no mapping. One session means
+that only the within-subject jobs (80/20 splits) can run on it, not the
+causal alignment. The exclusion rule of Lee2019_MI (a flat electrode in at
+least one trial) is applied before any result; `CHO2017_EXCLUDED` gives the
+subjects that it excludes. MOABB 0.4 removed subjects 32, 46 and 49 from
+its subject list without a reason in its code; MOABB 1.4 and later (the
+project uses 1.7.2) keep all 52 subjects, and the sweeps apply only the
+rule above (see results/sweeps/README.md, section 22).
 """
 
 from __future__ import annotations
@@ -42,6 +54,9 @@ DEFAULT_DATA_DIRECTORY = "sweep-data"
 # above 1 µV² in the trials of BNCI2014_001 and Lee2019_MI).
 FLAT_VARIANCE = 1e-6
 LEE2019_MI_EXCLUSION = "at least one trial has a flat electrode (see results/sweeps/README.md, section 21)"
+CHO2017_EXCLUSION = "at least one trial has a flat electrode (see results/sweeps/README.md, section 22)"
+# Subjects of Cho2017 excluded by the rule above (filled from the preparation log of batch 12).
+CHO2017_EXCLUDED = ()
 
 
 @dataclass(frozen=True)
@@ -50,14 +65,17 @@ class DatasetSettings:
 
     ``excluded_subjects`` maps a subject of ``all_subjects`` to the reason of
     its exclusion. The task grids use ``subjects``, the other subjects.
+    ``sessions`` has one name per session; the causal alignment needs two.
+    ``file_prefix`` starts the names of the merged tables of the dataset.
     """
 
     name: str
     all_subjects: tuple[int, ...]
-    sessions: tuple[str, str]
+    sessions: tuple[str, ...]
     covariance_file: str
     moabb_options: dict = field(default_factory=dict)
     excluded_subjects: dict = field(default_factory=dict)
+    file_prefix: str = ""
 
     @property
     def subjects(self) -> tuple[int, ...]:
@@ -79,6 +97,15 @@ DATASETS = {
         covariance_file="lee2019-mi-covariances.npz",
         moabb_options={"test_run": True},
         excluded_subjects={subject: LEE2019_MI_EXCLUSION for subject in (12, 27, 30, 48, 50, 51)},
+        file_prefix="lee2019_mi",
+    ),
+    "Cho2017": DatasetSettings(
+        name="Cho2017",
+        all_subjects=tuple(range(1, 53)),
+        sessions=("0",),
+        covariance_file="cho2017-covariances.npz",
+        excluded_subjects={subject: CHO2017_EXCLUSION for subject in CHO2017_EXCLUDED},
+        file_prefix="cho2017",
     ),
 }
 
