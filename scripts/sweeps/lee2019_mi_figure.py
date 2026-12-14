@@ -133,7 +133,9 @@ def draw_figure(bnci_subjects: pd.DataFrame, lee_subjects: pd.DataFrame, compari
     grid = figure.add_gridspec(2, 2, height_ratios=[4, 3])
     top = figure.add_subplot(grid[0, :])
     draw_accuracy_panel(top, subject_accuracies(bnci_subjects, lee_subjects))
-    bottom_axes = [figure.add_subplot(grid[1, 0]), figure.add_subplot(grid[1, 1])]
+    bottom_left = figure.add_subplot(grid[1, 0])
+    bottom_right = figure.add_subplot(grid[1, 1], sharex=bottom_left)
+    bottom_axes = [bottom_left, bottom_right]
     for axis, (classifier, classifier_title) in zip(bottom_axes, CLASSIFIERS):
         draw_difference_panel(axis, comparisons, classifier, classifier_title)
     bottom_axes[1].tick_params(labelleft=False)
