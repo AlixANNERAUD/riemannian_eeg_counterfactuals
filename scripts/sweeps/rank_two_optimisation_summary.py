@@ -138,7 +138,8 @@ def summarise(group: pd.DataFrame, model: str) -> list[dict]:
         "check_margin_min": float(flipped["check_margin"].astype(float).min()),
     }
     for threshold in GAIN_THRESHOLDS:
-        label = f"{int(round(100 * threshold))}_percent"
+        percent = int(round(100 * threshold))
+        label = f"{percent}_percent"
         row[f"gain_over_rank_two_above_{label}_share"] = float((to_start < 1 - threshold).mean())
     for reason in STOP_REASONS:
         row[f"stop_{reason}_share"] = float((group["optimised_stop_reason"] == reason).mean())

@@ -61,7 +61,8 @@ def draw_model(axis, trials: pd.DataFrame, title: str) -> None:
         low, first, median, third, high = (quantile(values, fraction) for fraction in QUANTILES)
         infinite = int(np.isinf(values).sum())
         zero = int((values == 0).sum())
-        axis.plot([low, high], [position, position], color=colour, linewidth=2, solid_capstyle="round", zorder=2)
+        axis.plot([low, high], [position, position], color=colour, linewidth=2,
+                  solid_capstyle="round", zorder=2)
         axis.barh(position, third - first, left=first, height=0.5, color=colour, alpha=0.35,
                   edgecolor=colour, linewidth=1.5, zorder=3)
         axis.plot([median, median], [position - 0.25, position + 0.25], color=colour, linewidth=3, zorder=4)
@@ -103,10 +104,11 @@ def make_figure(tables: dict, output: Path) -> None:
         draw_model(axis, tables[model], title)
     figure.suptitle("Contrefactuel de rang 2 optimisé contre rang 1 optimisé (9 sujets, même budget)",
                     color=TEXT, fontsize=14, y=1.02)
-    note = ("Boîte : premier et troisième quartiles ; trait épais : médiane (valeur écrite) ; moustaches : "
-            "quantiles 5 % et 95 %. Pointillés : le rang 1 optimisé.\nRang 1 optimisé : lot 2 (MDM : marge "
-            "minimale 0 ; SPDNet : départ à l'axe du gradient). Un échec compte comme une distance infinie : "
-            "« infini » = la direction échoue, « 0 » = seul le rang 1 optimisé échoue.")
+    note = ("Boîte : premier et troisième quartiles ; trait épais : médiane (valeur écrite) ; "
+            "moustaches : quantiles 5 % et 95 %. Pointillés : le rang 1 optimisé.\n"
+            "Rang 1 optimisé : lot 2 (MDM : marge minimale 0 ; SPDNet : départ à l'axe du gradient). "
+            "Un échec compte comme une distance infinie : « infini » = la direction échoue, "
+            "« 0 » = seul le rang 1 optimisé échoue.")
     figure.text(0.01, -0.02, note, color=SECONDARY, fontsize=9, ha="left", va="top")
     figure.tight_layout()
     output.parent.mkdir(parents=True, exist_ok=True)
