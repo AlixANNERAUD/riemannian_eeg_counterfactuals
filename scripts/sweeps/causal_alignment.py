@@ -30,8 +30,8 @@ Same sources, models, seeds and settings as job 10. One task trains five
 pairs of models (SPDNet and MDM) for one left-out subject and one network
 seed. The Lee2019_MI job (batch 11) has the model as a task parameter
 (``model_training``): one task trains one pair of models. The "8 training
-subjects" below are then the 53 other subjects, and the first session has
-200 trials:
+subjects" below are then the 47 other subjects of the task grid, and the
+first session has 200 trials:
 
 - ``raw``: the 8 training subjects without alignment (job 4);
 - ``recentred``: each training subject whitened by its own Riemannian mean

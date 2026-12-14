@@ -154,7 +154,7 @@ JOBS = {
     },
     # Batch 11: replication on Lee2019_MI. Same protocols as jobs 2 and 19. The
     # causal alignment task trains one model only (``model_training``), so that
-    # each task of 53 training subjects stays under the time limit of a job.
+    # each task of 47 training subjects stays under the time limit of a job.
     "lee2019-mi-spdnet-cross-validation": {
         "module": "scripts.sweeps.spdnet_cross_validation",
         "dataset": "Lee2019_MI",
