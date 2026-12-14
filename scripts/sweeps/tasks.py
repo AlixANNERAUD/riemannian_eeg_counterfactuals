@@ -124,6 +124,11 @@ JOBS = {
         "module": "scripts.sweeps.causal_alignment",
         "parameters": {"test_subject": SUBJECTS, "network_seed": (42, 0, 1)},
     },
+    # Batch 9: batch 7 and the sliding windows, same grid.
+    "causal-alignment-window": {
+        "module": "scripts.sweeps.causal_alignment_window",
+        "parameters": {"test_subject": SUBJECTS, "network_seed": (42, 0, 1)},
+    },
 }
 
 _FILE_NAME_LABELS = {
