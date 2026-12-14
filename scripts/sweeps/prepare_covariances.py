@@ -78,7 +78,8 @@ def trial_count_text(arrays: dict) -> str:
     """Number of trials of each session, run and class, for the log."""
     parts = []
     keys = zip(arrays["sessions"], arrays["runs"], arrays["labels"])
-    names, counts = np.unique(np.array(list(keys), dtype=str), axis=0, return_counts=True)
+    key_array = np.array(list(keys), dtype=str)
+    names, counts = np.unique(key_array, axis=0, return_counts=True)
     for (session, run, label), count in zip(names, counts):
         parts.append(f"{session}/{run}/{label}={count}")
     return " ".join(parts)
@@ -174,7 +175,8 @@ def main(arguments=None) -> None:
         trial_count = len(arrays["labels"])
         channel_count = len(channel_names)
         counts = trial_count_text(arrays)
-        flat_trials = int(datasets.flat_electrode_trials(arrays["covariances"]).sum())
+        flat_mask = datasets.flat_electrode_trials(arrays["covariances"])
+        flat_trials = int(flat_mask.sum())
         print(f"subject {subject}: {trial_count} trials, {channel_count} channels, "
               f"{flat_trials} trials with a flat electrode; {counts}")
         if options.subject_directory is None:

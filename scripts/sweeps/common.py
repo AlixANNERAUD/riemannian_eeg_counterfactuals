@@ -77,7 +77,8 @@ def parse_task_arguments(job: str, description: str, arguments=None) -> tuple[ar
     parser.add_argument("--force", action="store_true", help="recompute a task that already has a result")
     options = parser.parse_args(arguments)
     module = tasks.JOBS[job]["module"]
-    if options.job != job and tasks.JOBS.get(options.job, {}).get("module") != module:
+    requested_job = tasks.JOBS.get(options.job, {})
+    if options.job != job and requested_job.get("module") != module:
         raise ValueError(f"job {options.job!r} does not use the module {module}")
     options.dataset = tasks.job_dataset(options.job)
     if options.covariances is None:
