@@ -99,6 +99,34 @@
     "tasks": 27,
     "tasks_with_result": 27
   },
+  "lee2019-mi-causal-alignment": {
+    "commits": {
+      "86f21a3093b2ad40478764d49bc60ee15d5075e5": 1180800
+    },
+    "outputs": [
+      "lee2019_mi_causal_alignment_comparisons.csv",
+      "lee2019_mi_causal_alignment_runs.csv.gz",
+      "lee2019_mi_causal_alignment_summary.csv",
+      "lee2019_mi_causal_alignment_trial_bins.csv",
+      "lee2019_mi_causal_alignment_trials.csv.gz"
+    ],
+    "rows": 1180800,
+    "tasks": 720,
+    "tasks_with_result": 720
+  },
+  "lee2019-mi-spdnet-cross-validation": {
+    "commits": {
+      "86f21a3093b2ad40478764d49bc60ee15d5075e5": 720
+    },
+    "outputs": [
+      "lee2019_mi_spdnet_cross_validation_folds.csv",
+      "lee2019_mi_spdnet_cross_validation_subjects.csv",
+      "lee2019_mi_spdnet_cross_validation_summary.csv"
+    ],
+    "rows": 720,
+    "tasks": 720,
+    "tasks_with_result": 720
+  },
   "mdm-directions": {
     "commits": {
       "not recorded": 3830

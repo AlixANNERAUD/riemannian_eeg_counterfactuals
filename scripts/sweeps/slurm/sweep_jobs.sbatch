@@ -56,7 +56,7 @@ if [ "${#lines[@]}" -gt 0 ]; then
     printf '%s\n' "${lines[@]}" | xargs -r -P "$SLURM_NTASKS" -L 1 bash -c '
         srun --exact --nodes=1 --ntasks=1 --cpus-per-task="$SLURM_CPUS_PER_TASK" \
             --output="$SWEEP_LOGS/$1/task-$2.log" \
-            "$SWEEP_PYTHON" -m "$0" --task-index "$2"' || status=$?
+            "$SWEEP_PYTHON" -m "$0" --job "$1" --task-index "$2"' || status=$?
 fi
 
 for job in "$@"; do

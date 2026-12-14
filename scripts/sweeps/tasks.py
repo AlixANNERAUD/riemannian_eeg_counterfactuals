@@ -11,6 +11,7 @@ Command-line use (inside the repository root)::
     python -m scripts.sweeps.tasks pending mdm-directions --results-directory RESULTS
     python -m scripts.sweeps.tasks describe mdm-directions
     python -m scripts.sweeps.tasks module mdm-directions
+    python -m scripts.sweeps.tasks dataset lee2019-mi-causal-alignment
 """
 
 from __future__ import annotations
@@ -20,8 +21,16 @@ import itertools
 import os
 from pathlib import Path
 
-SUBJECTS = tuple(range(1, 10))
+from scripts.sweeps import datasets
 
+SUBJECTS = datasets.settings(datasets.DEFAULT_DATASET).subjects
+LEE2019_MI_SUBJECTS = datasets.settings("Lee2019_MI").subjects
+CAUSAL_ALIGNMENT_MODELS = ("raw", "recentred", "rotated", "within", "within_recentred")
+
+# A job without a "dataset" key uses BNCI2014_001. A job of another dataset
+# reuses the module of a BNCI2014_001 job; its task gets the job name with
+# ``--job`` (see `scripts.sweeps.common.parse_task_arguments`).
+#
 # The notebooks use the network seed 42 (`SEED` in notebooks 06 and 07). Each
 # list starts with it, so the first seed reproduces the notebooks.
 JOBS = {
@@ -143,6 +152,20 @@ JOBS = {
         "module": "scripts.sweeps.spdnet_rank_two_optimisation",
         "parameters": {"subject": SUBJECTS, "split_seed": tuple(range(5)), "network_seed": (42, 0, 1)},
     },
+    # Batch 11: replication on Lee2019_MI. Same protocols as jobs 2 and 19. The
+    # causal alignment task trains one model only (``model_training``), so that
+    # each task of 47 training subjects stays under the time limit of a job.
+    "lee2019-mi-spdnet-cross-validation": {
+        "module": "scripts.sweeps.spdnet_cross_validation",
+        "dataset": "Lee2019_MI",
+        "parameters": {"subject": LEE2019_MI_SUBJECTS, "fold": (0, 1, 2), "network_seed": (42, 0, 1, 2, 3)},
+    },
+    "lee2019-mi-causal-alignment": {
+        "module": "scripts.sweeps.causal_alignment",
+        "dataset": "Lee2019_MI",
+        "parameters": {"model_training": CAUSAL_ALIGNMENT_MODELS, "test_subject": LEE2019_MI_SUBJECTS,
+                       "network_seed": (42, 0, 1)},
+    },
 }
 
 _FILE_NAME_LABELS = {
@@ -153,6 +176,7 @@ _FILE_NAME_LABELS = {
     "network_seed": "network-seed",
     "minimum_margin": "minimum-margin",
     "budget_multiplier": "budget-multiplier",
+    "model_training": "model",
 }
 
 
@@ -160,6 +184,11 @@ def _job(job: str) -> dict:
     if job not in JOBS:
         raise ValueError(f"unknown job {job!r}; expected one of {sorted(JOBS)}")
     return JOBS[job]
+
+
+def job_dataset(job: str) -> str:
+    """MOABB dataset of a job (BNCI2014_001 when the job does not name one)."""
+    return _job(job).get("dataset", datasets.DEFAULT_DATASET)
 
 
 def task_count(job: str) -> int:
@@ -197,7 +226,9 @@ def result_file_name(job: str, parameters: dict) -> str:
 
 
 def _format_value(value) -> str:
-    """Integers on two digits (``03``), other numbers in the shortest form (``0.05``)."""
+    """Integers on two digits (``03``), other numbers in the shortest form (``0.05``), text with hyphens."""
+    if isinstance(value, str):
+        return value.replace("_", "-")
     if isinstance(value, int) and not isinstance(value, bool):
         return f"{value:02d}"
     return f"{value:g}"
@@ -228,7 +259,7 @@ def resolve_task_index(argument: int | None) -> int:
 
 def main(arguments=None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("action", choices=("count", "pending", "describe", "module"))
+    parser.add_argument("action", choices=("count", "pending", "describe", "module", "dataset"))
     parser.add_argument("job", choices=sorted(JOBS))
     parser.add_argument("--results-directory", default="sweep-results")
     options = parser.parse_args(arguments)
@@ -239,6 +270,8 @@ def main(arguments=None) -> None:
             print(index)
     elif options.action == "module":
         print(_job(options.job)["module"])
+    elif options.action == "dataset":
+        print(job_dataset(options.job))
     else:
         for index, parameters in enumerate(all_tasks(options.job)):
             print(index, parameters)

@@ -20,6 +20,7 @@ Deux classifieurs sont expliqués : le **MDM** (distance minimale aux centres de
 | Élément | Choix |
 |---|---|
 | Jeu de données | BNCI2014_001 (MOABB), 9 sujets, 2 sessions |
+| Second jeu de données (8.21 seulement) | Lee2019_MI (MOABB), 48 sujets sur 54, 2 sessions, 62 électrodes, 200 essais par session |
 | Classes | main gauche, main droite |
 | Signal | 22 électrodes, 4 s par essai, filtre 7-35 Hz |
 | Essais | 288 par sujet (144 par session), classes équilibrées |
@@ -627,6 +628,55 @@ Variation entre les essais 81-112 et les essais 113-144 (32 essais chacun), en p
 
 **Ce qui n'est pas montré** : laquelle des deux causes domine. Aucune des comparaisons principales ne survit à la correction de Holm, et 9 sujets avec 64 essais évalués chacun (32 par moitié) donnent des intervalles larges : les 6 écarts du bloc 41-80 avec la fenêtre vont de −2,1 à −0,2 point, aucun intervalle n'exclut 0 et les bornes basses vont de −5,1 à −1,8 points. Que le bloc 41-80 et le bloc 1-40 se comparent à distance égale : le bloc 41-80 est aussi plus proche des essais évalués, donc l'écart entre ces deux blocs ne sépare pas l'échauffement de la dérive. C'est la comparaison avec la fenêtre, qui est toujours récente, qui pourrait les séparer ; ici elle ne le fait pas. Elle suppose aussi que la fenêtre n'a pas d'autre avantage sur un bloc fixe (par exemple par sa puissance d'étirement ou par des effets au niveau des runs). Qu'un bloc fixe perde en précision avec la distance : la variation de l'écart avec la fenêtre n'a pas de signe commun, et un seul intervalle sur 12 exclut 0 sans correction. Que la dérive est absente : selon le couple, une perte du bloc 41-80 par rapport à la fenêtre allant jusqu'à 1,8 à 5,1 points est dans les intervalles. Un seul bloc a été pris plus tard (essais 41 à 80, sur 3 modèles et 2 classifieurs). Les classes sont équilibrées et mélangées, comme en 8.18. Pour le MDM, les 3 graines donnent les mêmes prédictions.
 
+### 8.21 Réplication sur un second jeu de données, Lee2019_MI (onzième lot)
+
+Question : la précision intra-sujet (8.2) et l'alignement causal entre sujets (8.18) tiennent-ils sur un autre jeu de données, avec plus de sujets ? En 8.18, avec 9 sujets, une perte de 2 points ne pouvait pas être exclue. Ici, la question est posée avec une marge : l'alignement incrémental perd-il **moins de 1 point** de précision équilibrée par rapport à l'alignement hors ligne ? BNCI2014_001 reste le jeu de données principal, et ses tables ne changent pas. Les contrefactuels ne sont pas calculés sur Lee2019_MI. Détail : section 21 de `results/sweeps/README.md`, figure `figures/29-replication-lee2019-mi.png`.
+
+Jeu de données : Lee2019_MI (OpenBMI) : 54 sujets, 62 électrodes, deux sessions enregistrées des jours différents, main gauche contre main droite. Chaque session a un run hors ligne puis un run en ligne avec retour visuel, 100 essais chacun ; les deux runs ont les étiquettes, donc 200 essais par session. Même prétraitement que BNCI2014_001 (bande 7-35 Hz, fenêtre de l'essai donnée par MOABB pour le jeu de données, ici de 0 à 4 s après l'indice, covariance de chaque essai, 62 × 62), sans sélection d'électrodes.
+
+**Sujets exclus** : 6 sur 54 (12, 27, 30, 48, 50, 51). Au moins un de leurs essais a une électrode plate (signal nul), et la covariance de cet essai est de rang 61 : non définie positive pour 27, 30, 50 et 51 (la préparation s'arrête), définie positive par un arrondi seulement pour 12 et 48 (plus petite valeur propre 6·10⁻¹⁶ et 2·10⁻⁹ µV², contre au moins 0,03 pour les autres sujets). La règle a d'abord exclu les 4 sujets dont la préparation s'arrête, puis a été étendue à toute électrode plate (sujets 12 et 48) ; les deux étapes précèdent tout résultat de précision. Les 48 autres sujets n'ont aucun essai avec une électrode plate.
+
+Méthode : même code que 8.2 et 8.18, avec le jeu de données en paramètre. Validation croisée à 3 plis par sujet (les deux sessions mélangées, 400 essais), 5 graines. Alignement causal : chaque sujet laissé de côté, 3 graines ; les modèles entre sujets apprennent sur les 47 autres sujets, les modèles par sujet sur les 200 essais de la session 1 ; la session 2 (200 essais) est la session de test, dans l'ordre d'enregistrement (vérifié avec les instants des événements). Écarts appariés sur les sujets (chaque sujet : moyenne des graines), intervalle à 95 % (loi de Student, 47 degrés de liberté). Test de non-infériorité : test t apparié unilatéral de l'hypothèse « écart ≤ −1 point », correction de Holm sur les 6 comparaisons incrémental − hors ligne ; la perte est montrée inférieure à 1 point si la valeur p corrigée est sous 0,025 (le niveau de la borne basse d'un intervalle bilatéral à 95 %).
+
+**Précision intra-sujet** (validation croisée à 3 plis, moyenne des sujets ; SPDNet : moyenne des 5 graines de chaque sujet) :
+
+| | BNCI2014_001 (9 sujets) | Lee2019_MI (48 sujets) |
+|---|---|---|
+| MDM | 74,0 % | 57,4 % (médiane 53,3 %, de 46,3 à 94,2 %) |
+| SPDNet | 79,7 % | 75,7 % (médiane 72,8 %, de 56,9 à 98,5 %) |
+| SPDNet − MDM, écart apparié | +5,7 points | +18,3 points [+15,7 ; +20,9] |
+
+- Le SPDNet fait mieux que le MDM sur **chacun des 48 sujets** (moyenne des graines). Graine par graine, il fait au moins aussi bien sur les 5 graines pour 47 sujets, sur 3 graines pour le sujet 54.
+- La validation croisée mélange les deux sessions. Elle est donc plus favorable qu'un apprentissage sur la session 1 et un test sur la session 2 (colonne « Session 1 seulement » du tableau suivant, ligne « par sujet »).
+- Le MDM est proche du hasard pour beaucoup de sujets : 26 sujets sur 48 sont sous 55 %. L'écart avec le SPDNet est bien plus grand que sur BNCI2014_001. La cause (62 électrodes sans sélection, sujets avec une imagerie motrice faible ou autre) n'est pas testée.
+
+**Alignement causal** : précision équilibrée sur les 200 essais de la session 2, moyenne des 48 sujets (SPDNet / MDM) :
+
+| Modèle | Hors ligne (toute la session 2) | Session 1 seulement | Incrémental |
+|---|---|---|---|
+| Entre sujets, recentré | 77,1 / 66,5 | 69,1 / 60,4 | 76,4 / 66,5 |
+| Entre sujets, Procrustes | 65,9 / 67,3 | 59,8 / 59,6 | 65,7 / 67,1 |
+| Par sujet, recentré | 74,4 / 65,3 | 67,5 / 60,1 | 74,4 / 65,0 |
+
+Écart apparié incrémental − hors ligne, en points : moyenne ± erreur type, intervalle à 95 % entre crochets, valeur p de non-infériorité (marge 1 point) corrigée par Holm :
+
+| Modèle | SPDNet, Lee2019_MI | MDM, Lee2019_MI | SPDNet, BNCI2014_001 | MDM, BNCI2014_001 |
+|---|---|---|---|---|
+| Entre sujets, recentré | −0,65 ± 0,19 [−1,03 ; −0,26], p = 0,035 | −0,04 ± 0,42 [−0,89 ; +0,81], p = 0,032 | +0,39 ± 0,46 [−0,68 ; +1,45], p = 0,052 | −0,46 ± 0,65 [−1,97 ; +1,05], p = 0,44 |
+| Entre sujets, Procrustes | −0,17 ± 0,25 [−0,67 ; +0,32], p = 0,004 | −0,20 ± 0,29 [−0,79 ; +0,39], p = 0,018 | +0,10 ± 0,45 [−0,93 ; +1,13], p = 0,097 | +0,08 ± 0,44 [−0,94 ; +1,09], p = 0,097 |
+| Par sujet, recentré | +0,05 ± 0,18 [−0,32 ; +0,41], p = 0,000002 | −0,22 ± 0,33 [−0,88 ; +0,44], p = 0,032 | −0,44 ± 0,41 [−1,38 ; +0,50], p = 0,31 | −0,62 ± 0,64 [−2,09 ; +0,86], p = 0,44 |
+
+- **Sans correction**, sur Lee2019_MI, la borne basse de l'intervalle à 95 % est au-dessus de −1 point pour 5 comparaisons sur 6 (de −0,89 à −0,32). Pour le SPDNet recentré entre sujets, elle vaut −1,03.
+- **Avec la correction de Holm**, la perte est montrée inférieure à 1 point pour 3 comparaisons sur 6 : Procrustes (SPDNet et MDM) et par sujet recentré (SPDNet). Pour les 3 autres, la valeur p corrigée vaut 0,032 à 0,035, au-dessus de 0,025. Au seuil unilatéral usuel de 0,05, les 6 couples seraient non inférieurs ; le seuil de 0,025 a été choisi avec le test, pour s'accorder avec l'intervalle à 95 %. Deux des 3 couples non inférieurs sont les modèles Procrustes, dont le SPDNet est 10,7 points sous le SPDNet recentré : leur non-infériorité dit peu de chose sur un système utile.
+- Une seule perte se distingue de 0 : le SPDNet recentré entre sujets, −0,65 point (valeur p bilatérale corrigée 0,009 ; 30 sujets en dessous de 0, 17 au-dessus). Une partie vient des premiers essais : sur les essais 1 à 10, il classe bien 68,9 % des essais avec l'alignement incrémental et 74,4 % hors ligne ; sur les essais 41 à 200, 76,7 % et 77,1 %.
+- Sur BNCI2014_001, avec 9 sujets, aucune comparaison ne montre une perte inférieure à 1 point (valeurs p corrigées de 0,052 à 0,44), comme en 8.18.
+- Les autres résultats de 8.18 se retrouvent (valeurs p corrigées sous 0,001) : le recentrage incrémental apporte +5,4 points [+3,8 ; +6,9] (SPDNet) et +6,8 [+4,6 ; +9,0] (MDM) par rapport à l'absence d'alignement (+6,0 et +6,8 hors ligne), et l'alignement incrémental fait mieux que l'alignement sur la session 1 seule (+5,9 à +7,5 points).
+- **La rotation de Procrustes ne se réplique pas pour le SPDNet** : −10,7 points par rapport au SPDNet recentré [−13,6 ; −7,9], 44 sujets sur 48 en dessous ; pour le MDM, pas d'écart (+0,6 [−2,0 ; +3,2]). Sur BNCI2014_001 (9 sujets), la rotation apportait en moyenne +5,2 points au SPDNet (intervalle [−1,6 ; +12,0], valeur p corrigée 0,62) et +7,3 points au MDM ([+1,1 ; +13,6], valeur p corrigée 0,36). La cause n'est pas testée : la rotation est estimée sur les moyennes de classe de 200 essais en dimension 62, et son optimisation sur la grassmannienne signale « Convergence not reached » dans chaque tâche `rotated` (aussi sur BNCI2014_001).
+
+**Ce qui est montré** : sur Lee2019_MI (48 sujets), le SPDNet fait mieux que le MDM sur chaque sujet en validation croisée par sujet. L'alignement incrémental, sans étiquette et sans essai futur, reste proche de l'alignement hors ligne : les 6 écarts moyens vont de −0,65 à +0,05 point. Sans correction, 5 intervalles sur 6 excluent une perte de 1 point ; avec la correction de Holm, 3 sur 6, dont 2 pour les modèles Procrustes, qui classent mal avec le SPDNet. Le gain du recentrage entre sujets se retrouve.
+
+**Ce qui n'est pas montré** : une perte inférieure à 1 point pour les 6 couples (modèle, classifieur) après correction : pour le SPDNet recentré entre sujets, la perte moyenne de 0,65 point se distingue de 0 et la borne basse est à −1,03 ; pour le MDM recentré entre sujets et le MDM par sujet, la valeur p corrigée est 0,032. Le rôle du changement de conditions dans la session 2 : elle a un run hors ligne puis un run en ligne avec retour visuel, et les résultats ne sont pas séparés par run. La cause du mauvais score du SPDNet avec la rotation de Procrustes, et de la faiblesse du MDM. Le résultat avec les 6 sujets exclus. Le test de non-infériorité et son seuil de 0,025 ont été ajoutés au code de fusion pendant le calcul, avant la lecture des résultats ; la marge de 1 point vient de la question posée avant le calcul. Au seuil de 0,05, la conclusion passerait à 6 couples sur 6 : elle dépend du seuil. Les contrefactuels sur Lee2019_MI (lot suivant).
+
 ## 9. Ce qui est montré et ce qui ne l'est pas
 
 **Montré** :
@@ -636,8 +686,9 @@ Variation entre les essais 81-112 et les essais 113-144 (32 essais chacun), en p
 - le SPDNet classe au moins aussi bien que le MDM sur chacun des 9 sujets, en moyenne sur 5 graines ;
 - l'axe du MDM est presque dans le plan des deux axes les plus forts du gradient du SPDNet, et c'est l'axe de même signe qui lui ressemble (99,75 %) ;
 - un contrefactuel de rang 2 fait basculer le SPDNet à environ 0,74 fois et le MDM à environ 0,79 fois la distance du meilleur rang 1 trouvé ; optimiser le plan de rang 2 ne gagne presque rien sur le plan des deux axes les plus forts du gradient (8.19) ;
-- entre sujets, recentrer chaque sujet aide (+6,3 points pour le SPDNet, +12,5 pour le MDM, sur des sujets de test équilibrés), et la rotation de l'analyse de Procrustes ajoute 5 à 7 points. Ces chiffres utilisent la moyenne de toute la session de test. Une moyenne incrémentale, qui ne regarde pas les essais futurs, donne une précision que 9 sujets ne permettent pas de distinguer de la version hors ligne, mais une perte de 2 points ne peut pas être exclue (8.18) ;
+- entre sujets, recentrer chaque sujet aide (+6,3 points pour le SPDNet, +12,5 pour le MDM, sur des sujets de test équilibrés), et la rotation de l'analyse de Procrustes ajoute 5 à 7 points en moyenne sur BNCI2014_001 (intervalles larges, valeurs p corrigées 0,62 et 0,36 en 8.21 ; ne se réplique pas pour le SPDNet sur Lee2019_MI, 8.21). Ces chiffres utilisent la moyenne de toute la session de test. Une moyenne incrémentale, qui ne regarde pas les essais futurs, donne une précision que 9 sujets ne permettent pas de distinguer de la version hors ligne, mais une perte de 2 points ne peut pas être exclue (8.18) ;
 - recentrer sur la moyenne du jeu de test, sans étiquettes, force des prédictions équilibrées : sur un jeu déséquilibré, la précision baisse (8.8).
+- sur un second jeu de données (Lee2019_MI, 48 sujets), le SPDNet fait mieux que le MDM sur chaque sujet, et l'alignement incrémental reste proche de l'alignement hors ligne (écarts moyens de −0,65 à +0,05 point) ; avec la correction de Holm, une perte inférieure à 1 point est montrée pour 3 couples (modèle, classifieur) sur 6, dont 2 pour les modèles Procrustes qui classent mal avec le SPDNet ; au seuil unilatéral de 0,05 au lieu de 0,025, ce serait 6 sur 6 (8.21).
 - le MDM d'Océane et le nôtre donnent les mêmes prédictions sur les 90 couples (sujet, tirage) ; le protocole de Dimitri (même réseau d'un pli à l'autre, meilleure époque du pli de test) gonfle la précision de 9,6 points (8.16).
 - le long d'un rayon de rang 1, la marge du MDM tend vers une limite calculable, et la meilleure limite possible est la distance de Thompson entre les deux centres (8.12).
 - une seule composante de rang 1 suffit à faire basculer presque tous les essais dans le budget, mais elle coûte 1,7 à 1,9 fois la distance d'un contrefactuel de rang plein, et il en faut 5 à 6 pour s'en approcher à 10 % (8.15).
@@ -652,6 +703,7 @@ Variation entre les essais 81-112 et les essais 113-144 (32 essais chacun), en p
 - un budget justifié pour le SPDNet, qui n'a pas de centres de classe ;
 - qu'un modèle appris sur d'autres sujets fasse mieux qu'un modèle appris sur le sujet lui-même, à alignement égal (8.9) ;
 - que l'avantage d'une fenêtre récente sur un bloc fixe vienne d'une dérive de la session plutôt que d'un échauffement du sujet : un bloc pris plus tard donne un résultat entre les deux et aucune comparaison ne résiste à la correction de Holm (8.20) ;
+- que la rotation de Procrustes aide sur un autre jeu de données : sur Lee2019_MI, elle fait perdre 10,7 points au SPDNet, et pour le MDM l'écart ne se distingue pas de 0 (+0,6 [−2,0 ; +3,2]) (8.21) ;
 - qu'aucun rayon de rang 1 n'atteigne κ = 0,25 pour les sujets 2 et 5 à une distance finie : c'est prouvé pour la limite et pour l'axe du gradient, pas pour tous les axes (8.12).
 
 ## 10. Travaux en cours
