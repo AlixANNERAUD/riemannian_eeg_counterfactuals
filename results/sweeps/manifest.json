@@ -47,6 +47,40 @@
     "tasks": 27,
     "tasks_with_result": 27
   },
+  "cho2017-mdm-electrode-maps": {
+    "commits": {
+      "2941e163037d120eb6352ae2b3bb8dd61377fef3": 37512
+    },
+    "outputs": [
+      "cho2017_mdm_electrode_maps_electrodes.csv",
+      "cho2017_mdm_electrode_maps_summary.csv",
+      "cho2017_mdm_electrode_maps_trials.csv.gz",
+      "cho2017_mdm_pattern_agreement.csv",
+      "cho2017_mdm_pattern_maps.csv"
+    ],
+    "rows": 37512,
+    "tasks": 520,
+    "tasks_with_result": 520
+  },
+  "cho2017-spdnet-electrode-maps": {
+    "commits": {
+      "2941e163037d120eb6352ae2b3bb8dd61377fef3": 42222
+    },
+    "outputs": [
+      "cho2017_spdnet_electrode_maps_electrodes.csv",
+      "cho2017_spdnet_electrode_maps_summary.csv",
+      "cho2017_spdnet_electrode_maps_trials.csv.gz",
+      "cho2017_spdnet_pattern_agreement.csv",
+      "cho2017_spdnet_pattern_maps.csv",
+      "replication_electrode_maps_comparisons.csv",
+      "replication_electrode_maps_subjects.csv",
+      "replication_rank_one_subjects.csv",
+      "replication_rank_one_summary.csv"
+    ],
+    "rows": 42222,
+    "tasks": 780,
+    "tasks_with_result": 780
+  },
   "cross-subject-axes-mdm": {
     "commits": {
       "2b9fce689d237f1a305f093720a3801885778904": 1814
@@ -114,6 +148,21 @@
     "tasks": 720,
     "tasks_with_result": 720
   },
+  "lee2019-mi-mdm-electrode-maps": {
+    "commits": {
+      "f3ceaded0f7b36ef7ae0cb1ad45dfc5c57abd516": 69966
+    },
+    "outputs": [
+      "lee2019_mi_mdm_electrode_maps_electrodes.csv",
+      "lee2019_mi_mdm_electrode_maps_summary.csv",
+      "lee2019_mi_mdm_electrode_maps_trials.csv.gz",
+      "lee2019_mi_mdm_pattern_agreement.csv",
+      "lee2019_mi_mdm_pattern_maps.csv"
+    ],
+    "rows": 69966,
+    "tasks": 480,
+    "tasks_with_result": 480
+  },
   "lee2019-mi-spdnet-cross-validation": {
     "commits": {
       "86f21a3093b2ad40478764d49bc60ee15d5075e5": 720
@@ -124,6 +173,21 @@
       "lee2019_mi_spdnet_cross_validation_summary.csv"
     ],
     "rows": 720,
+    "tasks": 720,
+    "tasks_with_result": 720
+  },
+  "lee2019-mi-spdnet-electrode-maps": {
+    "commits": {
+      "f3ceaded0f7b36ef7ae0cb1ad45dfc5c57abd516": 87416
+    },
+    "outputs": [
+      "lee2019_mi_spdnet_electrode_maps_electrodes.csv",
+      "lee2019_mi_spdnet_electrode_maps_summary.csv",
+      "lee2019_mi_spdnet_electrode_maps_trials.csv.gz",
+      "lee2019_mi_spdnet_pattern_agreement.csv",
+      "lee2019_mi_spdnet_pattern_maps.csv"
+    ],
+    "rows": 87416,
     "tasks": 720,
     "tasks_with_result": 720
   },
