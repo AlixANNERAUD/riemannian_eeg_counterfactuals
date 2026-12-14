@@ -503,6 +503,43 @@ Précision équilibrée sur la session 2, moyenne des 9 sujets (SPDNet / MDM). �
 
 **Ce qui n'est pas montré** : l'équivalence (une perte de 2 points ne peut pas être exclue) ; le comportement avec des classes en longues séries : les sessions sont équilibrées et mélangées dans chaque run, et 8 sujets sur 9 ont la même séquence de classes ; l'ordre des essais dans un run, pris dans l'ordre du fichier et vérifié à la main sur le sujet 1 seulement ; le rôle d'une dérive (fenêtre glissante : 8.20). L'étirement est surestimé sur les essais 3 à 6, faute d'essais passés.
 
+### 8.19 Direction de rang 2 optimisée (huitième lot)
+
+Question : un contrefactuel de rang 2 **optimisé** fait-il basculer le modèle nettement plus près que le rang 1 optimisé ? En 8.5, le rang 2 était fixé par le gradient. Mêmes essais, tirages, graines et budget qu'en 8.6 et 8.7 (MDM : 3830 essais, κ = 0 ; SPDNet : 6032 essais). La référence de rang 1 d'un essai est l'axe optimisé de 8.7 (MDM) et de 8.6 (SPDNet). Détail : section 20 de `results/sweeps/README.md`, figure `figures/26-rang-deux-optimise.png`.
+
+Méthode :
+- une direction de rang 2 de norme 1 s'écrit S = U diag(cos θ, sin θ) Uᵀ, avec U une matrice 22 × 2 à colonnes orthonormées (un point de la variété de Stiefel St(22, 2)) et θ l'angle qui fixe le rapport et les signes des deux valeurs propres. Le rayon C(r) = C^1/2 exp(r S) C^1/2 change C d'une matrice de rang 2, et r est la distance AIRM à C ;
+- on minimise la distance de basculement r*(U, θ), avec la même recherche que pour le rang 1 (grille de 65 points, puis bisection à 10⁻⁹). Départ : les deux axes les plus forts du gradient et θ = atan2(λ₂, λ₁), c'est-à-dire le rang 2 de 8.5 ;
+- dérivées de la marge exactes pour le MDM (forme fermée), par différentiation automatique pour le SPDNet. Le gradient de r* vient du théorème des fonctions implicites. Descente sur St(22, 2) × ℝ : projection sur l'espace tangent, rétraction polaire, recherche d'Armijo, 100 pas acceptés au plus, mêmes réglages qu'en 8.6 ;
+- **cas dégénéré** : si les deux valeurs propres sont égales et de même signe (θ = π/4), S = U Uᵀ / √2 ne dépend que du plan de U, pas de sa base. Le gradient riemannien n'a alors aucune composante qui tourne U dans son plan, la rétraction polaire ne dépend pas de la base, et les résultats sont donnés par des grandeurs qui n'en dépendent pas (angles principaux entre plans, valeurs propres rangées). Aucun cas particulier n'est donc nécessaire. Avec des signes opposés, tourner U dans son plan change S ;
+- chaque contrefactuel optimisé est reconstruit par une exponentielle de matrice (pas la forme fermée de la recherche) et vérifié : matrice SPD, changement de rang 2, distance AIRM, budget, prédiction. Sur 2 essais par tâche, les dérivées sont comparées à des différences finies.
+
+| | MDM (3830 essais) | SPDNet (6032 essais) |
+|---|---|---|
+| Basculent dans le budget : rang 2 optimisé / rang 1 optimisé / gradient complet | 99,5 / 97,7 / 99,97 % | 100 / 100 / 100 % |
+| **Rang 2 optimisé / rang 1 optimisé**, médiane (q1-q3) | **0,787** (0,747-0,831) | **0,744** (0,726-0,763) |
+| Le même, 5 %-95 % des essais où les deux basculent ; plus grand | 0,69-0,86 ; 0,89 | 0,71-0,79 ; 0,82 |
+| Rang 2 du gradient (départ) / rang 1 optimisé, médiane | 0,804 | 0,745 |
+| Gradient complet (rang 22) / rang 1 optimisé, médiane | 0,606 | 0,516 |
+| Rang 2 optimisé / rang 2 du gradient, médiane (q1-q3) | 0,990 (0,969-0,998) | 0,9998 (0,9995-1,0000) |
+| Essais avec un gain de plus de 5 % sur le départ | 14,5 % | 0 % |
+| Rang 2 optimisé / gradient complet, médiane | 1,28 | 1,44 |
+| Angles principaux entre plan de départ et plan optimisé, médiane ; plus grand | 4,8° et 8,1° ; 39° et 88° | 0,5° et 0,7° ; 4,0° et 5,6° |
+| Changement de θ, médiane ; plus grand | 1,1° ; 17,5° | 0,003° ; 0,16° |
+| Contrefactuels vérifiés | 3810 sur 3810 | 6029 sur 6032 |
+
+- **Oui, le rang 2 est nettement plus proche** : 0,787 fois la distance du rang 1 optimisé en médiane pour le MDM, 0,744 pour le SPDNet, et moins de 1 sur chaque essai où les deux basculent. Pour le MDM, le rang 2 fait aussi basculer 69 essais que le rang 1 ne fait pas basculer dans le budget. Il n'échoue jamais là où le rang 1 réussit. 20 essais échouent avec les deux (15 du sujet 9, 5 du sujet 2).
+- **Le gain vient du deuxième axe, pas de l'optimisation.** Le rang 2 du gradient est déjà à 0,804 (MDM) et 0,745 (SPDNet). Pour le SPDNet, l'optimisation ne gagne rien (0,02 % en médiane) : le plan du gradient est presque un minimum local, comme l'axe du gradient en 8.6. Pour le MDM, elle gagne 1 % en médiane, plus de 5 % sur 14,5 % des essais et jusqu'à 27 %, surtout pour les sujets 9 et 8 (48 % et 22 % de leurs essais gagnent plus de 5 %).
+- **Une estimation au premier ordre explique le rapport.** Si la marge est linéaire le long de chaque rayon, rang 2 / rang 1 ≈ 1 / √(1 + ρ²), avec ρ = |λ_petite| / |λ_grande| le rapport des deux valeurs propres. Ce rapport est donc compris entre 1/√2 = 0,707 (valeurs propres égales) et 1. Le rapport mesuré divisé par cette estimation vaut 1,0001 (MDM) et 1,00007 (SPDNet) en médiane. Le plus petit rapport du SPDNet vaut 0,7071, la limite au premier ordre. Le MDM descend sous 0,707 pour 306 essais (8 %, au plus bas 0,54), là où sa marge n'est pas linéaire.
+- L'optimisation ne change ni les signes ni presque le rapport des valeurs propres (0,784 puis 0,780 en médiane pour le MDM). Le SPDNet a deux axes de signes opposés pour 98,5 % des essais (8.5). Pour le MDM, cela dépend du sujet : signes opposés pour presque tous les essais des sujets 3 et 8, signes égaux pour tous ceux des sujets 4 et 9.
+- Le cas dégénéré est rare ici : 3 essais du MDM et aucun du SPDNet ont des signes égaux avec ρ > 0,99.
+- Le gradient complet reste plus proche : le rang 2 optimisé est 1,28 (MDM) et 1,44 (SPDNet) fois plus loin en médiane.
+- Vérifications : les 3810 contrefactuels du MDM passent tous les tests (erreur de distance au plus 1,5·10⁻¹², marge minimale 1,0·10⁻¹⁴). Pour le SPDNet, 3 contrefactuels échouent au seul test de la prédiction : la marge reconstruite vaut de −1,3·10⁻¹³ à −3,7·10⁻¹³, ils sont pile sur la frontière. Le réseau float32 d'origine ne confirme la classe visée que pour 3065 contrefactuels sur 6032, comme en 8.15. Les dérivées s'accordent avec les différences finies à 1,1·10⁻⁸ (MDM) et 8·10⁻⁷ (SPDNet) en valeur absolue.
+
+**Ce qui est montré** : un contrefactuel de rang 2 fait basculer les deux modèles à environ 0,75 à 0,79 fois la distance du meilleur rang 1 trouvé ; ce gain vient presque tout entier du deuxième axe du gradient, et la valeur du rapport suit l'estimation au premier ordre 1 / √(1 + ρ²) ; optimiser le plan apporte peu au SPDNet et environ 1 % en médiane au MDM.
+
+**Ce qui n'est pas montré** : le plus proche contrefactuel de rang 2 : l'optimisation trouve un minimum local près du plan du gradient, depuis un seul départ ; l'effet de plus de 100 pas (26 % des descentes du MDM et 31 % du SPDNet s'arrêtent à 100 pas, et celles du MDM bougent encore) ; un meilleur axe de rang 1, qui augmenterait le rapport ; une vérification indépendante pour le MDM (le test utilise le même modèle pyRiemann que la recherche) ; une confirmation par le réseau float32 pour la moitié des contrefactuels du SPDNet ; un intervalle au niveau des sujets (les essais des graines et des tirages du SPDNet se recoupent).
+
 ### 8.20 Fenêtre glissante : dérive ou nombre d'essais (neuvième lot)
 
 Question : en 8.18, un bloc fixe de 40 essais fait moins bien que la moyenne incrémentale sur les essais 41 à 144. Deux causes sont possibles : une dérive des covariances pendant la session 2 (le bloc est ancien pour les derniers essais), ou plus d'essais dans la moyenne incrémentale. Une **fenêtre glissante** sépare les deux : l'essai n est recentré avec la moyenne riemannienne des W essais précédents (essais n − W à n − 1 ; moins au début). Avec W = 40, elle a le même nombre d'essais que le bloc et seule la fraîcheur change. Aucune étiquette de la session 2, aucun essai à partir de n. Détail : section 19 de `results/sweeps/README.md`, figure `figures/27-fenetre-glissante-alignement-causal.png`.
@@ -552,7 +589,7 @@ Tendance avec W : écart avec la moyenne incrémentale, SPDNet / MDM, en points 
 - l'axe le plus fort du gradient de la marge est la meilleure direction de rang 1 testée pour le MDM, sur chacun des 9 sujets. L'optimiser directement sur la sphère ne le raccourcit que d'environ 1,4 % en médiane (sujet 1) ;
 - le SPDNet classe au moins aussi bien que le MDM sur chacun des 9 sujets, en moyenne sur 5 graines ;
 - l'axe du MDM est presque dans le plan des deux axes les plus forts du gradient du SPDNet, et c'est l'axe de même signe qui lui ressemble (99,75 %) ;
-- un contrefactuel de rang 2 fait basculer le SPDNet à environ 0,74 fois la distance du meilleur rang 1 trouvé ;
+- un contrefactuel de rang 2 fait basculer le SPDNet à environ 0,74 fois et le MDM à environ 0,79 fois la distance du meilleur rang 1 trouvé ; optimiser le plan de rang 2 ne gagne presque rien sur le plan des deux axes les plus forts du gradient (8.19) ;
 - entre sujets, recentrer chaque sujet aide (+6,3 points pour le SPDNet, +12,5 pour le MDM, sur des sujets de test équilibrés), et la rotation de l'analyse de Procrustes ajoute 5 à 7 points. Ces chiffres utilisent la moyenne de toute la session de test. Une moyenne incrémentale, qui ne regarde pas les essais futurs, donne une précision que 9 sujets ne permettent pas de distinguer de la version hors ligne, mais une perte de 2 points ne peut pas être exclue (8.18) ;
 - recentrer sur la moyenne du jeu de test, sans étiquettes, force des prédictions équilibrées : sur un jeu déséquilibré, la précision baisse (8.8).
 - le MDM d'Océane et le nôtre donnent les mêmes prédictions sur les 90 couples (sujet, tirage) ; le protocole de Dimitri (même réseau d'un pli à l'autre, meilleure époque du pli de test) gonfle la précision de 9,6 points (8.16).
@@ -563,6 +600,7 @@ Tendance avec W : écart avec la moyenne incrémentale, SPDNet / MDM, en points 
 
 - que l'axe **le plus fort** du SPDNet ressemble à celui du MDM : c'est vrai sur le cas du notebook 07, faux sur la moitié des essais en général ;
 - la plus courte modification de rang 1 possible : l'optimisation trouve un minimum local, et le plancher |marge| / 2 est trop loin pour borner ce qui reste à gagner ;
+- la plus courte modification de rang 2 possible : l'optimisation trouve un minimum local près du plan du gradient (8.19) ;
 - la plausibilité physiologique des covariances modifiées : les basculements sont pile sur la frontière (marge de l'ordre de 10⁻⁷), donc fragiles ;
 - la stabilité des filtres et des motifs d'un tirage, d'une graine ou d'un sujet à l'autre ;
 - un budget justifié pour le SPDNet, qui n'a pas de centres de classe ;
