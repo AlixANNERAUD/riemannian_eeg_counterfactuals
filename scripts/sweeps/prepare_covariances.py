@@ -116,10 +116,17 @@ def read_subject_file(path) -> tuple[dict, list]:
     return arrays, channel_names
 
 
+def raw_paths(paths) -> list[Path]:
+    """Paths of the raw files from `data_path`: one path (Cho2017) or a list of paths (Lee2019_MI)."""
+    if isinstance(paths, (str, Path)):
+        return [Path(paths)]
+    return [Path(path) for path in paths]
+
+
 def delete_raw_files(dataset, subject: int) -> None:
     """Delete the raw files of one subject (the paths that MOABB gives for it)."""
-    for path in dataset.data_path(subject):
-        Path(path).unlink(missing_ok=True)
+    for path in raw_paths(dataset.data_path(subject)):
+        path.unlink(missing_ok=True)
         print(f"deleted {path}")
 
 

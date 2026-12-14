@@ -25,6 +25,7 @@ from scripts.sweeps import datasets
 
 SUBJECTS = datasets.settings(datasets.DEFAULT_DATASET).subjects
 LEE2019_MI_SUBJECTS = datasets.settings("Lee2019_MI").subjects
+CHO2017_SUBJECTS = datasets.settings("Cho2017").subjects
 CAUSAL_ALIGNMENT_MODELS = ("raw", "recentred", "rotated", "within", "within_recentred")
 
 # A job without a "dataset" key uses BNCI2014_001. A job of another dataset
@@ -164,6 +165,30 @@ JOBS = {
         "module": "scripts.sweeps.causal_alignment",
         "dataset": "Lee2019_MI",
         "parameters": {"model_training": CAUSAL_ALIGNMENT_MODELS, "test_subject": LEE2019_MI_SUBJECTS,
+                       "network_seed": (42, 0, 1)},
+    },
+    # Batch 12: electrode maps and rank-one counterfactuals of jobs 20 and 21 on
+    # Lee2019_MI and Cho2017, with the splits, network seeds and trials of BNCI2014_001.
+    "lee2019-mi-mdm-electrode-maps": {
+        "module": "scripts.sweeps.mdm_electrode_maps",
+        "dataset": "Lee2019_MI",
+        "parameters": {"subject": LEE2019_MI_SUBJECTS, "split_seed": tuple(range(10))},
+    },
+    "lee2019-mi-spdnet-electrode-maps": {
+        "module": "scripts.sweeps.spdnet_electrode_maps",
+        "dataset": "Lee2019_MI",
+        "parameters": {"subject": LEE2019_MI_SUBJECTS, "split_seed": tuple(range(5)),
+                       "network_seed": (42, 0, 1)},
+    },
+    "cho2017-mdm-electrode-maps": {
+        "module": "scripts.sweeps.mdm_electrode_maps",
+        "dataset": "Cho2017",
+        "parameters": {"subject": CHO2017_SUBJECTS, "split_seed": tuple(range(10))},
+    },
+    "cho2017-spdnet-electrode-maps": {
+        "module": "scripts.sweeps.spdnet_electrode_maps",
+        "dataset": "Cho2017",
+        "parameters": {"subject": CHO2017_SUBJECTS, "split_seed": tuple(range(5)),
                        "network_seed": (42, 0, 1)},
     },
 }

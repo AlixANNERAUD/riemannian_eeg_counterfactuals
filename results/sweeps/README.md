@@ -171,6 +171,25 @@ python -m scripts.sweeps.lee2019_mi_summary --covariances sweep-data/lee2019-mi-
 python -m scripts.sweeps.lee2019_mi_figure          # figures/29-replication-lee2019-mi.png
 ```
 
+Batch 12 (section 22) runs the modules of jobs 20 and 21 on Lee2019_MI and Cho2017. It uses its own directory, as batch 7, with the Python environment of the shared directory and the Lee2019_MI covariance file of batch 11 (symbolic links). The compute nodes of Arctic can reach the download server of Cho2017 (about 200 MB per subject), so its covariances are prepared as those of Lee2019_MI, one subject per job step, with the raw files deleted after each subject:
+
+```bash
+sbatch --job-name=prepare-cho2017 --ntasks=10 --time=01:30:00 scripts/sweeps/slurm/prepare_subjects.sbatch \
+    Cho2017 sweep-data/cho2017-subjects sweep-data/cho2017-covariances-all.npz $(seq 1 52)
+# No subject is excluded (section 22): the file of the 52 subjects is the covariance file of the jobs.
+mv sweep-data/cho2017-covariances-all.npz sweep-data/cho2017-covariances.npz
+sbatch --job-name=sweep-lee2019-mi-electrode-maps --time=03:00:00 scripts/sweeps/slurm/sweep_jobs.sbatch \
+    lee2019-mi-spdnet-electrode-maps lee2019-mi-mdm-electrode-maps
+sbatch --job-name=sweep-cho2017-electrode-maps --time=03:00:00 scripts/sweeps/slurm/sweep_jobs.sbatch \
+    cho2017-spdnet-electrode-maps cho2017-mdm-electrode-maps
+```
+
+Run on 14 December 2026. A first preparation job (3510782) stopped at once, because the directory of `MNE_DATA` did not exist in the new directory. Slurm job 3510783 ran the 1200 Lee2019_MI tasks with commit `f3ceade` in 22 minutes 12 seconds of wall-clock time (median 310 seconds per SPDNet task, 31 seconds per MDM task). Job 3510785 then prepared the 52 Cho2017 subjects in 3 minutes 10 seconds, with the same commit. Job 3510931 ran the 1300 Cho2017 tasks with commit `2941e16` in 11 minutes 44 seconds (median 142 seconds per SPDNet task, 14 seconds per MDM task). The two commits have the same code for the modules of jobs 20 and 21, the task grids and the preparation; `2941e16` adds the merge code and records the empty exclusion list of Cho2017. All 2500 tasks completed without errors. The chained job 3510932 found no pending task of the four jobs. Job 3510933 merged all jobs (a directory of symbolic links to the result directories of all earlier jobs and to the new jobs) with commit `2941e16`: the 98 tables of batches 1 to 11 that the merge writes are byte-identical to the committed tables, except `mdm_minimum_margin_summary.csv` (kept with its committed digits, see above), and every earlier entry of `manifest.json` is identical. The trial count table of Lee2019_MI is not written by the merge and does not change. The figures are made locally from the merged tables:
+
+```bash
+python -m scripts.sweeps.replication_figures          # figures/30-*.png to figures/32-*.png
+```
+
 Provenance: each result row of batch 2 has the columns `job` and `commit`. The code on the cluster is a copy without the git history, so the commit comes from the file `sweep-commit` at the repository root (see `code_commit` in `scripts/sweeps/common.py`). `merge_results` writes `manifest.json`: for each job, the tasks with a result, the number of rows, the commits found in the rows (`not recorded` for batch 1) and the merged tables. Large trial tables of batch 2 are gzip files (`*.csv.gz`); pandas reads them directly.
 
 Reproducibility: the re-merge of batch 1 gives the same files. The merge with batch 3 gives the same files for batches 1 and 2, except `mdm_minimum_margin_summary.csv`: its committed version has 17 significant digits instead of the 8 of `merge_results` (same values to 1e-7 relative), and it was kept. The batch 2 jobs train the networks of batch 1 again with the same seeds and threads, and they give the same results: the `raw_all` rows of section 5 are equal to job 4, and the first-axis distance of section 6 is equal to job 3 on all 6032 trials (the `|cos|` on the 4894 trials where job 3 defines it).
@@ -207,6 +226,10 @@ Seeds and splits (`scripts/sweeps/tasks.py`):
 | `spdnet-rank-two-optimisation` | 9 subjects x 80/20 splits 0-4 x network seeds 42, 0, 1 | 135 |
 | `lee2019-mi-spdnet-cross-validation` | Lee2019_MI: 48 subjects x 3 folds (`random_state=42`) x network seeds 42, 0, 1, 2, 3 | 720 |
 | `lee2019-mi-causal-alignment` | Lee2019_MI: 5 models x 48 left-out subjects x network seeds 42, 0, 1 | 720 |
+| `lee2019-mi-mdm-electrode-maps` | Lee2019_MI: 48 subjects x 80/20 splits 0-9 | 480 |
+| `lee2019-mi-spdnet-electrode-maps` | Lee2019_MI: 48 subjects x 80/20 splits 0-4 x network seeds 42, 0, 1 | 720 |
+| `cho2017-mdm-electrode-maps` | Cho2017: 52 subjects x 80/20 splits 0-9 | 520 |
+| `cho2017-spdnet-electrode-maps` | Cho2017: 52 subjects x 80/20 splits 0-4 x network seeds 42, 0, 1 | 780 |
 
 The network seed goes to both `build_spdnet` and `train_spdnet`, as in notebooks 06 and 07. Seed 42 is the seed of the notebooks. The random rank-one directions use seed 0 in every task, as in the notebooks.
 
@@ -1494,7 +1517,96 @@ The subjects with a difference of exactly 0 are neither above nor below.
 - The comparisons use all the trials of the second session, including the first trials where the incremental mean has few trials. The question is the loss of an online system from its first trial, so this choice is intended, but it makes the result depend on the length of the session (200 trials here, 144 for BNCI2014_001).
 - Each subject is the mean of 3 network seeds for the causal alignment. The intervals are over the subjects only.
 - The cause of the low score of the Procrustes SPDNet is not known (see above). Its comparison incremental minus offline is valid for the model as it is, not for a better rotation.
-- The counterfactuals (sections 3 to 18 and 20) are not computed on Lee2019_MI.
+- The counterfactuals of sections 3 to 18 and 20 are not computed on Lee2019_MI, except the electrode maps and the rank-one counterfactuals of jobs 20 and 21 (section 22).
+
+## 22. Electrode maps and rank one on Lee2019_MI and Cho2017 (`lee2019_mi_*_electrode_maps_*`, `cho2017_*`, `replication_*`)
+
+Questions: on two other datasets with more subjects and more electrodes, (1) does the rank-one pattern of the gradient axis (method 1 of section 18) put its energy on the sensorimotor electrodes (C3, C4 and their neighbours), and is the pattern more readable than the filter? (2) does the gradient axis still flip the MDM and the SPDNet within the budget, and at which distance (sections 1, 3 and 17)? BNCI2014_001 stays the main dataset, and its tables do not change (see "How the tables were produced"). Code: the modules of jobs 20 and 21 (`mdm_electrode_maps`, `spdnet_electrode_maps`) with the dataset of the job, `scripts/sweeps/replication_electrode_maps.py` (the merged tables), `scripts/sweeps/replication_figures.py` (figures 30 to 32).
+
+Datasets and per-dataset choices:
+
+- Lee2019_MI: the covariance file of section 21 (48 subjects, 62 electrodes, both sessions and both runs of each session, 400 trials per subject). The 80/20 splits mix the two sessions, as the cross-validation of section 21.
+- Cho2017 (MOABB, GigaDB 100295): 52 subjects, 64 EEG electrodes (Biosemi ActiveTwo, 512 Hz), one session of 100 trials per class (120 for subjects 7, 9 and 46), left hand against right hand. The preprocessing is the one of BNCI2014_001 and Lee2019_MI: MOABB `FilterBankMotorImagery` with the band 7-35 Hz, the epoch window of the dataset in MOABB (0 to 3 s after the cue), the sample covariance of each trial (64 x 64), no re-referencing and no channel selection. MOABB builds a continuous signal from the trials of the file (each trial demeaned, a zero buffer between the left-hand and the right-hand blocks) and logs a warning about edge effects. One session means that only the within-subject protocol (80/20 splits) can run on Cho2017.
+- Electrode names. MOABB gives the 64 Cho2017 electrodes the names of the 10-10 system in a fixed order (the original files have no names), and Lee2019_MI has 10-10 names and some 10-05 names (for example `FTT9h`). Both datasets have the 10 motor electrodes of section 18 (C3, C4, FC3, FC4, C1, C2, C5, C6, CP3, CP4) under these names, so no name is mapped. The figures place the electrodes with the `colin27_1005` montage of MNE, which has every name of the two datasets.
+- Exclusions. The rule of section 21 (at least one trial with a flat electrode) was applied to Cho2017 before any result. No trial of the 52 subjects has a flat electrode, and the smallest eigenvalue of a trial covariance is 12 µV² (the median electrode variance is about 2e4 µV², because the signal is not re-referenced). So no subject is excluded. MOABB 0.4 removed subjects 32, 46 and 49 of Cho2017 from its subject list without a reason in its code. MOABB 1.4 and later (the project uses 1.7.2) keep the 52 subjects. These three subjects pass the same checks as the others (200, 240 and 200 trials, smallest eigenvalues 76, 31 and 61 µV²), so they are kept. The metadata of Cho2017 in MOABB 1.7.2 cites a mean accuracy over 50 subjects "excluding 2 bad subjects", without their numbers; the sweeps exclude no subject for this reason, and no subject is excluded for a low accuracy.
+
+Protocol: the one of jobs 20 and 21, unchanged. MDM: 80/20 splits 0-9 of each subject, every correctly classified test trial, three directions (reference geodesic, full gradient, gradient axis). SPDNet: splits 0-4 x network seeds 42, 0, 1, the network of section 2 (BiMap from 62 or 64 to 16), every test trial that the frozen float64 network classifies correctly, two directions (full gradient, gradient axis). Budget: the AIRM distance to the opposite MDM class centre. The trial sampling is the one of BNCI2014_001 (all the correctly classified test trials of each split), so the cost grows only with the number of subjects and the dimension: 2500 tasks in 34 minutes of wall-clock time. The random axis of a trial is the random axis of section 18 (seed 0 and the position of the trial in its test set).
+
+Tables:
+
+- `<prefix>_<model>_electrode_maps_summary.csv`, `<prefix>_<model>_electrode_maps_electrodes.csv`, `<prefix>_<model>_pattern_maps.csv`, `<prefix>_<model>_pattern_agreement.csv`, with `<prefix>` = `lee2019_mi` or `cho2017`: the tables of section 18 for the new dataset.
+- `<prefix>_<model>_electrode_maps_trials.csv.gz`: the trial rows of section 18 without the columns per electrode and per whitened coordinate (the complete rows would take about 400 MB), with the energy shares of the motor areas and of C3 and C4 for the pattern, the filter and the random pattern of each rank-one row (`pattern_central_energy_share`, ...). The complete rows are in the result files of the tasks on the cluster.
+- `replication_electrode_maps_subjects.csv`: one row per dataset (BNCI2014_001 from jobs 20 and 21, Lee2019_MI, Cho2017), model, subject and source: `pattern` (normalised pattern ṽᵤ of method 1), `filter` (normalised filter w̃ᵤ of method 1), `random` (normalised pattern of the random axis). The energy map of a subject is the mean of x_i² over its successful rank-one counterfactuals (both target classes, all splits and seeds), for the unit vectors x of the source. Columns: the energy shares of the 10 motor electrodes, of C3 and C4, of the left and right motor areas, their difference, the ranks of C3 and C4, the first electrode, the explained share of the leading pattern, and the share of a uniform energy (10 / number of electrodes: 0.45, 0.161 and 0.156).
+- `replication_electrode_maps_comparisons.csv`: paired differences over the subjects, for each dataset and model: the motor share and the C3-C4 share of the pattern minus those of the random pattern and minus those of the filter (family `pattern_location`, 8 comparisons per dataset), and the share of the right motor area minus the share of the left one for the pattern (family `laterality`, 2 per dataset). Columns: the means, the mean difference, its standard error, the 95 % Student interval, the subjects above and below 0, the two-sided p-value of the paired t test and its Holm correction inside each dataset and family.
+- `replication_rank_one_subjects.csv`, `replication_rank_one_summary.csv`: flips and distance ratios of the gradient axis per subject, and pooled over the trials with the subject mean of the flip share (95 % Student interval). Ratios of one trial: `rank_one_to_reference` (MDM: distance of the gradient axis / distance of the reference geodesic, infinite when the axis fails, as in section 1), `rank_one_to_budget` (infinite on failure, as in section 3) and `rank_one_to_gradient` (/ distance of the full gradient, trials where both flip, as in section 17).
+
+Reproduction. The BNCI2014_001 rows of the replication tables are computed from the committed rows of jobs 20 and 21 and give the values of the earlier sections: MDM, gradient axis 97.7 % flips and median ratio to the reference 0.596 (0.405-0.829) (section 1), ratio to the full gradient 1.68 (section 17); SPDNet, 100 % flips, median distance / budget 0.204 (0.112-0.317) (section 3), ratio to the full gradient 1.94 (section 17).
+
+Checks. On every rank-one counterfactual of the two datasets, the Spearman correlation between the Riemannian map and w̃² is 1 and the Spearman correlation between the absolute power map and ṽ² is 1 (the closed form of section 18). The closed form gives the computed shares to 6.1e-9, and the computed δ(C, X) equals the flip distance to 1.3e-7 (3.3e-10 for Cho2017), except for two MDM trials of Lee2019_MI subject 54: their rank-one counterfactuals are at 18.1 and 21.7 (budgets 23.0 and 23.8), they divide the power of one component by 7e7 and 3e9, and the errors are 2e-6 (closed form 5e-8) and 5.3e-5 (closed form 1.7e-6), a relative error of 2.4e-6 at most. The frozen float64 networks predict the same classes as the float32 networks on every test trial of every task.
+
+Figures: `figures/30-replication-energie-motrice-par-sujet.png` (motor share of each subject, three datasets, two models), `figures/31-replication-cartes-motif-filtre.png` (pooled scalp maps of the pattern, the filter and the random patterns, Lee2019_MI and Cho2017), `figures/32-replication-rang-un.png` (flip share and ratio to the full gradient of each subject).
+
+### Results, rank one
+
+Gradient axis (method 1), pooled over the trials, and the subject mean of the flip share:
+
+| Dataset, model | Trials | Flips | Flip share, subject mean (95 % interval) | Subjects with all flips | Lowest subject flip share | Median distance / reference (q1-q3) | Median distance / budget (q1-q3) | Median distance / full gradient (q1-q3) |
+|---|---|---|---|---|---|---|---|---|
+| BNCI2014_001, MDM | 3830 | 97.7 % | 97.7 % (95.0-100.3) | 3 / 9 | 90.0 % | 0.596 (0.405-0.829) | 0.323 (0.172-0.509) | 1.68 (1.58-1.83) |
+| BNCI2014_001, SPDNet | 6032 | 100 % | 100 % | 9 / 9 | 100 % | | 0.204 (0.112-0.317) | 1.94 (1.83-2.07) |
+| Lee2019_MI, MDM | 23322 | 89.9 % | 89.8 % (85.3-94.3) | 14 / 48 | 15.9 % | 0.454 (0.298-0.701) | 0.292 (0.145-0.529) | 2.22 (1.86-2.75) |
+| Lee2019_MI, SPDNet | 43708 | 99.99 % | 99.99 % (99.97-100.01) | 47 / 48 | 99.6 % | | 0.069 (0.035-0.113) | 1.91 (1.75-2.12) |
+| Cho2017, MDM | 12504 | 98.9 % | 98.9 % (98.2-99.6) | 32 / 52 | 84.3 % | 0.400 (0.303-0.548) | 0.177 (0.085-0.316) | 2.89 (2.48-3.28) |
+| Cho2017, SPDNet | 21111 | 100 % | 100 % | 52 / 52 | 100 % | | 0.059 (0.028-0.100) | 2.10 (1.93-2.26) |
+
+Mean test accuracy of the tasks (80/20 splits): Lee2019_MI MDM 60.7 %, SPDNet 75.9 %; Cho2017 MDM 59.5 %, SPDNet 66.9 %. The full gradient flips 99.7 % (Lee2019_MI MDM) to 100 % of the trials. A Student interval of a share is not bounded by 100 %.
+
+- **The SPDNet result replicates.** The gradient axis flips every trial of Cho2017 and all but 5 of 43708 trials of Lee2019_MI within the budget.
+- **For the MDM, the gradient axis flips most trials, but fewer on Lee2019_MI.** 89.9 % of the trials of Lee2019_MI (subject mean 89.8 %, interval 85.3 to 94.3 %), against 97.7 % on BNCI2014_001 and 98.9 % on Cho2017. 15 subjects of Lee2019_MI are below 90 %. The flip share of a subject goes with its MDM accuracy (Spearman 0.61 over the 48 subjects, from `replication_rank_one_subjects.csv`; an association computed after the run), with one exception: subject 29, the most accurate subject (94.5 %), has the lowest flip share (15.9 %), and the full gradient flips 91.0 % of its trials.
+- **The distance ratios are not comparable between datasets.** The budget is the distance to the opposite MDM centre, which grows with the dimension and with the separation of the classes. In dimension 62 and 64, the SPDNet flips at 6 to 7 % of the budget in median, against 20 % on BNCI2014_001.
+- **The cost of the rank-one constraint is larger on Lee2019_MI and Cho2017 for the MDM.** Against the full gradient, the gradient axis is 2.22 (Lee2019_MI) and 2.89 (Cho2017) times further for the MDM, against 1.68 on BNCI2014_001, and 1.91 and 2.10 for the SPDNet, against 1.94. The ratio is above 1 for every subject of every dataset (subject medians 1.42 to 3.94). The dimension (22, 62, 64) is not separated from the dataset (trial length, class separation, MDM accuracy near 60 %), the step from 62 to 64 electrodes changes the ratio as much as the step from 22 to 62, and the SPDNet shows no trend, so these three points do not show an effect of the dimension. The ratio uses only the trials where both directions flip: for the Lee2019_MI MDM, the 10 % of trials where the axis does not flip are left out, so 2.22 is probably too low.
+
+### Results, electrode maps
+
+Pattern maps of method 1 (section 18, analysis B), mean over the subjects of the subject energy shares:
+
+| Dataset, model | Subjects | Motor share: pattern / filter / random (uniform) | C3-C4 share: pattern / filter / random | Pattern minus random, motor share (95 % interval; Holm p) | Pattern minus filter, motor share (95 % interval; Holm p) | Subjects: pattern above random / above filter |
+|---|---|---|---|---|---|---|
+| BNCI2014_001, MDM | 9 | 0.599 / 0.599 / 0.492 (0.455) | 0.156 / 0.216 / 0.101 | +0.107 (+0.001 to +0.214; 0.39) | -0.000 (-0.173 to +0.173; 1) | 7 / 3 |
+| BNCI2014_001, SPDNet | 9 | 0.544 / 0.582 / 0.492 | 0.116 / 0.156 / 0.100 | +0.053 (-0.020 to +0.125; 0.81) | -0.038 (-0.157 to +0.082; 1) | 6 / 3 |
+| Lee2019_MI, MDM | 48 | 0.270 / 0.329 / 0.155 (0.161) | 0.079 / 0.157 / 0.031 | +0.115 (+0.071 to +0.160; 2e-5) | -0.058 (-0.097 to -0.020; 0.008) | 36 / 21 |
+| Lee2019_MI, SPDNet | 48 | 0.250 / 0.266 / 0.155 | 0.073 / 0.120 / 0.031 | +0.095 (+0.059 to +0.131; 2e-5) | -0.016 (-0.049 to +0.016; 0.31) | 34 / 28 |
+| Cho2017, MDM | 52 | 0.196 / 0.223 / 0.156 (0.156) | 0.049 / 0.088 / 0.033 | +0.040 (+0.014 to +0.066; 0.019) | -0.027 (-0.057 to +0.002; 0.21) | 34 / 29 |
+| Cho2017, SPDNet | 52 | 0.176 / 0.151 / 0.155 | 0.040 / 0.053 / 0.033 | +0.021 (-0.003 to +0.045; 0.21) | +0.024 (+0.010 to +0.039; 0.013) | 27 / 35 |
+
+For the C3-C4 share, the pattern minus the random pattern is +0.049 (+0.031 to +0.066; Holm p 1e-5) and +0.042 (+0.027 to +0.058; 1e-5) on Lee2019_MI, +0.015 (+0.006 to +0.025; 0.017) and +0.007 (-0.001 to +0.015; 0.21) on Cho2017 (MDM, SPDNet), and the pattern minus the filter is negative on both datasets for both models (Lee2019_MI -0.078 and -0.047, Holm p 0.0009 and 0.0014; Cho2017 -0.039 and -0.013, Holm p 0.023 and 0.19).
+
+Pooled over all the trials (`<prefix>_<model>_electrode_maps_electrodes.csv`, scope `all`), first electrodes of the mean energy maps:
+
+| Dataset, model | Pattern: first electrodes, rank of C3 / C4 | Filter: first electrodes, rank of C3 / C4 | Random pattern: first electrode, rank of C3 / C4 |
+|---|---|---|---|
+| Lee2019_MI, MDM | C4, C3, CP4, C6; 2 / 1 | C4, C3, C1, T7; 2 / 1 | AF8; 28 / 51 |
+| Lee2019_MI, SPDNet | C4, CP4, C3, C6; 3 / 1 | C4, C3, AF8, PO9; 2 / 1 | AF8; 28 / 51 |
+| Cho2017, MDM | AF4, C4, CP4, C3; 4 / 2 | C4, C3, FC6, P9; 2 / 1 | POz; 6 / 47 |
+| Cho2017, SPDNet | CP4, P4, C4, P2; 22 / 3 | P9, C4, P10, Iz; 19 / 2 | POz; 7 / 46 |
+
+- **On Lee2019_MI, the patterns put their energy on the sensorimotor electrodes, for both models.** Pooled over the trials, C4 is the first electrode of the pattern energy and C3 the second or third, of 62 electrodes. Per subject, the motor share of the pattern is above the random baseline for 36 (MDM) and 34 (SPDNet) of 48 subjects, and the mean difference is +0.12 and +0.09 (Holm p 2e-5). Unlike BNCI2014_001, both sides carry energy: the pooled pattern map has C3 and C4 in the first three electrodes, and the subject difference right minus left is not different from 0 (+0.018, -0.058 to +0.094, and +0.035, -0.022 to +0.092; Holm p 0.64 and 0.44). The pooled map averages the subjects: the best of C3 and C4 is in the first 5 electrodes for 26 of 48 subjects, but C3 and C4 are both in the first 10 for 1 (MDM) and 5 (SPDNet) subjects only. A rank-one pattern of a subject still holds one spatial component, as on BNCI2014_001.
+- **On Cho2017, the effect is weaker and is shown for the MDM only.** MDM: the motor share of the pattern is 0.196 against 0.156 for the random patterns (+0.040, Holm p 0.019; 34 of 52 subjects above), and C4 and C3 are the second and fourth electrodes of the pooled pattern map, after AF4. SPDNet: the difference with the random patterns is not different from 0 (+0.021, -0.003 to +0.045), which does not show that the effect is absent (the two intervals overlap), and the pooled pattern map is centro-parietal on the right (CP4, P4, C4, P2), with C3 at rank 22. The best of C3 and C4 is in the first 5 electrodes for 18 (MDM) and 12 (SPDNet) of 52 subjects, against 12 and 14 for the random patterns.
+- **The pattern is not more concentrated on the motor areas than the filter.** No difference between the filter and the pattern is shown on BNCI2014_001 and Lee2019_MI SPDNet (this does not show that they are equal), a larger one on Lee2019_MI MDM (0.329 against 0.270, Holm p 0.008), a larger C3-C4 share on Lee2019_MI and on Cho2017 MDM, and a smaller motor share only for the Cho2017 SPDNet (0.151 against 0.176, Holm p 0.013), where the pooled filter map puts its energy first on the edge electrodes P9, P10 and Iz. With this measure (energy share on a fixed list of electrodes), the data do not show that the pattern is easier to read than the filter. The measure does not test the property that makes a pattern interpretable (Haufe et al., 2014): the pattern is the field of the virtual source on the electrodes, and the filter also cancels the activity that the electrodes share. The energy of the filter is less consistent between the trials of a subject (median explained share over the subjects 0.40 to 0.61 for the filter, 0.58 to 0.82 for the pattern, on the two datasets).
+- **The random baseline is not uniform.** The energy of the pattern of a random axis follows the correlation structure of the trials: it is largest at AF8 (Lee2019_MI) and POz (Cho2017), and its motor share is near the uniform share (0.155 against 0.161 and 0.156). On BNCI2014_001 it was 0.49 against 0.45.
+- **Consistency.** The leading pattern of a subject is almost the same for two splits (median `|cos|` 0.98 and 0.91 on Lee2019_MI, 0.96 and 0.89 on Cho2017, MDM and SPDNet), and the leading patterns of two subjects differ (0.34 and 0.35 on Lee2019_MI, 0.38 and 0.32 on Cho2017, against 0.90 to 0.96 for the random patterns), as on BNCI2014_001 (0.62 and 0.38). For the SPDNet, the whitened axes of one trial with two network seeds agree less on Cho2017 (median `|cos|` 0.67, q1 0.11) than on Lee2019_MI (0.87, q1 0.55) and BNCI2014_001 (0.915).
+- **Two electrode maps (analysis A).** The diagonal carries 6.3 % (Lee2019_MI MDM), 4.6 %, 3.9 % and 4.0 % (Cho2017 SPDNet) of the normalised change of a rank-one counterfactual in median (1/62 = 1.6 %). The median Spearman correlation between the Riemannian map and the power map of one counterfactual is 0.25 (Lee2019_MI MDM), 0.10, 0.08 and 0.06, against 0.31 and 0.10 on BNCI2014_001.
+- The sign of the axis depends on the target class on Lee2019_MI (the power of the component goes up for 40 % (MDM) and 41 % (SPDNet) of the counterfactuals toward the left hand, 64 % and 60 % toward the right hand) and for the Cho2017 SPDNet (42 % and 58 %), not for the Cho2017 MDM (52 % and 51 %).
+
+### Limits
+
+- The motor share is a fixed list of 10 electrodes, and the test is a paired t test over the subjects of a dataset, with a Holm correction over 8 comparisons (location) and 2 comparisons (laterality) per dataset. The comparisons and the families were added to the code after the Lee2019_MI sweep ran (commit `6b89e07`) and before the Cho2017 sweep ran. The Holm correction is inside each dataset, not across datasets. Also, the question "is the pattern more readable than the filter" has no single measure: the energy share on the motor electrodes is one choice.
+- The energy maps of a subject pool its splits and, for the SPDNet, its network seeds. These share test trials, so the trials of a subject are not independent; the intervals are over the subjects only.
+- The MDM is near chance for many subjects of both datasets (mean task accuracy 60.7 % and 59.5 %). A counterfactual of a model near chance says little about the motor imagery of the subject. Exploratory, computed from the committed tables after the run: the subject difference "pattern minus random" goes with the test accuracy (Spearman 0.39 and 0.55 on Lee2019_MI, 0.10 and 0.22 on Cho2017, MDM and SPDNet). No subject is excluded for a low accuracy.
+- Cho2017 is not re-referenced (the Biosemi system records against a common-mode electrode, and MOABB keeps this reference), and its trials are stacked by MOABB with demeaning and zero buffers before the 7-35 Hz filter. The common mode is large (median electrode variance about 2e4 µV²), and the normalised patterns keep part of it. Another reference (for example the common average) can change the maps.
+- The budget is defined by the MDM centres, so the distance ratios to the budget are not comparable between datasets of different dimensions. The ratios to the reference geodesic and to the full gradient are inside one dataset.
+- The iterative full-rank counterfactual X* of section 17, the 20 random directions and the dominant axis of sections 1 and 3 are not computed on these datasets. The cost of the rank-one constraint is given against the full gradient only.
+- The per-trial columns of the electrodes are not in the repository (size). The summary tables and the compact trial tables are.
 
 ## Deviations from the notebooks
 
