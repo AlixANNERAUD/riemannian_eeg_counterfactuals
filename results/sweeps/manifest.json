@@ -14,6 +14,23 @@
     "tasks": 27,
     "tasks_with_result": 27
   },
+  "causal-alignment-late-block": {
+    "commits": {
+      "6db30357de73719088f8b03c808738e0e706f0af": 206064
+    },
+    "outputs": [
+      "causal_alignment_late_block_comparisons.csv",
+      "causal_alignment_late_block_drift.csv",
+      "causal_alignment_late_block_halves.csv",
+      "causal_alignment_late_block_reproduction.csv",
+      "causal_alignment_late_block_runs.csv",
+      "causal_alignment_late_block_summary.csv",
+      "causal_alignment_late_block_trials.csv.gz"
+    ],
+    "rows": 206064,
+    "tasks": 27,
+    "tasks_with_result": 27
+  },
   "causal-alignment-window": {
     "commits": {
       "5424802641863def10335178f25a52a92b1b1b8f": 194400

@@ -129,6 +129,11 @@ JOBS = {
         "module": "scripts.sweeps.causal_alignment_window",
         "parameters": {"test_subject": SUBJECTS, "network_seed": (42, 0, 1)},
     },
+    # Batch 10: batch 7, the sliding windows and a late block, same grid.
+    "causal-alignment-late-block": {
+        "module": "scripts.sweeps.causal_alignment_late_block",
+        "parameters": {"test_subject": SUBJECTS, "network_seed": (42, 0, 1)},
+    },
     # Batch 8: same grids as jobs 8 (kappa = 0) and 7.
     "mdm-rank-two-optimisation": {
         "module": "scripts.sweeps.mdm_rank_two_optimisation",

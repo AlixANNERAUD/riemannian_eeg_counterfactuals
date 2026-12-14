@@ -63,6 +63,11 @@ only recentre.
   (exponential forgetting), w in `FORGETTING_STEPS`;
 - ``forgetting_<w>_session_one``: M_0 is the mean of the first session, and
   the step is w from the first trial;
+- ``block_<N>_from_<S>`` (batch 10, `late_block_alignments`): mean (and power) of
+  the N trials S + 1 to S + N of the second session. The trials 1 to S + N
+  are calibration trials: they are not evaluated. The block is fixed, like
+  ``block_<N>``, but it starts later in the session, so a start-of-session
+  effect shorter than S trials does not apply to it;
 - ``window_<W>`` (batch 9, `window_alignments`): the mean before trial n is the
   Riemannian mean of the W previous trials (the trials n - W to n - 1,
   counted from 1; fewer at the start). Trial n and the later trials are never
@@ -105,6 +110,9 @@ JOB = "causal-alignment"
 BLOCK_SIZES = (5, 10, 20, 40)
 # Batch 9: sizes of the sliding windows. 40 is the size of the largest block.
 WINDOW_SIZES = (20, 40, 80)
+# Batch 10: fixed block of the same size as the largest block, taken later in the session.
+LATE_BLOCK_SIZE = 40
+LATE_BLOCK_START = 40
 PRIOR_WEIGHTS = (10, 144)
 FORGETTING_STEPS = (0.05, 0.1)
 # With fewer earlier trials the power is 1. With exactly this number the power
@@ -126,6 +134,7 @@ class Alignment:
     prior_weight: float = 0.0
     forgetting_step: float = 0.0
     window_size: int = 0
+    block_start: int = 0  # index of the first trial of a block (batch 10); 0 for the other kinds
 
     def is_causal(self) -> bool:
         return self.kind != "offline"
@@ -154,6 +163,12 @@ def alignments() -> list[Alignment]:
 def window_alignments() -> list[Alignment]:
     """Sliding window alignments of batch 9. They come after `alignments()` in the batch 9 job."""
     return [Alignment(f"window_{size}", "window", window_size=size) for size in WINDOW_SIZES]
+
+
+def late_block_alignments() -> list[Alignment]:
+    """Fixed block of batch 10. It comes after `window_alignments()` in the batch 10 job."""
+    name = f"block_{LATE_BLOCK_SIZE}_from_{LATE_BLOCK_START}"
+    return [Alignment(name, "block", block_size=LATE_BLOCK_SIZE, block_start=LATE_BLOCK_START)]
 
 
 def step_sizes(alignment: Alignment, count: int) -> np.ndarray:
@@ -304,9 +319,12 @@ def aligned_second_session(alignment: Alignment, X_first, X_second, first_mean, 
         mean = riemannian_mean(X_second)
         power = stretch_power(whiten(X_second, mean))
     elif alignment.kind == "block":
-        if not 0 < alignment.block_size < count:
-            raise ValueError(f"block of {alignment.block_size} trials for a session of {count} trials")
-        block = X_second[:alignment.block_size]
+        block_end = alignment.block_start + alignment.block_size
+        valid = alignment.block_start >= 0 and alignment.block_size > 0 and block_end < count
+        if not valid:
+            raise ValueError(f"block of {alignment.block_size} trials from trial {alignment.block_start} "
+                             f"for a session of {count} trials")
+        block = X_second[alignment.block_start:block_end]
         mean = riemannian_mean(block)
         power = stretch_power(whiten(block, mean))
     else:
@@ -428,10 +446,11 @@ def compute_alignments(data, test_subject: int, network_seed: int, aligned_align
                     "prior_weight": alignment.prior_weight,
                     "forgetting_step": alignment.forgetting_step,
                     "window_size": alignment.window_size,
+                    "block_start": alignment.block_start,
                     "trial_index": index,
                     "run": str(second_runs[index]),
                     "label": str(y_second[index]),
-                    "evaluated": index >= alignment.block_size,
+                    "evaluated": index >= alignment.block_start + alignment.block_size,
                     "spdnet_prediction": str(spdnet[part][index]),
                     "mdm_prediction": str(mdm[part][index]),
                     "mean_distance_to_session_mean": float(mean_distances[index]),
