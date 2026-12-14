@@ -95,8 +95,9 @@ def draw_figure(comparisons: pd.DataFrame):
     note = ("Point : moyenne sur 9 sujets de l'écart apparié (moyenne des 3 graines de chaque sujet). "
             "Moustaches : intervalle à 95 % de cette moyenne (loi de Student à 8 degrés de liberté). "
             "Les fenêtres n'utilisent que les essais passés de la session 2, sans étiquette. "
-            "La fenêtre de 40 essais a le nombre d'essais du bloc. La fenêtre de 80 essais est égale à la "
-            "moyenne incrémentale jusqu'à l'essai 81. La moyenne incrémentale part de l'identité. "
+            "La fenêtre de 40 essais a le nombre d'essais du bloc. La fenêtre de 80 essais utilise les mêmes "
+            "essais que la moyenne incrémentale jusqu'à l'essai 81 (moyenne de Karcher contre récurrence "
+            "géodésique). La moyenne incrémentale part de l'identité. "
             "La ligne « bloc fixe » est le résultat du lot 7.")
     figure.text(0.01, -0.03, textwrap.fill(note, 150), color=SECONDARY, fontsize=9, ha="left", va="top")
     figure.tight_layout()
