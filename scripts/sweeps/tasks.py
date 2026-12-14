@@ -177,7 +177,8 @@ JOBS = {
     "lee2019-mi-spdnet-electrode-maps": {
         "module": "scripts.sweeps.spdnet_electrode_maps",
         "dataset": "Lee2019_MI",
-        "parameters": {"subject": LEE2019_MI_SUBJECTS, "split_seed": tuple(range(5)), "network_seed": (42, 0, 1)},
+        "parameters": {"subject": LEE2019_MI_SUBJECTS, "split_seed": tuple(range(5)),
+                       "network_seed": (42, 0, 1)},
     },
     "cho2017-mdm-electrode-maps": {
         "module": "scripts.sweeps.mdm_electrode_maps",
@@ -187,7 +188,8 @@ JOBS = {
     "cho2017-spdnet-electrode-maps": {
         "module": "scripts.sweeps.spdnet_electrode_maps",
         "dataset": "Cho2017",
-        "parameters": {"subject": CHO2017_SUBJECTS, "split_seed": tuple(range(5)), "network_seed": (42, 0, 1)},
+        "parameters": {"subject": CHO2017_SUBJECTS, "split_seed": tuple(range(5)),
+                       "network_seed": (42, 0, 1)},
     },
 }
 
