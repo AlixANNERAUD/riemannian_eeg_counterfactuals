@@ -36,6 +36,7 @@ from scripts.sweeps import (
     causal_alignment_summary,
     causal_alignment_window_summary,
     electrode_map_summary,
+    lee2019_mi_summary,
     minimal_rank_summary,
     rank_two_optimisation_summary,
     tasks,
@@ -1211,6 +1212,12 @@ def merge_all(results_directory) -> tuple[dict[str, pd.DataFrame], dict]:
         if loaded[f"{model}-rank-two-optimisation"] is not None:
             tables.update(rank_two_optimisation_summary.merge_rank_two_optimisation(
                 model, loaded[f"{model}-rank-two-optimisation"], rank_one))
+    if loaded[lee2019_mi_summary.CROSS_VALIDATION_JOB] is not None:
+        folds = loaded[lee2019_mi_summary.CROSS_VALIDATION_JOB]
+        tables.update(lee2019_mi_summary.merge_cross_validation(folds))
+    if loaded[lee2019_mi_summary.CAUSAL_ALIGNMENT_JOB] is not None:
+        tables.update(lee2019_mi_summary.merge_causal_alignment(
+            loaded[lee2019_mi_summary.CAUSAL_ALIGNMENT_JOB], loaded["causal-alignment"]))
     for job, entry in manifest.items():
         entry["outputs"] = sorted(name for name in tables if _output_job(name) == job)
     return tables, manifest
@@ -1250,6 +1257,8 @@ _OUTPUT_PREFIXES = {
     "causal_alignment_window_": "causal-alignment-window",
     "causal_alignment_": "causal-alignment",
     "mdm_rank_two_optimisation_": "mdm-rank-two-optimisation",
+    "lee2019_mi_spdnet_cross_validation_": "lee2019-mi-spdnet-cross-validation",
+    "lee2019_mi_causal_alignment_": "lee2019-mi-causal-alignment",
 }
 
 

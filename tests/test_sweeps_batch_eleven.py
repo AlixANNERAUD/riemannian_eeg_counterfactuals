@@ -8,7 +8,8 @@ from unittest.mock import patch
 import numpy as np
 import pandas as pd
 
-from scripts.sweeps import causal_alignment, common, datasets, prepare_covariances, tasks
+from scripts.sweeps import causal_alignment, common, datasets, lee2019_mi_summary, merge_results
+from scripts.sweeps import prepare_covariances, tasks
 from tests.test_sweeps_batch_seven import TEST_SUBJECT, synthetic_data
 from tests.test_sweeps_batch_three import fake_train_and_predict
 
@@ -207,6 +208,61 @@ class SubjectFileTests(unittest.TestCase):
         text = prepare_covariances.trial_count_text(arrays)
         expected = "1/1train/left_hand=1 1/4test/right_hand=1 2/1train/left_hand=1 2/4test/right_hand=1"
         self.assertEqual(text, expected)
+
+
+class LeeSummaryTests(unittest.TestCase):
+    def causal_rows(self):
+        data = lee_style_data()
+        frames = []
+        for seed in (42, 0):
+            for subject in (1, 2, 3):
+                with patch.object(causal_alignment, "train_and_predict", fake_train_and_predict()):
+                    rows = causal_alignment.compute(data, test_subject=subject, network_seed=seed)
+                frame = pd.DataFrame(rows).assign(test_subject=subject, network_seed=seed,
+                                                  job="lee2019-mi-causal-alignment", commit="test")
+                frames.append(frame)
+        return pd.concat(frames, ignore_index=True)
+
+    def test_causal_tables_and_paired_differences(self):
+        rows = self.causal_rows()
+        tables = lee2019_mi_summary.merge_causal_alignment(rows, rows)
+        for name in tables:
+            self.assertEqual(merge_results._output_job(name), "lee2019-mi-causal-alignment")
+        trials = tables["lee2019_mi_causal_alignment_trials.csv.gz"]
+        self.assertEqual(set(trials["alignment"]), set(lee2019_mi_summary.TRIAL_ALIGNMENTS))
+        comparisons = tables["lee2019_mi_causal_alignment_comparisons.csv"]
+        self.assertEqual(set(comparisons["dataset"]), {"Lee2019_MI", "BNCI2014_001"})
+        runs = tables["lee2019_mi_causal_alignment_runs.csv.gz"]
+        row = comparisons[(comparisons["dataset"] == "Lee2019_MI") & (comparisons["classifier"] == "mdm")
+                          & (comparisons["model_training"] == "recentred")
+                          & (comparisons["reference_alignment"] == "offline_session_two")].iloc[0]
+        complete = runs[runs["first_evaluated_trial"] == 0]
+        selected = complete[complete["model_training"] == "recentred"]
+        means = selected.groupby(["alignment", "test_subject"])["mdm_balanced_accuracy"].mean()
+        difference = means["incremental_identity"] - means["offline_session_two"]
+        self.assertAlmostEqual(row["difference"], difference.mean())
+        self.assertEqual(row["subjects"], 3)
+        self.assertLessEqual(row["lower_95"], row["difference"])
+
+    def test_cross_validation_summary(self):
+        folds = pd.DataFrame({
+            "subject": [1, 1, 2, 2], "fold": [0, 0, 0, 0], "network_seed": [42, 0, 42, 0],
+            "spdnet_accuracy": [0.8, 0.9, 0.6, 0.7], "mdm_accuracy": [0.75, 0.75, 0.55, 0.55],
+        })
+        tables = lee2019_mi_summary.merge_cross_validation(folds)
+        summary = tables["lee2019_mi_spdnet_cross_validation_summary.csv"].set_index("classifier")
+        self.assertAlmostEqual(summary.loc["spdnet", "mean"], 0.75)
+        self.assertAlmostEqual(summary.loc["mdm", "mean"], 0.65)
+        self.assertAlmostEqual(summary.loc["spdnet_minus_mdm", "difference"], 0.1)
+        self.assertEqual(summary.loc["mdm", "subjects_below_60_percent"], 1)
+        for name in tables:
+            self.assertEqual(merge_results._output_job(name), "lee2019-mi-spdnet-cross-validation")
+
+    def test_trial_counts(self):
+        data = lee_style_data()
+        counts = lee2019_mi_summary.trial_counts(data)
+        self.assertEqual(int(counts["trials"].sum()), len(data["labels"]))
+        self.assertEqual(set(counts["run"]), {"1train", "4test"})
 
 
 if __name__ == "__main__":
