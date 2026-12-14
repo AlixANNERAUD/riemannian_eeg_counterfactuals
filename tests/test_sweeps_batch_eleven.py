@@ -53,7 +53,10 @@ class DatasetSettingsTests(unittest.TestCase):
         lee = datasets.settings("Lee2019_MI")
         self.assertEqual(bnci.subjects, tuple(range(1, 10)))
         self.assertEqual(bnci.sessions, ("0train", "1test"))
-        self.assertEqual(lee.subjects, tuple(range(1, 55)))
+        self.assertEqual(lee.all_subjects, tuple(range(1, 55)))
+        self.assertEqual(sorted(lee.excluded_subjects), [27, 30, 50, 51])
+        self.assertEqual(len(lee.subjects), 50)
+        self.assertNotIn(27, lee.subjects)
         self.assertEqual(lee.sessions, ("1", "2"))
         self.assertEqual(lee.moabb_options, {"test_run": True})
         with self.assertRaises(ValueError):
@@ -86,8 +89,8 @@ class DatasetSettingsTests(unittest.TestCase):
 
 class DatasetJobTests(unittest.TestCase):
     def test_grids_of_the_lee2019_jobs(self):
-        self.assertEqual(tasks.task_count("lee2019-mi-spdnet-cross-validation"), 54 * 3 * 5)
-        self.assertEqual(tasks.task_count("lee2019-mi-causal-alignment"), 5 * 54 * 3)
+        self.assertEqual(tasks.task_count("lee2019-mi-spdnet-cross-validation"), 50 * 3 * 5)
+        self.assertEqual(tasks.task_count("lee2019-mi-causal-alignment"), 5 * 50 * 3)
         self.assertEqual(tasks.job_dataset("lee2019-mi-causal-alignment"), "Lee2019_MI")
         self.assertEqual(tasks.job_dataset("causal-alignment"), "BNCI2014_001")
         first = tasks.task_parameters("lee2019-mi-causal-alignment", 0)

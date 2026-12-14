@@ -18,6 +18,9 @@ Lee2019_MI. Each session (one day) has an offline run (``1train``, 100
 trials) and an online run with feedback (``4test``, 100 trials). Both runs
 have the cue labels in the original files (``y_dec``), so the sweeps load
 both runs (``test_run=True``): 200 trials per session, offline run first.
+Subjects 27, 30, 50 and 51 are excluded: with the estimator of
+BNCI2014_001 (sample covariance, no regularisation), at least one of their
+trials has a covariance that is not positive definite.
 """
 
 from __future__ import annotations
@@ -30,32 +33,45 @@ import numpy as np
 
 DEFAULT_DATASET = "BNCI2014_001"
 DEFAULT_DATA_DIRECTORY = "sweep-data"
+LEE2019_MI_EXCLUSION = ("at least one trial has a sample covariance that is not positive definite "
+                        "(see results/sweeps/README.md, section 21)")
 
 
 @dataclass(frozen=True)
 class DatasetSettings:
-    """Settings of one MOABB dataset in the sweeps."""
+    """Settings of one MOABB dataset in the sweeps.
+
+    ``excluded_subjects`` maps a subject of ``all_subjects`` to the reason of
+    its exclusion. The task grids use ``subjects``, the other subjects.
+    """
 
     name: str
-    subjects: tuple[int, ...]
+    all_subjects: tuple[int, ...]
     sessions: tuple[str, str]
     covariance_file: str
     moabb_options: dict = field(default_factory=dict)
+    excluded_subjects: dict = field(default_factory=dict)
+
+    @property
+    def subjects(self) -> tuple[int, ...]:
+        """Subjects of the task grids: ``all_subjects`` without ``excluded_subjects``."""
+        return tuple(subject for subject in self.all_subjects if subject not in self.excluded_subjects)
 
 
 DATASETS = {
     "BNCI2014_001": DatasetSettings(
         name="BNCI2014_001",
-        subjects=tuple(range(1, 10)),
+        all_subjects=tuple(range(1, 10)),
         sessions=("0train", "1test"),
         covariance_file="covariances.npz",
     ),
     "Lee2019_MI": DatasetSettings(
         name="Lee2019_MI",
-        subjects=tuple(range(1, 55)),
+        all_subjects=tuple(range(1, 55)),
         sessions=("1", "2"),
         covariance_file="lee2019-mi-covariances.npz",
         moabb_options={"test_run": True},
+        excluded_subjects={subject: LEE2019_MI_EXCLUSION for subject in (27, 30, 50, 51)},
     ),
 }
 
