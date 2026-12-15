@@ -190,6 +190,55 @@ Run on 14 December 2026. A first preparation job (3510782) stopped at once, beca
 python -m scripts.sweeps.replication_figures          # figures/30-*.png to figures/32-*.png
 ```
 
+Batch 13 (section 23) runs the modules of jobs 2, 19, 20 and 21 on the 20 sensorimotor electrodes of Lee2019_MI and Cho2017. It uses its own directory, as batch 7, with the Python environment of the shared directory. The covariances of the 20 electrodes are submatrices of the covariance files of batches 11 and 12, so no subject is downloaded again, except subject 1 of each dataset for the check of section 23. One job step (script in the batch directory, not in the repository) runs these commands:
+
+```bash
+python -m scripts.sweeps.select_channels --dataset Lee2019_MI-sensorimotor20 \
+    --input <batch 11>/sweep-data/lee2019-mi-covariances.npz \
+    <batch 11>/sweep-data/lee2019-mi-subjects/subject-12.npz <batch 11>/sweep-data/lee2019-mi-subjects/subject-48.npz \
+    --subject-directory sweep-data/lee2019-mi-sensorimotor20-subjects
+python -m scripts.sweeps.select_channels --dataset Cho2017-sensorimotor20 \
+    --input <batch 12>/sweep-data/cho2017-covariances.npz \
+    --subject-directory sweep-data/cho2017-sensorimotor20-subjects
+# Subjects 27, 30, 50 and 51: computed from the raw files of batch 11.
+MNE_DATA=<batch 11>/sweep-data/mne_data python -m scripts.sweeps.prepare_covariances \
+    --dataset Lee2019_MI-sensorimotor20 --subjects 27 30 50 51 \
+    --subject-directory sweep-data/lee2019-mi-sensorimotor20-subjects
+# Check: subject 1 computed again from the epochs, then compared with its submatrices.
+python -m scripts.sweeps.prepare_covariances --dataset Cho2017-sensorimotor20 --subjects 1 \
+    --subject-directory sweep-data/check-cho2017 --delete-raw
+python -m scripts.sweeps.select_channels --compare sweep-data/cho2017-sensorimotor20-subjects/subject-01.npz \
+    sweep-data/check-cho2017/subject-01.npz
+# (the same two commands for Lee2019_MI-sensorimotor20)
+python -m scripts.sweeps.select_channels --dataset Lee2019_MI-sensorimotor20 \
+    --subject-directory sweep-data/lee2019-mi-sensorimotor20-subjects \
+    --report lee2019_mi_sensorimotor20_subjects.csv
+python -m scripts.sweeps.select_channels --dataset Cho2017-sensorimotor20 \
+    --subject-directory sweep-data/cho2017-sensorimotor20-subjects --report cho2017_sensorimotor20_subjects.csv
+```
+
+Then the covariance files of the three datasets of the jobs, the reference file of Cho2017 with all the electrodes (for the new job `cho2017-spdnet-cross-validation`) and the jobs:
+
+```bash
+for dataset in Lee2019_MI-sensorimotor20 Lee2019_MI-sensorimotor20-batch-11-subjects; do
+    python -m scripts.sweeps.prepare_covariances --dataset "$dataset" \
+        --merge-subject-files sweep-data/lee2019-mi-sensorimotor20-subjects
+done
+python -m scripts.sweeps.prepare_covariances --dataset Cho2017-sensorimotor20 \
+    --merge-subject-files sweep-data/cho2017-sensorimotor20-subjects
+ln -s <batch 12>/sweep-data/cho2017-covariances.npz sweep-data/cho2017-covariances.npz
+sbatch --job-name=sweeps-batch-13 --time=03:00:00 scripts/sweeps/slurm/sweep_jobs.sbatch \
+    <the 9 jobs of batch 13>
+sbatch --dependency=afterany:<first job> --job-name=sweeps-batch-13-resume --time=03:00:00 \
+    scripts/sweeps/slurm/sweep_jobs.sbatch <the 9 jobs of batch 13>
+```
+
+Run on 15 December 2026. A first preparation job (3521195) stopped during the download of Lee2019_MI subject 1 (`ChunkedEncodingError`, incomplete read). The same job again (3521252) completed in 2 minutes 46 seconds. The preparation ran with the code of commit `4281c78`. The later commits up to `0b4eca1` add the subject reports, a comment on the exclusions in `datasets.py` and section 23 of this file, and do not change the code. The three covariance files were merged on the login node (54, 48 and 52 subjects). Slurm job 3521267 ran the 6550 tasks with commit `0b4eca1` in 1 hour 34 minutes 20 seconds of wall-clock time. All 6550 tasks completed, and no task log has an error. The chained job 3521268 found no pending task. Job 3521270 merged all jobs (a directory of symbolic links to the merge directory of batch 12 and to the new jobs) with commit `0b4eca1`: the 122 tables of batches 1 to 12 that the merge writes are byte-identical to the committed tables, except `mdm_minimum_margin_summary.csv` (kept with its committed digits, see above), and every earlier entry of `manifest.json` is identical. The two subject reports and the trial count table of Lee2019_MI are not written by the merge. The figures are made locally from the merged tables:
+
+```bash
+python -m scripts.sweeps.sensorimotor20_figures       # figures/33-*.png to figures/36-*.png
+```
+
 Provenance: each result row of batch 2 has the columns `job` and `commit`. The code on the cluster is a copy without the git history, so the commit comes from the file `sweep-commit` at the repository root (see `code_commit` in `scripts/sweeps/common.py`). `merge_results` writes `manifest.json`: for each job, the tasks with a result, the number of rows, the commits found in the rows (`not recorded` for batch 1) and the merged tables. Large trial tables of batch 2 are gzip files (`*.csv.gz`); pandas reads them directly.
 
 Reproducibility: the re-merge of batch 1 gives the same files. The merge with batch 3 gives the same files for batches 1 and 2, except `mdm_minimum_margin_summary.csv`: its committed version has 17 significant digits instead of the 8 of `merge_results` (same values to 1e-7 relative), and it was kept. The batch 2 jobs train the networks of batch 1 again with the same seeds and threads, and they give the same results: the `raw_all` rows of section 5 are equal to job 4, and the first-axis distance of section 6 is equal to job 3 on all 6032 trials (the `|cos|` on the 4894 trials where job 3 defines it).
@@ -230,6 +279,15 @@ Seeds and splits (`scripts/sweeps/tasks.py`):
 | `lee2019-mi-spdnet-electrode-maps` | Lee2019_MI: 48 subjects x 80/20 splits 0-4 x network seeds 42, 0, 1 | 720 |
 | `cho2017-mdm-electrode-maps` | Cho2017: 52 subjects x 80/20 splits 0-9 | 520 |
 | `cho2017-spdnet-electrode-maps` | Cho2017: 52 subjects x 80/20 splits 0-4 x network seeds 42, 0, 1 | 780 |
+| `lee2019-mi-sensorimotor20-spdnet-cross-validation` | Lee2019_MI, 20 electrodes: 54 subjects x 3 folds (`random_state=42`) x network seeds 42, 0, 1, 2, 3 | 810 |
+| `lee2019-mi-sensorimotor20-causal-alignment` | Lee2019_MI, 20 electrodes: 5 models x 54 left-out subjects x network seeds 42, 0, 1 | 810 |
+| `lee2019-mi-sensorimotor20-batch-11-subjects-causal-alignment` | Lee2019_MI, 20 electrodes: 5 models x 48 left-out subjects of batch 11 x network seeds 42, 0, 1 | 720 |
+| `lee2019-mi-sensorimotor20-mdm-electrode-maps` | Lee2019_MI, 20 electrodes: 54 subjects x 80/20 splits 0-9 | 540 |
+| `lee2019-mi-sensorimotor20-spdnet-electrode-maps` | Lee2019_MI, 20 electrodes: 54 subjects x 80/20 splits 0-4 x network seeds 42, 0, 1 | 810 |
+| `cho2017-spdnet-cross-validation` | Cho2017, 64 electrodes: 52 subjects x 3 folds (`random_state=42`) x network seeds 42, 0, 1, 2, 3 | 780 |
+| `cho2017-sensorimotor20-spdnet-cross-validation` | Cho2017, 20 electrodes: 52 subjects x 3 folds (`random_state=42`) x network seeds 42, 0, 1, 2, 3 | 780 |
+| `cho2017-sensorimotor20-mdm-electrode-maps` | Cho2017, 20 electrodes: 52 subjects x 80/20 splits 0-9 | 520 |
+| `cho2017-sensorimotor20-spdnet-electrode-maps` | Cho2017, 20 electrodes: 52 subjects x 80/20 splits 0-4 x network seeds 42, 0, 1 | 780 |
 
 The network seed goes to both `build_spdnet` and `train_spdnet`, as in notebooks 06 and 07. Seed 42 is the seed of the notebooks. The random rank-one directions use seed 0 in every task, as in the notebooks.
 
@@ -1564,7 +1622,7 @@ Mean test accuracy of the tasks (80/20 splits): Lee2019_MI MDM 60.7 %, SPDNet 75
 - **The SPDNet result replicates.** The gradient axis flips every trial of Cho2017 and all but 5 of 43708 trials of Lee2019_MI within the budget.
 - **For the MDM, the gradient axis flips most trials, but fewer on Lee2019_MI.** 89.9 % of the trials of Lee2019_MI (subject mean 89.8 %, interval 85.3 to 94.3 %), against 97.7 % on BNCI2014_001 and 98.9 % on Cho2017. 15 subjects of Lee2019_MI are below 90 %. The flip share of a subject goes with its MDM accuracy (Spearman 0.61 over the 48 subjects, from `replication_rank_one_subjects.csv`; an association computed after the run), with one exception: subject 29, the most accurate subject (94.5 %), has the lowest flip share (15.9 %), and the full gradient flips 91.0 % of its trials.
 - **The distance ratios are not comparable between datasets.** The budget is the distance to the opposite MDM centre, which grows with the dimension and with the separation of the classes. In dimension 62 and 64, the SPDNet flips at 6 to 7 % of the budget in median, against 20 % on BNCI2014_001.
-- **The cost of the rank-one constraint is larger on Lee2019_MI and Cho2017 for the MDM.** Against the full gradient, the gradient axis is 2.22 (Lee2019_MI) and 2.89 (Cho2017) times further for the MDM, against 1.68 on BNCI2014_001, and 1.91 and 2.10 for the SPDNet, against 1.94. The ratio is above 1 for every subject of every dataset (subject medians 1.42 to 3.94). The dimension (22, 62, 64) is not separated from the dataset (trial length, class separation, MDM accuracy near 60 %), the step from 62 to 64 electrodes changes the ratio as much as the step from 22 to 62, and the SPDNet shows no trend, so these three points do not show an effect of the dimension. The ratio uses only the trials where both directions flip: for the Lee2019_MI MDM, the 10 % of trials where the axis does not flip are left out, so 2.22 is probably too low.
+- **The cost of the rank-one constraint is larger on Lee2019_MI and Cho2017 for the MDM.** Against the full gradient, the gradient axis is 2.22 (Lee2019_MI) and 2.89 (Cho2017) times further for the MDM, against 1.68 on BNCI2014_001, and 1.91 and 2.10 for the SPDNet, against 1.94. The ratio is above 1 for every subject of every dataset (subject medians 1.42 to 3.94). Section 23 compares 20 electrodes with all the electrodes inside each dataset. Here, the dimension (22, 62, 64) is not separated from the dataset (trial length, class separation, MDM accuracy near 60 %), the step from 62 to 64 electrodes changes the ratio as much as the step from 22 to 62, and the SPDNet shows no trend, so these three points do not show an effect of the dimension. The ratio uses only the trials where both directions flip: for the Lee2019_MI MDM, the 10 % of trials where the axis does not flip are left out, so 2.22 is probably too low.
 
 ### Results, electrode maps
 
@@ -1607,6 +1665,144 @@ Pooled over all the trials (`<prefix>_<model>_electrode_maps_electrodes.csv`, sc
 - The budget is defined by the MDM centres, so the distance ratios to the budget are not comparable between datasets of different dimensions. The ratios to the reference geodesic and to the full gradient are inside one dataset.
 - The iterative full-rank counterfactual X* of section 17, the 20 random directions and the dominant axis of sections 1 and 3 are not computed on these datasets. The cost of the rank-one constraint is given against the full gradient only.
 - The per-trial columns of the electrodes are not in the repository (size). The summary tables and the compact trial tables are.
+
+## 23. Twenty sensorimotor electrodes on Lee2019_MI and Cho2017 (`*_sensorimotor20_*`, `sensorimotor20_*`, `cho2017_spdnet_cross_validation_*`)
+
+Questions. Sections 21 and 22 left three causes "not tested". Batch 13 computes the protocols of batches 11 and 12 again with 20 sensorimotor electrodes of the same recordings, and compares each subject with itself:
+
+1. The MDM is near chance on Lee2019_MI (57.4 %) and Cho2017 (about 60 %, 80/20 splits). Does this come in part from the 62 and 64 electrodes without selection?
+2. The Procrustes rotation makes the SPDNet lose 10.7 points against the recentring on Lee2019_MI. The rotation is estimated in dimension 62 from the class means of 200 trials, and its Grassmann optimisation logs "Convergence not reached". Does the rotation recover in dimension 20?
+3. The rank-one constraint costs more on Lee2019_MI and Cho2017 than on BNCI2014_001 (section 22), but the dimension was not separated from the dataset. With the same recordings at 20 and at 62 or 64 electrodes, does the cost change with the dimension?
+
+The section also gives again the comparison of the pattern ṽ and the filter w̃ of section 22 (energy on the motor electrodes). BNCI2014_001, Lee2019_MI and Cho2017 stay the datasets of the earlier sections, and their tables do not change (see "How the tables were produced"). Code: `scripts/sweeps/datasets.py` (the subsets), `scripts/sweeps/select_channels.py` (the covariances of a subset and the exclusion report), `scripts/sweeps/sensorimotor20_summary.py` (the merged tables), `scripts/sweeps/sensorimotor20_figures.py` (figures 33 to 36). The tasks are the modules of jobs 2, 19, 20 and 21 with the dataset of the job.
+
+Electrodes. The 20 electrodes of the 20-channel view of Lee2019_MI ("KU") in Ju et al., "Deep Geodesic Canonical Correlation Analysis for Covariance-Based Neuroimaging Data", ICLR 2024, appendix J.3.1: FC5, FC3, FC1, FC2, FC4, FC6, C5, C3, C1, Cz, C2, C4, C6, CP5, CP3, CP1, CPz, CP2, CP4, CP6. The paper writes the list as "FC-5/3/1/2/4/6, C-5/3/1/z/2/4/5, and CP-5/3/1/z/2/4/6" (also in the caption of its figure 7). C5 appears twice in the C row, and the list has 20 electrodes only with C6, so the last electrode of the row is read as C6. Lee2019_MI and Cho2017 have the 20 names, so the same list is used for both datasets. The 10 motor electrodes of section 18 are in the list, so the uniform motor share (10 / number of electrodes) is 0.5 with 20 electrodes, against 0.161 and 0.156 with all the electrodes.
+
+Covariances. The covariances are the sample covariances (estimator `scm` of `compute_covariances`) of signals that are not re-referenced, after the same 7-35 Hz filter of each electrode. An entry of a sample covariance depends only on the signals of its two electrodes, so the covariance of the 20 electrodes is the principal submatrix of the covariance of all the electrodes. `select_channels` extracts these submatrices from the covariance files of batches 11 and 12, without a new download. Check: subject 1 of each dataset was downloaded again and its 20-electrode covariances computed from the epochs (`prepare_covariances` with the subset); the covariances are identical to the submatrices for Lee2019_MI (400 trials, largest difference 0) and equal to 1.7e-15 relative difference for Cho2017 (200 trials, largest absolute difference 1.0e-10 µV²).
+
+Exclusions. The rule of section 21 (at least one trial with a flat electrode, variance below 1e-6 µV²) is evaluated again on the 20 electrodes. The 6 subjects that batch 11 excluded from Lee2019_MI had their flat electrodes outside the 20 electrodes (TP10 for subject 27, TP9 for subjects 12 and 30, F9 for subject 50, FT9 and FTT10h for subject 51, AF7 for subject 48; section 21 and the diagnosis job of batch 11). Subjects 12 and 48 have subject files of batch 11 with 62 electrodes, so their covariances are submatrices. The preparation of batch 11 stopped for subjects 27, 30, 50 and 51, so their 20-electrode covariances are computed from the raw files of batch 11, which are still on the cluster. No trial of the 54 subjects of Lee2019_MI and of the 52 subjects of Cho2017 has a flat electrode among the 20 electrodes, so no subject is excluded: the smallest eigenvalue of a trial covariance is 0.051 µV² for Lee2019_MI (0.066 to 0.086 µV² for the 6 subjects excluded in batch 11) and 48 µV² for Cho2017. So the Lee2019_MI subset has 54 subjects, 6 more than batch 11, and the results are also given on the 48 subjects of batch 11. Tables `lee2019_mi_sensorimotor20_subjects.csv` and `cho2017_sensorimotor20_subjects.csv` (written by `select_channels --report` from the subject files, not by the merge): for each subject, the trials, the trials with a flat electrode among the 20 electrodes, the smallest eigenvalue of a trial covariance, the median electrode variance, the exclusion by the rule, the exclusion in batch 11 or 12, and the origin of the covariances (submatrix of a file, or computed from the epochs).
+
+Datasets of the jobs (`scripts/sweeps/datasets.py`): `Lee2019_MI-sensorimotor20` (the subjects that pass the rule on the 20 electrodes), `Lee2019_MI-sensorimotor20-batch-11-subjects` (the same electrodes, the 48 subjects of batch 11 only) and `Cho2017-sensorimotor20`. The cross-subject models of the causal alignment train on every other subject of the covariance file. The second Lee2019_MI dataset has only the 48 subjects of batch 11, so its cross-subject models train on the same 47 subjects as in batch 11, and only the number of electrodes changes.
+
+Jobs (grids in "Seeds and splits"), with the protocols, splits, network seeds and trials of batches 11 and 12, unchanged:
+
+- `lee2019-mi-sensorimotor20-spdnet-cross-validation`, `cho2017-sensorimotor20-spdnet-cross-validation`: the 3-fold cross-validation of section 21 (5 network seeds), MDM and SPDNet. The SPDNet reduces the dimension from 20 to 16 (BiMap), against 62 or 64 to 16.
+- `cho2017-spdnet-cross-validation`: the same protocol on Cho2017 with its 64 electrodes. Batch 12 did not run it, and it is the reference of the paired comparison on Cho2017.
+- `lee2019-mi-sensorimotor20-causal-alignment`, `lee2019-mi-sensorimotor20-batch-11-subjects-causal-alignment`: the causal alignment of section 21 (5 models, 3 network seeds).
+- `lee2019-mi-sensorimotor20-mdm-electrode-maps`, `lee2019-mi-sensorimotor20-spdnet-electrode-maps`, `cho2017-sensorimotor20-mdm-electrode-maps`, `cho2017-sensorimotor20-spdnet-electrode-maps`: the electrode maps and rank-one counterfactuals of section 22.
+
+Paired comparisons. For each subject, a measure with the 20 electrodes minus the same measure with all the electrodes of the dataset (`sensorimotor20_montage_comparisons.csv`). Lee2019_MI: the 48 subjects of batch 11, and for the causal alignment the dataset `Lee2019_MI-sensorimotor20-batch-11-subjects`. Cho2017: the 52 subjects. The mean difference over the subjects, its standard error, the 95 % Student interval, the subjects above and below 0, and the two-sided p-value of the paired t test with a Holm correction inside each dataset and family. The measures and the families were fixed in the code (commit `a7ffe92`) before any result of batch 13:
+
+- family `montage`, the three questions: the MDM and the SPDNet accuracy of the cross-validation (question 1, both datasets); for Lee2019_MI, the SPDNet balanced accuracy of the rotated model minus the recentred model, with the offline and with the incremental alignment (question 2); the subject median of the ratio "flip distance of the gradient axis / flip distance of the full gradient" of the MDM and of the SPDNet (question 3, both datasets). 6 comparisons on Lee2019_MI, 4 on Cho2017;
+- family `montage_other`: the same rotated minus recentred difference for the MDM (Lee2019_MI), the flip share of the gradient axis and the test accuracy of the 80/20 splits, for each model;
+- family `subset_against_zero`: for Lee2019_MI, the rotated minus recentred difference with the 20 electrodes against 0 (SPDNet and MDM, offline and incremental).
+
+The comparisons of the pattern and the filter are the comparisons of section 22 (family `pattern_location`, 8 per dataset, and `laterality`, 2 per dataset), computed for the 20-electrode datasets in `sensorimotor20_electrode_maps_comparisons.csv`.
+
+### Readings fixed before the results
+
+This subsection was written and committed (commit `baedc53`) after the preparation of the covariances and before the task jobs ran. No 20-electrode result existed at this commit, and the text of the four readings has not changed since. Before this commit, readings 2 and 3 were compared with the tables of sections 21 and 22 (all the electrodes) to give their reference values. A difference "is shown" when its Holm-corrected p-value is below 0.05; otherwise it is "not shown", which does not show that the two values are equal.
+
+1. **MDM and number of electrodes.** If the MDM accuracy is higher with the 20 electrodes on a dataset (difference above 0, shown), the 62 or 64 electrodes without selection are shown as one cause of the low MDM accuracy on this dataset. The part of the SPDNet minus MDM gap that the subset removes, (gap with all the electrodes − gap with 20) / gap with all the electrodes, is given without an interval. If the difference is not shown, this cause is not shown; if it is below 0, the subset lowers the MDM. The SPDNet difference has no expected sign: the BiMap layer learns its own projection of the electrodes. A higher MDM with 20 electrodes does not separate the number of electrodes from their position: the 20 electrodes are a selection of the electrodes above the motor cortex.
+2. **Procrustes rotation in dimension 20.** The rotation "recovers" if, for the SPDNet with the 20 electrodes, the rotated minus recentred difference is not shown below 0 (family `subset_against_zero`) and the change of this difference from 62 to 20 electrodes is shown above 0 (family `montage`), with the offline and with the incremental alignment. If the change is shown above 0 but the difference with 20 electrodes stays shown below 0, the recovery is partial. If the change is not shown, an effect of the dimension is not shown. The number of `rotated` tasks that log "Convergence not reached" is given for both numbers of electrodes, without a test. A recovery shows that the subset helps the rotation; it does not separate the dimension from the removal of the electrodes that do not see the motor cortex.
+3. **Cost of the rank one and dimension.** The cost grows with the dimension inside a dataset if the median ratio is lower with the 20 electrodes (difference below 0, shown). The reading is made for each model and dataset; "for both datasets" needs the result on both. If the differences are not shown, an effect of the dimension is not shown. Limits fixed before the results: the correctly classified test trials, the budget (the distance to the opposite MDM centre) and the trained networks change with the electrodes, so the trials of the two medians are not the same.
+4. **Pattern and filter.** The comparisons of section 22 are computed for the 20 electrodes. With 20 electrodes, half of the montage is motor electrodes, so the motor share has less room to differ between the pattern and the filter; the share of C3 and C4 (uniform share 0.1) is the more selective measure. The result is compared with section 22 (filter at least as high as the pattern in 5 of 6 pairs) by the signs and the intervals of the differences. "With a better MDM" holds only if reading 1 shows a higher MDM.
+
+The other results of the 20-electrode datasets (cross-validation of all the kept subjects, causal alignment with the non-inferiority test of section 21, rank-one summary, electrode maps) are reported as in sections 21 and 22, without a comparison with all the electrodes.
+
+### Results, question 1: MDM and number of electrodes
+
+3-fold cross-validation, mean over the subjects (`<prefix>_spdnet_cross_validation_summary.csv`) and paired difference "20 electrodes minus all the electrodes" (`sensorimotor20_montage_comparisons.csv`, family `montage`, Holm inside the dataset):
+
+| Dataset, model | Subjects | All electrodes | 20 electrodes | 20 minus all (95 % interval) | Subjects above / below | Holm p |
+|---|---|---|---|---|---|---|
+| Lee2019_MI, MDM | 48 | 57.4 % | 65.1 % | +7.7 points (+4.9 to +10.5) | 40 / 8 | 6e-6 |
+| Lee2019_MI, SPDNet | 48 | 75.7 % | 75.9 % | +0.2 points (-1.8 to +2.2) | | 0.83 |
+| Cho2017, MDM | 52 | 57.1 % | 60.9 % | +3.8 points (+1.5 to +6.1) | 40 / 12 | 0.004 |
+| Cho2017, SPDNet | 52 | 66.6 % | 65.6 % | -1.0 points (-3.5 to +1.5) | | 0.42 |
+
+The Cho2017 row with all the electrodes comes from the new job `cho2017-spdnet-cross-validation` (64 electrodes). The test accuracy of the 80/20 splits of the electrode map jobs gives the same signs (family `montage_other`): MDM +6.3 points (+4.0 to +8.7; Holm p 1e-5) on Lee2019_MI and +2.4 points (+0.2 to +4.7; Holm p 0.10) on Cho2017, SPDNet -0.2 and -1.1 points.
+
+- **The MDM is more accurate with the 20 electrodes on both datasets (shown).** So the 62 and 64 electrodes without selection are one cause of the low MDM accuracy (reading 1). The 20 electrodes are the electrodes above the motor cortex, so the result does not separate the number of electrodes from their position.
+- **The subset removes about 41 % (Lee2019_MI) and 50 % (Cho2017) of the SPDNet minus MDM gap.** The gap goes from 18.3 to 10.8 points on Lee2019_MI (48 subjects) and from 9.5 to 4.7 points on Cho2017. The gap stays above 0: on all 54 subjects of the Lee2019_MI subset, +10.8 points (+8.7 to +12.9), 54 subjects of 54 above; on Cho2017, +4.7 points (+3.4 to +6.0), 45 of 52 above.
+- **The MDM stays near chance for many subjects.** With the 20 electrodes, 32 of the 54 Lee2019_MI subjects (median 57.6 %) and 26 of the 52 Cho2017 subjects are below 60 %.
+- **No change of the SPDNet is shown.** The intervals do not exclude a change of about 2 points in either direction on Lee2019_MI (-1.8 to +2.2) and a loss of 3.5 points on Cho2017 (-3.5 to +1.5).
+
+### Results, question 2: Procrustes rotation in dimension 20
+
+SPDNet balanced accuracy of the `rotated` cross-subject model minus the `recentred` model (session 2 of each left-out subject, mean of the 3 network seeds), on the 48 subjects of batch 11; the cross-subject models train on the same 47 other subjects with 62 and with 20 electrodes:
+
+| Classifier, alignment | 62 electrodes | 20 electrodes (95 % interval; subjects above / below; Holm p against 0) | Change from 62 to 20 (95 % interval; Holm p) |
+|---|---|---|---|
+| SPDNet, offline | -11.2 points | -7.8 (-10.0 to -5.7; 5 / 42; 8e-9) | +3.4 (+1.4 to +5.3; 0.004) |
+| SPDNet, incremental | -10.7 points | -7.8 (-9.8 to -5.8; 4 / 44; 2e-9) | +2.9 (+0.6 to +5.2; 0.027) |
+| MDM, offline | +0.7 points | -0.7 (-2.4 to +1.0; 0.63) | -1.4 (-3.8 to +0.9; 0.88) |
+| MDM, incremental | +0.6 points | -0.9 (-2.7 to +0.9; 0.63) | -1.5 (-3.9 to +0.9; 0.88) |
+
+The change of the SPDNet is in family `montage`, the MDM change in `montage_other`, and the differences against 0 in `subset_against_zero` (Holm over the four rows of this family). With all 54 subjects of the subset (the cross-subject models train on 53 other subjects), the SPDNet difference is -7.1 points (-9.0 to -5.1; 7 / 46) with the incremental alignment and -7.1 points offline (from `lee2019_mi_sensorimotor20_causal_alignment_runs.csv.gz`), and the MDM difference is -0.6 points (-2.2 to +1.0).
+
+- **The recovery of the SPDNet is partial (reading 2).** The loss of the rotation against the recentring is about 3 points smaller with the 20 electrodes (shown for both alignments); both models change (offline, 48 subjects: the recentred SPDNet goes from 77.1 % to 75.7 % and the rotated SPDNet from 65.9 % to 67.8 %, not tested), but the rotated SPDNet stays about 7.8 points below the recentred SPDNet (shown). With 20 electrodes, the rotated SPDNet (67.8 %, incremental) is also below the within-subject recentred SPDNet (73.1 %, -5.3 points, Holm p 1e-4) and no difference is shown with the within-subject SPDNet without alignment (67.1 %).
+- Both models of the difference change. Offline, on the 48 subjects, the recentred SPDNet goes from 77.1 % to 75.7 % and the rotated SPDNet from 65.9 % to 67.8 % (computed after the results, without a test).
+- **The warning of the optimisation does not change.** "Convergence not reached" is logged by every `rotated` task with 20 electrodes (144 of 144 tasks of `lee2019-mi-sensorimotor20-batch-11-subjects-causal-alignment`, 162 of 162 tasks of `lee2019-mi-sensorimotor20-causal-alignment`, twice per task), as with 62 electrodes (144 of 144 tasks of batch 11). So this warning alone does not explain the loss, and the data do not show whether the rotation reaches its optimum.
+- **For the MDM, no effect of the rotation and no change is shown,** as with 62 electrodes.
+- The subset changes the dimension and removes the electrodes that do not see the motor cortex at the same time, so the result does not separate these two causes.
+
+Causal alignment with the 20 electrodes (`lee2019_mi_sensorimotor20_causal_alignment_comparisons.csv`, the test of section 21 with a margin of 1 point): the incremental alignment is not worse than the offline alignment by more than 1 point (non-inferiority shown at the threshold 0.025 of section 21, Holm p 0.015 at most) for every model except the within-subject recentred MDM, on the 54 and on the 48 subjects (-0.6 points, -1.2 to -0.1, Holm p 0.12, and -0.9 points, -1.4 to -0.4, Holm p 0.34). On the 48 subjects, this MDM loses with the incremental alignment (difference below 0, Holm p 0.001). With all the electrodes (section 21), the non-inferiority was shown for 3 of the 6 models. This comparison between the two numbers of electrodes is not a paired test. The recentring gains +4.3 points (SPDNet) and +6.1 points (MDM) against the raw cross-subject model with the incremental alignment (54 subjects, Holm p below 1e-4).
+
+### Results, question 3: cost of the rank one and dimension
+
+Gradient axis (method 1), pooled over the trials of the 20-electrode datasets (`sensorimotor20_rank_one_summary.csv`), with the values of section 22 for all the electrodes:
+
+| Dataset, model | Trials | Flips | Flip share, subject mean (95 % interval) | Lowest subject flip share | Median distance / reference | Median distance / budget | Median distance / full gradient (q1-q3), 20 electrodes | Same, all electrodes (section 22) |
+|---|---|---|---|---|---|---|---|---|
+| Lee2019_MI (54 subjects), MDM | 28474 | 94.3 % | 94.0 % (90.5-97.5) | 30.5 % | 0.508 | 0.314 | 1.62 (1.46-1.89) | 2.22 (1.86-2.75) |
+| Lee2019_MI (54 subjects), SPDNet | 48249 | 100 % | 100 % | 100 % | | 0.146 | 1.84 (1.71-2.05) | 1.91 (1.75-2.12) |
+| Cho2017, MDM | 13030 | 98.6 % | 98.5 % (97.5-99.5) | 79.9 % | 0.439 | 0.240 | 1.78 (1.61-1.99) | 2.89 (2.48-3.28) |
+| Cho2017, SPDNet | 20764 | 100 % | 100 % | 100 % | | 0.140 | 2.02 (1.85-2.17) | 2.10 (1.93-2.26) |
+
+Paired over the subjects (subject median of the ratio to the full gradient, family `montage`):
+
+| Dataset, model | Subjects | All electrodes | 20 electrodes | 20 minus all (95 % interval) | Subjects above / below | Holm p |
+|---|---|---|---|---|---|---|
+| Lee2019_MI, MDM | 48 | 2.45 | 1.72 | -0.72 (-0.83 to -0.62) | 0 / 48 | 2e-17 |
+| Lee2019_MI, SPDNet | 48 | 1.97 | 1.89 | -0.08 (-0.13 to -0.03) | 19 / 29 | 0.009 |
+| Cho2017, MDM | 52 | 2.94 | 1.82 | -1.12 (-1.25 to -0.99) | 1 / 51 | 1e-22 |
+| Cho2017, SPDNet | 52 | 2.11 | 2.02 | -0.08 (-0.13 to -0.04) | 14 / 38 | 0.0009 |
+
+(Means of the subject medians, so the values differ from the pooled medians of the first table.)
+
+- **Inside each dataset, the rank-one constraint costs less with 20 electrodes than with 62 or 64, for both models (shown, reading 3).** For the MDM, the change is large (about -0.7 and -1.1) and goes in the same direction for 48 of 48 and 51 of 52 subjects. For the SPDNet, the change is small (-0.08 on both datasets). Descriptive only: with 20 electrodes, the MDM medians pooled over the trials (1.62 and 1.78) are near the BNCI2014_001 value with 22 electrodes (1.68). These medians use different trials and datasets and are not tested. For the SPDNet, the values with all the electrodes (1.91 and 2.10) were already near BNCI2014_001 (1.94).
+- The two medians do not use the same trials: the correctly classified test trials, the budget and the trained networks change with the electrodes. For the Lee2019_MI MDM, the flip share of the gradient axis also changes (89.8 % to 94.0 % of the trials, +4.2 points, +1.5 to +6.9, Holm p 0.017, family `montage_other`), so the ratio uses more trials with 20 electrodes. On Cho2017, no change of the MDM flip share is shown (98.9 % to 98.5 %). The SPDNet flips 100 % of the trials in both cases.
+- The 20 electrodes change the dimension and the electrodes at the same time. The result shows that the cost depends on the montage inside a dataset; it does not separate the dimension from the position of the electrodes.
+
+### Results, pattern and filter
+
+Pattern maps of method 1 with the 20 electrodes (`sensorimotor20_electrode_maps_subjects.csv`, `sensorimotor20_electrode_maps_comparisons.csv`), mean over the subjects of the subject energy shares (uniform motor share 0.5, uniform C3-C4 share 0.1):
+
+| Dataset, model | Subjects | Motor share: pattern / filter / random | Pattern minus random, motor share (95 % interval; Holm p) | Pattern minus filter, motor share (95 % interval; Holm p) | Pattern minus filter, C3-C4 share (95 % interval; Holm p) | Right minus left, pattern (95 % interval; Holm p) |
+|---|---|---|---|---|---|---|
+| Lee2019_MI, MDM | 54 | 0.603 / 0.622 / 0.498 | +0.105 (+0.080 to +0.130; 2e-10) | -0.019 (-0.057 to +0.018; 0.53) | -0.119 (-0.164 to -0.074; 1e-5) | +0.081 (-0.037 to +0.198; 0.17) |
+| Lee2019_MI, SPDNet | 54 | 0.567 / 0.584 / 0.500 | +0.068 (+0.043 to +0.092; 5e-6) | -0.017 (-0.048 to +0.013; 0.53) | -0.084 (-0.118 to -0.050; 3e-5) | +0.100 (+0.004 to +0.197; 0.084) |
+| Cho2017, MDM | 52 | 0.533 / 0.524 / 0.506 | +0.027 (+0.008 to +0.046; 0.026) | +0.010 (-0.026 to +0.045; 0.59) | -0.077 (-0.115 to -0.038; 0.002) | +0.044 (-0.026 to +0.114; 0.21) |
+| Cho2017, SPDNet | 52 | 0.520 / 0.554 / 0.507 | +0.013 (-0.006 to +0.033; 0.51) | -0.034 (-0.058 to -0.011; 0.026) | -0.057 (-0.086 to -0.029; 0.002) | +0.103 (+0.046 to +0.160; 0.001) |
+
+On the 48 subjects of batch 11, the Lee2019_MI values are near: pattern minus filter -0.018 (MDM, Holm p 0.38) and -0.026 (SPDNet, 0.24) for the motor share, -0.120 and -0.092 (Holm p 5e-5) for the C3-C4 share. Pooled over the trials, the first electrodes of the pattern energy are C4, CP4, C3 (Lee2019_MI MDM), C4, CP4, CP6 (Lee2019_MI SPDNet, C3 at rank 5), CP4, C4, CP2 (Cho2017 MDM, C3 at rank 4) and C4, CP4, CP2 (Cho2017 SPDNet, C3 at rank 14); C4 is the first electrode of the four filter maps. The random patterns put their energy first on FC6 (Lee2019_MI) and CP2 (Cho2017).
+
+- **The pattern is still not more concentrated than the filter (reading 4).** For the motor share, the point estimate of the filter is at least as high as the pattern in 3 of 4 pairs, and the difference is shown only for the Cho2017 SPDNet (filter higher). For the C3-C4 share, the filter is higher than the pattern for both models and both datasets (shown). Section 22 had the filter at least as high in 5 of 6 pairs. So the better MDM of reading 1 does not make the pattern more concentrated on the motor electrodes than the filter, with this measure.
+- On Cho2017, the SPDNet pattern had a higher motor share than the filter with 64 electrodes (+0.024, Holm p 0.013, section 22) and has a lower one with 20 electrodes (-0.034, Holm p 0.026). The sign of this difference depends on the montage.
+- **The pattern is more concentrated than the random patterns on Lee2019_MI (both models) and for the Cho2017 MDM (shown), not shown for the Cho2017 SPDNet,** as with all the electrodes. Half of the 20 electrodes are motor electrodes, so these differences have less room than in section 22.
+- The pattern energy is more consistent between the trials of a subject than the filter energy (median explained share 0.77 to 0.87 for the pattern, 0.59 to 0.76 for the filter).
+
+Figures: `figures/33-sous-ensemble-20-precision.png` (cross-validation accuracy of each subject, all electrodes against 20), `figures/34-sous-ensemble-20-procrustes.png` (rotated minus recentred of each subject, 62 against 20 electrodes), `figures/35-sous-ensemble-20-cout-rang-un.png` (subject median of the ratio to the full gradient), `figures/36-sous-ensemble-20-motif-filtre.png` (pattern minus filter of each subject, four montages).
+
+### Limits
+
+- The subset changes the number of electrodes and keeps only the electrodes above the motor cortex. No result of this section separates the dimension from the position of the electrodes. A control with 20 electrodes at other positions (for example a random selection) is not computed.
+- The list of electrodes comes from one paper and has a probable typing error (the second C5 is read as C6). The list was not selected on these data.
+- The covariances are submatrices of signals that are not re-referenced. Another reference (for example the common average of the 20 electrodes) is not a submatrix and can change all the results.
+- Lee2019_MI has 54 subjects with 20 electrodes and 48 with 62. The paired comparisons use the 48 subjects of batch 11; the results of the 6 other subjects are in the tables of the 54-subject dataset only.
+- The Procrustes result is for the rotation of pyRiemann with the Euclidean distance between class means, as in sections 10 and 21. The rotation with the AIRM distance (section 15) is not computed on Lee2019_MI.
+- The paired comparisons, the families and the Holm correction were fixed before the results, but the Holm correction is inside each dataset and family, not across the datasets. Some numbers of this section were computed after the results (the part of the gap, the counts of the warnings, the 54-subject causal alignment values).
 
 ## Deviations from the notebooks
 

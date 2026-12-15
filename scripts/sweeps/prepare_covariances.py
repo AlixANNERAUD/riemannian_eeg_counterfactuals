@@ -11,7 +11,9 @@ Two separate steps, because the compute nodes may have no Internet access
 
 ``--dataset`` selects the dataset (`scripts.sweeps.datasets`, default
 BNCI2014_001). Without ``--subject-directory``, all subjects are computed in
-memory and written to ``--output``.
+memory and written to ``--output``. For a subset of electrodes (``channels``
+of the dataset settings), the covariances are computed from the signals of
+these electrodes only, in the order of ``channels``.
 
 A large dataset (Lee2019_MI: about 610 MB per subject and session) can be
 processed one subject at a time:
@@ -52,16 +54,34 @@ def subject_file(directory, subject: int) -> Path:
     return Path(directory) / f"subject-{subject:02d}.npz"
 
 
-def subject_arrays(dataset, subject: int) -> tuple[dict, list]:
-    """Covariances and trial descriptions of one subject, and its channel names."""
+def channel_indices(names, channels) -> list[int]:
+    """Positions of ``channels`` in ``names``, in the order of ``channels``."""
+    names = [str(name) for name in names]
+    missing = [channel for channel in channels if channel not in names]
+    if missing:
+        raise ValueError(f"the channels {missing} are absent from the data")
+    return [names.index(channel) for channel in channels]
+
+
+def subject_arrays(dataset, subject: int, channels=()) -> tuple[dict, list]:
+    """Covariances and trial descriptions of one subject, and its channel names.
+
+    ``channels`` keeps only these electrodes, in this order (empty: all the electrodes).
+    """
     from utilities.covariances import compute_covariances
     from utilities.preprocessing import load_motor_imagery_epochs
 
     epochs, labels, metadata = load_motor_imagery_epochs(
         dataset, subjects=[subject], filters=[FILTER_BAND], events=EVENTS
     )
+    signals = epochs.get_data()
+    channel_names = list(epochs.ch_names)
+    if channels:
+        indices = channel_indices(channel_names, channels)
+        signals = signals[:, indices, :]
+        channel_names = list(channels)
     arrays = {
-        "covariances": compute_covariances(epochs.get_data()),
+        "covariances": compute_covariances(signals),
         # Fixed-width strings: object arrays would need pickle to be read back.
         "labels": np.asarray(labels, dtype=str),
         "subjects": np.full(len(labels), subject),
@@ -69,8 +89,7 @@ def subject_arrays(dataset, subject: int) -> tuple[dict, list]:
         "runs": np.asarray(metadata["run"].astype(str), dtype=str),
         "event_samples": np.asarray(epochs.events[:, 0], dtype=np.int64),
     }
-    channel_names = list(epochs.ch_names)
-    del epochs
+    del epochs, signals
     return arrays, channel_names
 
 
@@ -178,7 +197,7 @@ def main(arguments=None) -> None:
             if path.exists():
                 print(f"{path} already exists, nothing to do")
                 continue
-        arrays, channel_names = subject_arrays(dataset, subject)
+        arrays, channel_names = subject_arrays(dataset, subject, settings.channels)
         trial_count = len(arrays["labels"])
         channel_count = len(channel_names)
         counts = trial_count_text(arrays)

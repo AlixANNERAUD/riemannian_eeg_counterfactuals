@@ -2,7 +2,7 @@
 
 Ce document résume les résultats des notebooks 01 à 08 et des calculs sur le cluster, pour la rédaction du rapport et des comptes rendus. Chaque chiffre vient de la version commitée du notebook indiqué (exécution sur CPU). Les notebooks donnent le détail, les figures et le code.
 
-État au 14 décembre 2026. Les travaux en cours sont listés en section 10 et dans l'issue [#1](https://github.com/AlixANNERAUD/riemannian_eeg_counterfactuals/issues/1).
+État au 15 décembre 2026. Les travaux en cours sont listés en section 10 et dans l'issue [#1](https://github.com/AlixANNERAUD/riemannian_eeg_counterfactuals/issues/1).
 
 ## 1. Question
 
@@ -20,8 +20,9 @@ Deux classifieurs sont expliqués : le **MDM** (distance minimale aux centres de
 | Élément | Choix |
 |---|---|
 | Jeu de données | BNCI2014_001 (MOABB), 9 sujets, 2 sessions |
-| Second jeu de données (8.21 et 8.22) | Lee2019_MI (MOABB), 48 sujets sur 54, 2 sessions, 62 électrodes, 200 essais par session |
-| Troisième jeu de données (8.22 seulement) | Cho2017 (MOABB), 52 sujets, 1 session, 64 électrodes, 200 essais (240 pour 3 sujets) |
+| Second jeu de données (8.21 à 8.23) | Lee2019_MI (MOABB), 48 sujets sur 54, 2 sessions, 62 électrodes, 200 essais par session |
+| Troisième jeu de données (8.22 et 8.23) | Cho2017 (MOABB), 52 sujets, 1 session, 64 électrodes, 200 essais (240 pour 3 sujets) |
+| Sous-ensemble d'électrodes (8.23) | 20 électrodes sensorimotrices de Lee2019_MI (54 sujets) et de Cho2017 (52 sujets), sous-matrices des covariances |
 | Classes | main gauche, main droite |
 | Signal | 22 électrodes (BNCI2014_001), 4 s par essai (3 s pour Cho2017), filtre 7-35 Hz |
 | Essais | 288 par sujet (144 par session), classes équilibrées |
@@ -649,7 +650,7 @@ Méthode : même code que 8.2 et 8.18, avec le jeu de données en paramètre. Va
 
 - Le SPDNet fait mieux que le MDM sur **chacun des 48 sujets** (moyenne des graines). Graine par graine, il fait au moins aussi bien sur les 5 graines pour 47 sujets, sur 3 graines pour le sujet 54.
 - La validation croisée mélange les deux sessions. Elle est donc plus favorable qu'un apprentissage sur la session 1 et un test sur la session 2 (colonne « Session 1 seulement » du tableau suivant, ligne « par sujet »).
-- Le MDM est proche du hasard pour beaucoup de sujets : 26 sujets sur 48 sont sous 55 %. L'écart avec le SPDNet est bien plus grand que sur BNCI2014_001. La cause (62 électrodes sans sélection, sujets avec une imagerie motrice faible ou autre) n'est pas testée.
+- Le MDM est proche du hasard pour beaucoup de sujets : 26 sujets sur 48 sont sous 55 %. L'écart avec le SPDNet est bien plus grand que sur BNCI2014_001. La cause (62 électrodes sans sélection, sujets avec une imagerie motrice faible ou autre) n'est pas testée dans ce lot ; 8.23 teste le nombre d'électrodes.
 
 **Alignement causal** : précision équilibrée sur les 200 essais de la session 2, moyenne des 48 sujets (SPDNet / MDM) :
 
@@ -672,7 +673,7 @@ Méthode : même code que 8.2 et 8.18, avec le jeu de données en paramètre. Va
 - Une seule perte se distingue de 0 : le SPDNet recentré entre sujets, −0,65 point (valeur p bilatérale corrigée 0,009 ; 30 sujets en dessous de 0, 17 au-dessus). Une partie vient des premiers essais : sur les essais 1 à 10, il classe bien 68,9 % des essais avec l'alignement incrémental et 74,4 % hors ligne ; sur les essais 41 à 200, 76,7 % et 77,1 %.
 - Sur BNCI2014_001, avec 9 sujets, aucune comparaison ne montre une perte inférieure à 1 point (valeurs p corrigées de 0,052 à 0,44), comme en 8.18.
 - Les autres résultats de 8.18 se retrouvent (valeurs p corrigées sous 0,001) : le recentrage incrémental apporte +5,4 points [+3,8 ; +6,9] (SPDNet) et +6,8 [+4,6 ; +9,0] (MDM) par rapport à l'absence d'alignement (+6,0 et +6,8 hors ligne), et l'alignement incrémental fait mieux que l'alignement sur la session 1 seule (+5,9 à +7,5 points).
-- **La rotation de Procrustes ne se réplique pas pour le SPDNet** : −10,7 points par rapport au SPDNet recentré [−13,6 ; −7,9], 44 sujets sur 48 en dessous ; pour le MDM, pas d'écart (+0,6 [−2,0 ; +3,2]). Sur BNCI2014_001 (9 sujets), la rotation apportait en moyenne +5,2 points au SPDNet (intervalle [−1,6 ; +12,0], valeur p corrigée 0,62) et +7,3 points au MDM ([+1,1 ; +13,6], valeur p corrigée 0,36). La cause n'est pas testée : la rotation est estimée sur les moyennes de classe de 200 essais en dimension 62, et son optimisation sur la grassmannienne signale « Convergence not reached » dans chaque tâche `rotated` (aussi sur BNCI2014_001).
+- **La rotation de Procrustes ne se réplique pas pour le SPDNet** : −10,7 points par rapport au SPDNet recentré [−13,6 ; −7,9], 44 sujets sur 48 en dessous ; pour le MDM, pas d'écart (+0,6 [−2,0 ; +3,2]). Sur BNCI2014_001 (9 sujets), la rotation apportait en moyenne +5,2 points au SPDNet (intervalle [−1,6 ; +12,0], valeur p corrigée 0,62) et +7,3 points au MDM ([+1,1 ; +13,6], valeur p corrigée 0,36). La cause n'est pas testée dans ce lot : la rotation est estimée sur les moyennes de classe de 200 essais en dimension 62, et son optimisation sur la grassmannienne signale « Convergence not reached » dans chaque tâche `rotated` (aussi sur BNCI2014_001). 8.23 teste la dimension 20.
 
 **Ce qui est montré** : sur Lee2019_MI (48 sujets), le SPDNet fait mieux que le MDM sur chaque sujet en validation croisée par sujet. L'alignement incrémental, sans étiquette et sans essai futur, reste proche de l'alignement hors ligne : les 6 écarts moyens vont de −0,65 à +0,05 point. Sans correction, 5 intervalles sur 6 excluent une perte de 1 point ; avec la correction de Holm, 3 sur 6, dont 2 pour les modèles Procrustes, qui classent mal avec le SPDNet. Le gain du recentrage entre sujets se retrouve.
 
@@ -706,7 +707,7 @@ Un intervalle de Student d'une part n'est pas borné par 100 % (BNCI2014_001, MD
 
 - **Le résultat du SPDNet se réplique** : l'axe du gradient fait basculer tous les essais de Cho2017 et tous sauf 5 des 43708 essais de Lee2019_MI dans le budget.
 - **Pour le MDM, l'axe du gradient fait basculer la plupart des essais, mais moins sur Lee2019_MI** : 89,9 %, et 15 sujets sur 48 sous 90 %. La part de bascules d'un sujet va avec la précision de son MDM (Spearman 0,61 sur les 48 sujets, association calculée après le calcul), sauf pour le sujet 29, le plus précis (94,5 %), qui a la part la plus basse (15,9 %).
-- **Le coût du rang 1 est plus élevé sur Lee2019_MI et Cho2017 pour le MDM** : l'axe bascule 2,2 fois (Lee2019_MI) et 2,9 fois (Cho2017) plus loin que le gradient complet, contre 1,7 fois sur BNCI2014_001 ; pour le SPDNet, 1,9 et 2,1 fois, contre 1,9. Le rapport dépasse 1 pour chaque sujet des trois jeux de données. La dimension (22, 62, 64) n'est pas séparée du jeu de données (durée de l'essai, séparation des classes, précision du MDM proche de 60 %), le passage de 62 à 64 électrodes change autant le rapport que le passage de 22 à 62, et le SPDNet ne montre pas de tendance : ces trois points ne montrent pas un effet de la dimension. La référence est ici le gradient complet, pas X* : en 8.15, X* est un peu plus proche que le gradient complet pour le MDM (0,986 fois en médiane), donc un rapport à X* serait du même ordre.
+- **Le coût du rang 1 est plus élevé sur Lee2019_MI et Cho2017 pour le MDM** : l'axe bascule 2,2 fois (Lee2019_MI) et 2,9 fois (Cho2017) plus loin que le gradient complet, contre 1,7 fois sur BNCI2014_001 ; pour le SPDNet, 1,9 et 2,1 fois, contre 1,9. Le rapport dépasse 1 pour chaque sujet des trois jeux de données. La dimension (22, 62, 64) n'est pas séparée du jeu de données (durée de l'essai, séparation des classes, précision du MDM proche de 60 %), le passage de 62 à 64 électrodes change autant le rapport que le passage de 22 à 62, et le SPDNet ne montre pas de tendance : ces trois points ne montrent pas un effet de la dimension (8.23 compare les mêmes enregistrements avec 20 électrodes). La référence est ici le gradient complet, pas X* : en 8.15, X* est un peu plus proche que le gradient complet pour le MDM (0,986 fois en médiane), donc un rapport à X* serait du même ordre.
 - Les rapports au budget ne se comparent pas d'un jeu de données à l'autre : le budget dépend des centres du MDM, donc de la dimension (le SPDNet bascule à 6 ou 7 % du budget en médiane en dimension 62 et 64, contre 20 % sur BNCI2014_001).
 
 **Cartes d'électrodes** : part de l'énergie sur les 10 électrodes motrices, moyenne des sujets (énergie du sujet : moyenne de xᵢ² sur ses contrefactuels de rang 1, vecteurs x de norme 1) :
@@ -727,7 +728,83 @@ Un intervalle de Student d'une part n'est pas borné par 100 % (BNCI2014_001, MD
 
 **Ce qui est montré** : sur deux autres jeux de données (100 sujets en tout), l'axe du gradient fait basculer le SPDNet pour presque tous les essais et le MDM pour 90 à 99 % des essais, avec un coût du rang 1 plus élevé sur ces deux jeux de données pour le MDM (effet de la dimension non séparé du jeu de données) ; sur Lee2019_MI, les motifs de rang 1 des deux modèles ont plus d'énergie sur C3, C4 et leurs voisines que des axes au hasard (intervalles au-dessus de 0 après correction de Holm) ; sur Cho2017, c'est établi pour le MDM seulement, avec un effet plus faible, et non établi pour le SPDNet.
 
-**Ce qui n'est pas montré** : que le motif se lise mieux que le filtre (dans 5 cas sur 6, l'estimation ponctuelle de l'énergie motrice est en faveur du filtre, et une seule de ces différences est significative après correction) ; un effet de la dimension sur le coût du rang 1 ; que C3 et C4 apparaissent ensemble dans le motif d'un sujet ; un lien avec l'imagerie motrice pour les sujets où le MDM est proche du hasard (précision moyenne des tâches du MDM : 60,7 % sur Lee2019_MI, 59,5 % sur Cho2017 ; l'écart motif − hasard va avec la précision, Spearman 0,10 à 0,55, analyse faite après le calcul) ; l'effet d'une autre référence sur Cho2017 (enregistré sans nouvelle référence, la composante commune est grande) ; le contrefactuel itératif de rang plein, les 20 directions au hasard et l'axe dominant de 8.1 et 8.3, non calculés sur ces jeux de données. Les tirages et les graines d'un sujet partagent des essais de test : les intervalles portent sur les sujets seulement.
+**Ce qui n'est pas montré** : que le motif se lise mieux que le filtre (dans 5 cas sur 6, l'estimation ponctuelle de l'énergie motrice est en faveur du filtre, et une seule de ces différences est significative après correction) ; un effet de la dimension sur le coût du rang 1 (voir 8.23 : à jeu de données égal, le coût dépend du montage, sans séparer le nombre d'électrodes de leur position) ; que C3 et C4 apparaissent ensemble dans le motif d'un sujet ; un lien avec l'imagerie motrice pour les sujets où le MDM est proche du hasard (précision moyenne des tâches du MDM : 60,7 % sur Lee2019_MI, 59,5 % sur Cho2017 ; l'écart motif − hasard va avec la précision, Spearman 0,10 à 0,55, analyse faite après le calcul) ; l'effet d'une autre référence sur Cho2017 (enregistré sans nouvelle référence, la composante commune est grande) ; le contrefactuel itératif de rang plein, les 20 directions au hasard et l'axe dominant de 8.1 et 8.3, non calculés sur ces jeux de données. Les tirages et les graines d'un sujet partagent des essais de test : les intervalles portent sur les sujets seulement.
+
+### 8.23 Vingt électrodes sensorimotrices sur Lee2019_MI et Cho2017 (treizième lot)
+
+Question : 8.21 et 8.22 laissent trois causes « non testées ». Ce lot refait les calculs des onzième et douzième lots avec 20 électrodes sensorimotrices des mêmes enregistrements, et compare chaque sujet avec lui-même :
+
+1. le MDM est proche du hasard sur Lee2019_MI et Cho2017 : est-ce en partie à cause des 62 et 64 électrodes sans sélection ?
+2. la rotation de Procrustes fait perdre 10,7 points au SPDNet sur Lee2019_MI : se rétablit-elle en dimension 20 ?
+3. le coût du rang 1 change-t-il avec la dimension, à jeu de données égal ?
+
+Le lot refait aussi la comparaison du motif ṽ et du filtre w̃ de 8.22. Les tables de BNCI2014_001, de Lee2019_MI et de Cho2017 ne changent pas. Les lectures des résultats ont été écrites et enregistrées (commit `baedc53`) avant le calcul : aucun résultat à 20 électrodes n'existait alors, et leur texte n'a pas changé depuis. Avant cet enregistrement, les lectures 2 et 3 ont été comparées aux tables à toutes les électrodes (8.21, 8.22) pour en tirer les valeurs de référence. Détail : section 23 de `results/sweeps/README.md`, figures `figures/33-sous-ensemble-20-precision.png`, `figures/34-sous-ensemble-20-procrustes.png`, `figures/35-sous-ensemble-20-cout-rang-un.png` et `figures/36-sous-ensemble-20-motif-filtre.png`.
+
+Électrodes : FC5, FC3, FC1, FC2, FC4, FC6, C5, C3, C1, Cz, C2, C4, C6, CP5, CP3, CP1, CPz, CP2, CP4, CP6. C'est la vue à 20 électrodes de Lee2019_MI dans Ju et al., « Deep Geodesic Canonical Correlation Analysis for Covariance-Based Neuroimaging Data », ICLR 2024, annexe J.3.1. L'article écrit « C-5/3/1/z/2/4/5 » : C5 y est deux fois, et la liste n'a 20 électrodes qu'avec C6, donc la dernière électrode est lue comme C6. Les deux jeux de données ont les 20 noms. Les 10 électrodes motrices de 8.17 sont dans la liste : avec une répartition égale, leur part est 0,5 (contre 0,16 avec toutes les électrodes).
+
+Covariances : sans nouvelle référence, la covariance d'un essai sur les 20 électrodes est la sous-matrice de la covariance sur toutes les électrodes. Les covariances sont donc extraites des fichiers des onzième et douzième lots, sans nouveau téléchargement. Contrôle : le sujet 1 de chaque jeu de données, recalculé depuis les signaux avec les 20 électrodes, donne les mêmes covariances (écart nul pour Lee2019_MI, écart relatif 1,7·10⁻¹⁵ pour Cho2017).
+
+**Sujets exclus** : aucun. La règle de 8.21 (au moins un essai avec une électrode plate) a été appliquée aux 20 électrodes avant tout résultat. Les électrodes plates des 6 sujets exclus de Lee2019_MI en 8.21 sont toutes hors des 20 électrodes (TP9, TP10, F9, FT9, FTT10h, AF7). Plus petite valeur propre d'une covariance : 0,051 µV² sur Lee2019_MI (de 0,066 à 0,086 µV² pour les 6 sujets exclus en 8.21), 48 µV² sur Cho2017. Lee2019_MI a donc 54 sujets avec 20 électrodes. Les comparaisons appariées utilisent les 48 sujets de 8.21 ; pour l'alignement entre sujets, un jeu de données à part ne garde que ces 48 sujets, pour que les modèles entre sujets apprennent sur les mêmes 47 autres sujets qu'en 8.21. Les résultats sur les 54 sujets sont aussi donnés.
+
+Méthode : le code de 8.21 et 8.22, sans changement, avec le jeu de données en paramètre (mêmes plis, tirages, graines et essais). Le SPDNet réduit la dimension de 20 à 16 au lieu de 62 ou 64 à 16. Pour Cho2017, la validation croisée avec les 64 électrodes, absente du douzième lot, a été calculée comme référence. 6550 tâches en 1 h 34 sur le cluster. Écart apparié « 20 électrodes − toutes » sur les sujets, intervalle à 95 % (loi de Student), valeur p du test t apparié avec correction de Holm dans chaque jeu de données et chaque famille ; les mesures et les familles ont été fixées dans le code avant le calcul. Un écart non significatif après correction est noté « non démontré » : il ne montre pas que les deux valeurs sont égales.
+
+**Question 1, précision du MDM** (validation croisée à 3 plis, moyenne des sujets ; SPDNet : moyenne des 5 graines) :
+
+| Jeu de données, modèle | Toutes les électrodes | 20 électrodes | 20 − toutes [IC 95 %] | Sujets au-dessus / en dessous | p Holm |
+|---|---|---|---|---|---|
+| Lee2019_MI (48 sujets), MDM | 57,4 % | 65,1 % | +7,7 points [+4,9 ; +10,5] | 40 / 8 | 6·10⁻⁶ |
+| Lee2019_MI (48 sujets), SPDNet | 75,7 % | 75,9 % | +0,2 point [−1,8 ; +2,2] | | 0,83 |
+| Cho2017 (52 sujets), MDM | 57,1 % | 60,9 % | +3,8 points [+1,5 ; +6,1] | 40 / 12 | 0,004 |
+| Cho2017 (52 sujets), SPDNet | 66,6 % | 65,6 % | −1,0 point [−3,5 ; +1,5] | | 0,42 |
+
+- **Le MDM est plus précis avec les 20 électrodes, sur les deux jeux de données.** Les 62 et 64 électrodes sans sélection sont donc une des causes de la faiblesse du MDM. Les tirages 80/20 de 8.22 donnent le même sens (+6,3 points sur Lee2019_MI, p Holm 10⁻⁵ ; +2,4 points sur Cho2017, p Holm 0,10).
+- **Le sous-ensemble enlève environ 41 % (Lee2019_MI) et 50 % (Cho2017) de l'écart entre le SPDNet et le MDM** : de 18,3 à 10,8 points sur Lee2019_MI, de 9,5 à 4,7 points sur Cho2017. L'écart reste au-dessus de 0 : +10,8 points [+8,7 ; +12,9] sur les 54 sujets de Lee2019_MI (54 sujets sur 54 au-dessus), +4,7 points [+3,4 ; +6,0] sur Cho2017 (45 sur 52).
+- Le MDM reste proche du hasard pour beaucoup de sujets : avec 20 électrodes, 32 sujets sur 54 de Lee2019_MI et 26 sur 52 de Cho2017 sont sous 60 %.
+- Pour le SPDNet, aucun changement n'est démontré ; les intervalles n'excluent pas un changement d'environ 2 points dans un sens ou dans l'autre sur Lee2019_MI [−1,8 ; +2,2], ni une perte de 3,5 points sur Cho2017 [−3,5 ; +1,5].
+
+**Question 2, rotation de Procrustes** : précision équilibrée de la session 2, SPDNet entre sujets avec rotation (`rotated`) moins SPDNet entre sujets recentré, 48 sujets de 8.21 :
+
+| Classifieur, alignement | 62 électrodes | 20 électrodes [IC 95 %], p Holm contre 0 | Changement de 62 à 20 [IC 95 %], p Holm |
+|---|---|---|---|
+| SPDNet, hors ligne | −11,2 points | −7,8 [−10,0 ; −5,7], p = 8·10⁻⁹ | +3,4 [+1,4 ; +5,3], p = 0,004 |
+| SPDNet, incrémental | −10,7 points | −7,8 [−9,8 ; −5,8], p = 2·10⁻⁹ | +2,9 [+0,6 ; +5,2], p = 0,027 |
+| MDM, hors ligne | +0,7 point | −0,7 [−2,4 ; +1,0], p = 0,63 | −1,4 [−3,8 ; +0,9], p = 0,88 |
+| MDM, incrémental | +0,6 point | −0,9 [−2,7 ; +0,9], p = 0,63 | −1,5 [−3,9 ; +0,9], p = 0,88 |
+
+- **Le rétablissement du SPDNet est partiel.** Avec 20 électrodes, la perte due à la rotation diminue d'environ 3 points (montré pour les deux alignements), mais le SPDNet avec rotation reste environ 7,8 points sous le SPDNet recentré (montré). Sur les 54 sujets, l'écart vaut −7,1 points [−9,0 ; −5,1] (alignement incrémental). Les deux modèles changent : hors ligne, le SPDNet recentré passe de 77,1 % à 75,7 % et le SPDNet avec rotation de 65,9 % à 67,8 % (calculé après le calcul, sans test).
+- **L'avertissement de l'optimisation ne change pas** : « Convergence not reached » apparaît dans chaque tâche `rotated` avec 20 électrodes (144 sur 144, et 162 sur 162 sur les 54 sujets), comme avec 62 électrodes. Cet avertissement seul n'explique donc pas la perte, et les données ne disent pas si la rotation atteint son optimum.
+- Pour le MDM, aucun effet de la rotation et aucun changement ne sont démontrés, comme avec 62 électrodes.
+- Avec 20 électrodes, l'alignement incrémental perd moins de 1 point par rapport à l'alignement hors ligne (non-infériorité montrée au seuil de 0,025 de 8.21, p Holm 0,015 au plus) pour tous les modèles sauf le MDM par sujet recentré (−0,9 point [−1,4 ; −0,4] sur les 48 sujets). Avec 62 électrodes (8.21), elle était montrée pour 3 couples sur 6 ; cette comparaison entre les deux montages n'est pas un test apparié.
+
+**Question 3, coût du rang 1** : rapport « distance de bascule de l'axe du gradient / distance du gradient complet », médiane de chaque sujet, puis moyenne des sujets :
+
+| Jeu de données, modèle | Toutes les électrodes | 20 électrodes | 20 − toutes [IC 95 %] | Sujets au-dessus / en dessous | p Holm |
+|---|---|---|---|---|---|
+| Lee2019_MI (48 sujets), MDM | 2,45 | 1,72 | −0,72 [−0,83 ; −0,62] | 0 / 48 | 2·10⁻¹⁷ |
+| Lee2019_MI (48 sujets), SPDNet | 1,97 | 1,89 | −0,08 [−0,13 ; −0,03] | 19 / 29 | 0,009 |
+| Cho2017 (52 sujets), MDM | 2,94 | 1,82 | −1,12 [−1,25 ; −0,99] | 1 / 51 | 10⁻²² |
+| Cho2017 (52 sujets), SPDNet | 2,11 | 2,02 | −0,08 [−0,13 ; −0,04] | 14 / 38 | 0,0009 |
+
+- **À jeu de données égal, le rang 1 coûte moins avec 20 électrodes qu'avec 62 ou 64, pour les deux modèles (montré).** Pour le MDM, l'écart est grand et va dans le même sens pour 48 sujets sur 48 et 51 sur 52. Pour le SPDNet, il est petit (−0,08). À titre descriptif, sans test : tous essais regroupés, les médianes du MDM avec 20 électrodes (1,62 et 1,78) sont proches de celle de BNCI2014_001 avec 22 électrodes (1,68), sur des essais et des jeux de données différents. Pour le SPDNet, les valeurs avec toutes les électrodes (1,91 et 2,10) étaient déjà proches de BNCI2014_001 (1,94).
+- Avec 20 électrodes, l'axe du gradient fait basculer 94,3 % des essais du MDM sur Lee2019_MI (89,9 % avec 62 électrodes ; +4,2 points par sujet [+1,5 ; +6,9], p Holm 0,017), 98,6 % sur Cho2017 (changement non démontré), et 100 % des essais du SPDNet.
+- Les deux médianes ne portent pas sur les mêmes essais : les essais bien classés, le budget et les réseaux changent avec les électrodes. Pour le MDM de Lee2019_MI, le rapport porte aussi sur plus d'essais avec 20 électrodes (plus de bascules).
+
+**Motif et filtre** (part de l'énergie, moyenne des sujets ; répartition égale : 0,5 sur les 10 électrodes motrices, 0,1 sur C3 et C4) :
+
+| Jeu de données, modèle | Motrices : motif / filtre / hasard | Motif − hasard, motrices [IC 95 %], p Holm | Motif − filtre, motrices [IC 95 %], p Holm | Motif − filtre, C3 et C4 [IC 95 %], p Holm |
+|---|---|---|---|---|
+| Lee2019_MI (54 sujets), MDM | 0,60 / 0,62 / 0,50 | +0,10 [+0,08 ; +0,13], p = 2·10⁻¹⁰ | −0,02 [−0,06 ; +0,02], p = 0,53 | −0,12 [−0,16 ; −0,07], p = 10⁻⁵ |
+| Lee2019_MI (54 sujets), SPDNet | 0,57 / 0,58 / 0,50 | +0,07 [+0,04 ; +0,09], p = 5·10⁻⁶ | −0,02 [−0,05 ; +0,01], p = 0,53 | −0,08 [−0,12 ; −0,05], p = 3·10⁻⁵ |
+| Cho2017 (52 sujets), MDM | 0,53 / 0,52 / 0,51 | +0,03 [+0,01 ; +0,05], p = 0,026 | +0,01 [−0,03 ; +0,04], p = 0,59 | −0,08 [−0,12 ; −0,04], p = 0,002 |
+| Cho2017 (52 sujets), SPDNet | 0,52 / 0,55 / 0,51 | +0,01 [−0,01 ; +0,03], p = 0,51 | −0,03 [−0,06 ; −0,01], p = 0,026 | −0,06 [−0,09 ; −0,03], p = 0,002 |
+
+- **Le motif n'est toujours pas plus concentré que le filtre.** Sur les 10 électrodes motrices, l'estimation ponctuelle est en faveur du filtre dans 3 cas sur 4, et l'écart n'est démontré que pour le SPDNet de Cho2017 (filtre plus haut). Sur C3 et C4, le filtre a plus d'énergie que le motif dans les 4 cas (montré). En 8.22, le filtre avait autant ou plus d'énergie dans 5 cas sur 6. Le meilleur MDM de la question 1 ne rend donc pas le motif plus concentré que le filtre, avec cette mesure. Pour le SPDNet de Cho2017, le signe de l'écart motif − filtre change avec le montage (+0,02 avec 64 électrodes, −0,03 avec 20).
+- Le motif a plus d'énergie motrice que les axes au hasard sur Lee2019_MI (deux modèles) et pour le MDM de Cho2017 (montré) ; pour le SPDNet de Cho2017, ce n'est pas démontré, comme avec toutes les électrodes. Avec 20 électrodes, la moitié du montage est motrice : ces écarts ont moins de place qu'en 8.22.
+- Tous essais regroupés, C4 est la première électrode du filtre dans les 4 cas, et la première ou la deuxième du motif. L'énergie du motif varie moins d'un essai à l'autre d'un sujet que celle du filtre (part expliquée 0,77 à 0,87 contre 0,59 à 0,76 en médiane).
+
+**Ce qui est montré** : à enregistrements égaux, garder 20 électrodes sensorimotrices rend le MDM plus précis sur Lee2019_MI (+7,7 points) et Cho2017 (+3,8 points) et réduit l'écart avec le SPDNet de 41 % (Lee2019_MI) et 50 % (Cho2017, dont une baisse non démontrée du SPDNet) ; il réduit d'environ 3 points la perte du SPDNet avec la rotation de Procrustes sur Lee2019_MI, sans la supprimer (−7,8 points avec 20 électrodes ; le SPDNet recentré baisse de 1,4 point et le SPDNet avec rotation gagne 1,9 point, sans test) ; il réduit le coût du rang 1 pour les deux modèles et les deux jeux de données, fortement pour le MDM (de 2,45 à 1,72 et de 2,94 à 1,82), faiblement pour le SPDNet (−0,08).
+
+**Ce qui n'est pas montré** : la part du nombre d'électrodes et la part de leur position : les 20 électrodes sont choisies au-dessus du cortex moteur, et aucun témoin avec 20 électrodes placées ailleurs n'est calculé ; un changement du SPDNet en validation croisée ; un effet de la rotation ou du nombre d'électrodes sur le MDM avec rotation ; la cause de la perte restante du SPDNet avec rotation (l'avertissement de convergence est le même avec 20 et 62 électrodes) ; que le motif se lise mieux que le filtre ; l'effet d'une autre référence (par exemple la moyenne des 20 électrodes), qui ne donne pas une sous-matrice. La liste des électrodes vient d'un seul article, avec une faute de frappe corrigée (C5 lu comme C6). Les deux médianes du coût du rang 1 ne portent pas sur les mêmes essais. La correction de Holm est faite dans chaque jeu de données, pas entre jeux de données ; la part de l'écart enlevée, les comptes d'avertissements et les valeurs sur les 54 sujets ont été calculés après le calcul.
 
 ## 9. Ce qui est montré et ce qui ne l'est pas
 
@@ -745,6 +822,7 @@ Un intervalle de Student d'une part n'est pas borné par 100 % (BNCI2014_001, MD
 - le long d'un rayon de rang 1, la marge du MDM tend vers une limite calculable, et la meilleure limite possible est la distance de Thompson entre les deux centres (8.12).
 - une seule composante de rang 1 suffit à faire basculer presque tous les essais dans le budget, mais elle coûte 1,7 à 1,9 fois la distance d'un contrefactuel de rang plein, et il en faut 5 à 6 pour s'en approcher à 10 % (8.15).
 - sur Lee2019_MI (48 sujets) et Cho2017 (52 sujets), l'axe du gradient fait basculer le SPDNet pour presque tous les essais et le MDM pour 89,9 % et 98,9 % des essais, à 1,9 à 2,9 fois la distance du gradient complet ; sur Lee2019_MI, les motifs de rang 1 des deux modèles ont plus d'énergie sur les électrodes motrices que des axes au hasard (+0,12 et +0,09, p Holm 2·10⁻⁵), sur Cho2017 pour le MDM seulement (+0,04, p Holm 0,019 ; non établi pour le SPDNet) (8.22).
+- à enregistrements égaux, garder 20 électrodes sensorimotrices rend le MDM plus précis (+7,7 points sur Lee2019_MI, +3,8 sur Cho2017) et réduit l'écart avec le SPDNet de 41 % et 50 % (pour Cho2017, en partie par une baisse non démontrée du SPDNet) ; les 62 et 64 électrodes sans sélection sont donc une des causes de la faiblesse du MDM. Le même sous-ensemble réduit le coût du rang 1 pour les deux modèles et les deux jeux de données (MDM : de 2,45 à 1,72 et de 2,94 à 1,82 fois la distance du gradient complet ; SPDNet : −0,08), et réduit d'environ 3 points la perte du SPDNet avec la rotation de Procrustes sur Lee2019_MI, sans la supprimer (le SPDNet recentré baisse aussi de 1,4 point, sans test) (8.23). Ces effets ne séparent pas le nombre d'électrodes de leur position.
 
 **Pas montré** :
 
@@ -756,8 +834,9 @@ Un intervalle de Student d'une part n'est pas borné par 100 % (BNCI2014_001, MD
 - un budget justifié pour le SPDNet, qui n'a pas de centres de classe ;
 - qu'un modèle appris sur d'autres sujets fasse mieux qu'un modèle appris sur le sujet lui-même, à alignement égal (8.9) ;
 - que l'avantage d'une fenêtre récente sur un bloc fixe vienne d'une dérive de la session plutôt que d'un échauffement du sujet : un bloc pris plus tard donne un résultat entre les deux et aucune comparaison ne résiste à la correction de Holm (8.20) ;
-- que la rotation de Procrustes aide sur un autre jeu de données : sur Lee2019_MI, elle fait perdre 10,7 points au SPDNet, et pour le MDM l'écart ne se distingue pas de 0 (+0,6 [−2,0 ; +3,2]) (8.21) ;
-- que le motif de rang 1 se lise mieux que le filtre : sur les électrodes motrices, le filtre a autant ou plus d'énergie que le motif dans 5 cas (jeu de données, modèle) sur 6, et l'énergie sur une liste d'électrodes n'est qu'une mesure possible de la lisibilité (8.22) ;
+- que la rotation de Procrustes aide sur un autre jeu de données : sur Lee2019_MI, elle fait perdre 10,7 points au SPDNet, et pour le MDM l'écart ne se distingue pas de 0 (+0,6 [−2,0 ; +3,2]) (8.21). Avec 20 électrodes, la perte du SPDNet reste de 7,8 points [−9,8 ; −5,8], et l'optimisation de la rotation signale toujours « Convergence not reached » dans chaque tâche : la cause de la perte restante n'est pas trouvée (8.23) ;
+- que le motif de rang 1 se lise mieux que le filtre : sur les électrodes motrices, le filtre a autant ou plus d'énergie que le motif dans 5 cas (jeu de données, modèle) sur 6, et l'énergie sur une liste d'électrodes n'est qu'une mesure possible de la lisibilité (8.22). Avec 20 électrodes et un MDM plus précis, le filtre a plus d'énergie sur C3 et C4 que le motif dans les 4 cas (8.23) ;
+- la part du nombre d'électrodes et la part de leur position dans les effets du sous-ensemble de 20 électrodes : aucun témoin avec 20 électrodes placées ailleurs n'est calculé (8.23) ;
 - qu'aucun rayon de rang 1 n'atteigne κ = 0,25 pour les sujets 2 et 5 à une distance finie : c'est prouvé pour la limite et pour l'axe du gradient, pas pour tous les axes (8.12).
 
 ## 10. Travaux en cours

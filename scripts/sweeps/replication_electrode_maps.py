@@ -162,10 +162,16 @@ def subject_values(subjects: pd.DataFrame, dataset: str, model: str, source: str
     return values.astype(float)
 
 
-def comparison_table(subjects: pd.DataFrame) -> pd.DataFrame:
-    """Paired differences of `COMPARISONS` over the subjects, Holm correction per dataset and family."""
+def comparison_table(subjects: pd.DataFrame, dataset_names=None) -> pd.DataFrame:
+    """Paired differences of `COMPARISONS` over the subjects, Holm correction per dataset and family.
+
+    ``dataset_names`` gives the values of the column ``dataset`` to compare
+    (default: the datasets of `DATASET_JOBS`), in the order of the rows.
+    """
+    if dataset_names is None:
+        dataset_names = tuple(DATASET_JOBS)
     rows = []
-    for dataset in DATASET_JOBS:
+    for dataset in dataset_names:
         for model in MODELS:
             for measure, source, reference, family in COMPARISONS:
                 first = subject_values(subjects, dataset, model, source, measure)
@@ -308,12 +314,17 @@ def compact_trials(trials: pd.DataFrame) -> pd.DataFrame:
     return compact
 
 
-def dataset_tables(dataset: str, model: str, trials: pd.DataFrame) -> dict[str, pd.DataFrame]:
-    """The tables of section 18 for one new dataset and model, and its compact trial table."""
+def dataset_tables(dataset: str, model: str, trials: pd.DataFrame,
+                   job: str | None = None) -> dict[str, pd.DataFrame]:
+    """The tables of section 18 for one new dataset and model, and its compact trial table.
+
+    ``job`` names the job of the rows in the error messages (default: the job of `DATASET_JOBS`).
+    """
     from scripts.sweeps.merge_results import require_ok_status
 
     prefix = datasets.settings(dataset).file_prefix
-    job = DATASET_JOBS[dataset][model]
+    if job is None:
+        job = DATASET_JOBS[dataset][model]
     require_ok_status(trials, job)
     summary = electrode_map_summary.summarise_directions(trials, model)
     electrodes = electrode_map_summary.summarise_electrodes(trials, model)
