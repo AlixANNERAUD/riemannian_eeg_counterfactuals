@@ -62,6 +62,67 @@
     "tasks": 520,
     "tasks_with_result": 520
   },
+  "cho2017-sensorimotor20-mdm-electrode-maps": {
+    "commits": {
+      "0b4eca13bb81381cbeebc4f572b4d1ac4a2da8e9": 39090
+    },
+    "outputs": [
+      "cho2017_sensorimotor20_mdm_electrode_maps_electrodes.csv",
+      "cho2017_sensorimotor20_mdm_electrode_maps_summary.csv",
+      "cho2017_sensorimotor20_mdm_electrode_maps_trials.csv.gz",
+      "cho2017_sensorimotor20_mdm_pattern_agreement.csv",
+      "cho2017_sensorimotor20_mdm_pattern_maps.csv"
+    ],
+    "rows": 39090,
+    "tasks": 520,
+    "tasks_with_result": 520
+  },
+  "cho2017-sensorimotor20-spdnet-cross-validation": {
+    "commits": {
+      "0b4eca13bb81381cbeebc4f572b4d1ac4a2da8e9": 780
+    },
+    "outputs": [
+      "cho2017_sensorimotor20_spdnet_cross_validation_folds.csv",
+      "cho2017_sensorimotor20_spdnet_cross_validation_subjects.csv",
+      "cho2017_sensorimotor20_spdnet_cross_validation_summary.csv"
+    ],
+    "rows": 780,
+    "tasks": 780,
+    "tasks_with_result": 780
+  },
+  "cho2017-sensorimotor20-spdnet-electrode-maps": {
+    "commits": {
+      "0b4eca13bb81381cbeebc4f572b4d1ac4a2da8e9": 41528
+    },
+    "outputs": [
+      "cho2017_sensorimotor20_spdnet_electrode_maps_electrodes.csv",
+      "cho2017_sensorimotor20_spdnet_electrode_maps_summary.csv",
+      "cho2017_sensorimotor20_spdnet_electrode_maps_trials.csv.gz",
+      "cho2017_sensorimotor20_spdnet_pattern_agreement.csv",
+      "cho2017_sensorimotor20_spdnet_pattern_maps.csv",
+      "sensorimotor20_electrode_maps_comparisons.csv",
+      "sensorimotor20_electrode_maps_subjects.csv",
+      "sensorimotor20_montage_comparisons.csv",
+      "sensorimotor20_rank_one_subjects.csv",
+      "sensorimotor20_rank_one_summary.csv"
+    ],
+    "rows": 41528,
+    "tasks": 780,
+    "tasks_with_result": 780
+  },
+  "cho2017-spdnet-cross-validation": {
+    "commits": {
+      "0b4eca13bb81381cbeebc4f572b4d1ac4a2da8e9": 780
+    },
+    "outputs": [
+      "cho2017_spdnet_cross_validation_folds.csv",
+      "cho2017_spdnet_cross_validation_subjects.csv",
+      "cho2017_spdnet_cross_validation_summary.csv"
+    ],
+    "rows": 780,
+    "tasks": 780,
+    "tasks_with_result": 780
+  },
   "cho2017-spdnet-electrode-maps": {
     "commits": {
       "2941e163037d120eb6352ae2b3bb8dd61377fef3": 42222
@@ -162,6 +223,79 @@
     "rows": 69966,
     "tasks": 480,
     "tasks_with_result": 480
+  },
+  "lee2019-mi-sensorimotor20-batch-11-subjects-causal-alignment": {
+    "commits": {
+      "0b4eca13bb81381cbeebc4f572b4d1ac4a2da8e9": 1180800
+    },
+    "outputs": [
+      "lee2019_mi_sensorimotor20_batch_11_subjects_causal_alignment_comparisons.csv",
+      "lee2019_mi_sensorimotor20_batch_11_subjects_causal_alignment_runs.csv.gz",
+      "lee2019_mi_sensorimotor20_batch_11_subjects_causal_alignment_summary.csv",
+      "lee2019_mi_sensorimotor20_batch_11_subjects_causal_alignment_trial_bins.csv",
+      "lee2019_mi_sensorimotor20_batch_11_subjects_causal_alignment_trials.csv.gz"
+    ],
+    "rows": 1180800,
+    "tasks": 720,
+    "tasks_with_result": 720
+  },
+  "lee2019-mi-sensorimotor20-causal-alignment": {
+    "commits": {
+      "0b4eca13bb81381cbeebc4f572b4d1ac4a2da8e9": 1328400
+    },
+    "outputs": [
+      "lee2019_mi_sensorimotor20_causal_alignment_comparisons.csv",
+      "lee2019_mi_sensorimotor20_causal_alignment_runs.csv.gz",
+      "lee2019_mi_sensorimotor20_causal_alignment_summary.csv",
+      "lee2019_mi_sensorimotor20_causal_alignment_trial_bins.csv",
+      "lee2019_mi_sensorimotor20_causal_alignment_trials.csv.gz"
+    ],
+    "rows": 1328400,
+    "tasks": 810,
+    "tasks_with_result": 810
+  },
+  "lee2019-mi-sensorimotor20-mdm-electrode-maps": {
+    "commits": {
+      "0b4eca13bb81381cbeebc4f572b4d1ac4a2da8e9": 85422
+    },
+    "outputs": [
+      "lee2019_mi_sensorimotor20_mdm_electrode_maps_electrodes.csv",
+      "lee2019_mi_sensorimotor20_mdm_electrode_maps_summary.csv",
+      "lee2019_mi_sensorimotor20_mdm_electrode_maps_trials.csv.gz",
+      "lee2019_mi_sensorimotor20_mdm_pattern_agreement.csv",
+      "lee2019_mi_sensorimotor20_mdm_pattern_maps.csv"
+    ],
+    "rows": 85422,
+    "tasks": 540,
+    "tasks_with_result": 540
+  },
+  "lee2019-mi-sensorimotor20-spdnet-cross-validation": {
+    "commits": {
+      "0b4eca13bb81381cbeebc4f572b4d1ac4a2da8e9": 810
+    },
+    "outputs": [
+      "lee2019_mi_sensorimotor20_spdnet_cross_validation_folds.csv",
+      "lee2019_mi_sensorimotor20_spdnet_cross_validation_subjects.csv",
+      "lee2019_mi_sensorimotor20_spdnet_cross_validation_summary.csv"
+    ],
+    "rows": 810,
+    "tasks": 810,
+    "tasks_with_result": 810
+  },
+  "lee2019-mi-sensorimotor20-spdnet-electrode-maps": {
+    "commits": {
+      "0b4eca13bb81381cbeebc4f572b4d1ac4a2da8e9": 96498
+    },
+    "outputs": [
+      "lee2019_mi_sensorimotor20_spdnet_electrode_maps_electrodes.csv",
+      "lee2019_mi_sensorimotor20_spdnet_electrode_maps_summary.csv",
+      "lee2019_mi_sensorimotor20_spdnet_electrode_maps_trials.csv.gz",
+      "lee2019_mi_sensorimotor20_spdnet_pattern_agreement.csv",
+      "lee2019_mi_sensorimotor20_spdnet_pattern_maps.csv"
+    ],
+    "rows": 96498,
+    "tasks": 810,
+    "tasks_with_result": 810
   },
   "lee2019-mi-spdnet-cross-validation": {
     "commits": {

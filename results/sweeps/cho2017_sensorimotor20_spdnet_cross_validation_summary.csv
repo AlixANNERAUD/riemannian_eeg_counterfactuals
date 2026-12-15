@@ -1,0 +1,4 @@
+classifier,subjects,mean,subject_std,minimum,first_quartile,median,third_quartile,maximum,subjects_at_least_70_percent,subjects_below_60_percent,difference,standard_error,t_statistic,lower_95,upper_95,subjects_above,subjects_below
+mdm,52,0.60921739,0.12365834,0.42492085,0.5152269,0.5951681,0.67799261,0.9551485,12,26,,,,,,,
+spdnet,52,0.65628408,0.12540716,0.44614805,0.56627469,0.64902005,0.73576059,0.97803407,17,16,,,,,,,
+spdnet_minus_mdm,52,,,,,,,,,,0.047066692,0.0063224176,7.4444137,0.034373909,0.059759474,45,7
