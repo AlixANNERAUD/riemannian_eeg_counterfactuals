@@ -124,9 +124,10 @@ def accuracy_figure(results_directory: Path, comparisons: pd.DataFrame, path: Pa
             axis.set_title(f"{model_name}, {dataset}", fontsize=9)
             axis.set_xlabel(f"Précision, {electrodes} électrodes (%)")
             axis.set_ylabel("Précision, 20 électrodes (%)")
-    note = ("Un point par sujet (moyenne des 3 plis ; SPDNet : moyenne des 5 graines). Tirets : même précision. "
-            "Lee2019_MI : les 48 sujets du onzième lot.\nTexte : écart apparié moyen, intervalle à 95 % "
-            "(loi de Student) et valeur p corrigée par Holm dans le jeu de données.")
+    note = ("Un point par sujet (moyenne des 3 plis ; SPDNet : moyenne des 5 graines). "
+            "Tirets : même précision. Lee2019_MI : les 48 sujets du onzième lot.\n"
+            "Texte : écart apparié moyen, intervalle à 95 % (loi de Student) et valeur p corrigée par Holm "
+            "dans le jeu de données.")
     save(figure, path, "Validation croisée à 3 plis : 20 électrodes sensorimotrices contre toutes", note)
 
 
@@ -183,8 +184,9 @@ def rank_one_figure(rank_one: pd.DataFrame, comparisons: pd.DataFrame, path: Pat
             axis.set_title(f"{model_name}, {dataset}", fontsize=9)
             axis.set_xlabel(f"Rapport médian, {electrodes} électrodes")
             axis.set_ylabel("Rapport médian, 20 électrodes")
-    note = ("Un point par sujet : médiane, sur ses essais où les deux directions basculent, de la distance de "
-            "l'axe le plus fort du gradient (rang 1)\ndivisée par la distance du gradient complet. "
+    note = ("Un point par sujet : médiane, sur ses essais où les deux directions basculent, "
+            "de la distance de l'axe le plus fort du gradient (rang 1)\n"
+            "divisée par la distance du gradient complet. "
             "Sous la diagonale : le rang 1 coûte moins avec 20 électrodes.")
     save(figure, path, "Coût du rang 1 : 20 électrodes contre toutes", note)
 
@@ -225,10 +227,10 @@ def pattern_filter_figure(subjects: pd.DataFrame, path: Path) -> None:
             axis.set_title(f"{model_name} : motif − filtre, part sur {measure_name}", fontsize=9)
             axis.grid(axis="y", color="#eeeeee", linewidth=0.6)
             axis.set_axisbelow(True)
-    note = ("Un point par sujet : part de l'énergie du motif ṽ moins part de l'énergie du filtre w̃ (méthode 1). "
-            "Point noir : moyenne des sujets et intervalle à 95 % (loi de Student).\nAu-dessus de 0 : le motif "
-            "est plus concentré que le filtre. Avec 20 électrodes, les 10 électrodes motrices sont la moitié "
-            "du montage. Tous les sujets gardés de chaque montage.")
+    note = ("Un point par sujet : part de l'énergie du motif ṽ moins part de l'énergie du filtre w̃ "
+            "(méthode 1). Point noir : moyenne des sujets et intervalle à 95 % (loi de Student).\n"
+            "Au-dessus de 0 : le motif est plus concentré que le filtre. Avec 20 électrodes, "
+            "les 10 électrodes motrices sont la moitié du montage. Tous les sujets gardés de chaque montage.")
     save(figure, path, "Motif contre filtre : énergie sur les électrodes motrices, par montage", note)
 
 

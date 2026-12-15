@@ -14,9 +14,10 @@ from scripts.sweeps import sensorimotor20_summary as summary
 from tests.test_sweeps_batch_eleven import LeeSummaryTests
 from tests.test_sweeps_batch_twelve import synthetic_trials
 
-SUBSETS = ("Lee2019_MI-sensorimotor20", "Lee2019_MI-sensorimotor20-batch-11-subjects", "Cho2017-sensorimotor20")
-FULL_CHANNELS = ("Fz", "FC5", "FC3", "FC1", "FC2", "FC4", "FC6", "T7", "C5", "C3", "C1", "Cz", "C2", "C4", "C6",
-                 "T8", "CP5", "CP3", "CP1", "CPz", "CP2", "CP4", "CP6", "Pz")
+SUBSETS = ("Lee2019_MI-sensorimotor20", "Lee2019_MI-sensorimotor20-batch-11-subjects",
+           "Cho2017-sensorimotor20")
+FULL_CHANNELS = ("Fz", "FC5", "FC3", "FC1", "FC2", "FC4", "FC6", "T7", "C5", "C3", "C1", "Cz", "C2", "C4",
+                 "C6", "T8", "CP5", "CP3", "CP1", "CPz", "CP2", "CP4", "CP6", "Pz")
 
 
 def scratch_directory():
@@ -119,7 +120,8 @@ class TaskGridTests(unittest.TestCase):
         with patch.dict(os.environ, {"SWEEP_DATA": "data"}):
             options, _ = common.parse_task_arguments(
                 "causal-alignment", "test",
-                ["--job", "lee2019-mi-sensorimotor20-batch-11-subjects-causal-alignment", "--task-index", "0"])
+                ["--job", "lee2019-mi-sensorimotor20-batch-11-subjects-causal-alignment",
+                 "--task-index", "0"])
         self.assertEqual(options.dataset, "Lee2019_MI-sensorimotor20-batch-11-subjects")
         expected = os.path.join("data", "lee2019-mi-sensorimotor20-batch-11-subjects-covariances.npz")
         self.assertEqual(options.covariances, expected)
@@ -128,12 +130,14 @@ class TaskGridTests(unittest.TestCase):
         expected = {
             "lee2019_mi_sensorimotor20_spdnet_cross_validation_folds.csv":
                 "lee2019-mi-sensorimotor20-spdnet-cross-validation",
-            "lee2019_mi_sensorimotor20_causal_alignment_runs.csv.gz": "lee2019-mi-sensorimotor20-causal-alignment",
+            "lee2019_mi_sensorimotor20_causal_alignment_runs.csv.gz":
+                "lee2019-mi-sensorimotor20-causal-alignment",
             "lee2019_mi_sensorimotor20_batch_11_subjects_causal_alignment_runs.csv.gz":
                 "lee2019-mi-sensorimotor20-batch-11-subjects-causal-alignment",
             "lee2019_mi_sensorimotor20_mdm_pattern_maps.csv": "lee2019-mi-sensorimotor20-mdm-electrode-maps",
             "cho2017_spdnet_cross_validation_subjects.csv": "cho2017-spdnet-cross-validation",
-            "cho2017_sensorimotor20_spdnet_pattern_agreement.csv": "cho2017-sensorimotor20-spdnet-electrode-maps",
+            "cho2017_sensorimotor20_spdnet_pattern_agreement.csv":
+                "cho2017-sensorimotor20-spdnet-electrode-maps",
             "sensorimotor20_montage_comparisons.csv": "cho2017-sensorimotor20-spdnet-electrode-maps",
             "lee2019_mi_mdm_pattern_maps.csv": "lee2019-mi-mdm-electrode-maps",
             "replication_rank_one_summary.csv": "cho2017-spdnet-electrode-maps",
@@ -163,9 +167,12 @@ class SubmatrixTests(unittest.TestCase):
         signals = random_epochs()
         events = np.column_stack([np.arange(4) * 100, np.zeros(4, dtype=int), np.ones(4, dtype=int)])
         epochs = SimpleNamespace(get_data=lambda: signals, ch_names=list(FULL_CHANNELS), events=events)
-        metadata = pd.DataFrame({"session": ["1", "1", "2", "2"], "run": ["1train", "4test", "1train", "4test"]})
+        sessions = ["1", "1", "2", "2"]
+        runs = ["1train", "4test", "1train", "4test"]
+        metadata = pd.DataFrame({"session": sessions, "run": runs})
         labels = np.array(["left_hand", "right_hand", "left_hand", "right_hand"])
-        with patch("utilities.preprocessing.load_motor_imagery_epochs", return_value=(epochs, labels, metadata)):
+        loaded = (epochs, labels, metadata)
+        with patch("utilities.preprocessing.load_motor_imagery_epochs", return_value=loaded):
             arrays, names = prepare_covariances.subject_arrays(None, 3, datasets.SENSORIMOTOR20)
             full, full_names = prepare_covariances.subject_arrays(None, 3)
         self.assertEqual(names, list(datasets.SENSORIMOTOR20))
@@ -196,7 +203,8 @@ class SubjectFileTests(unittest.TestCase):
             path, merged = self.write_full_file(directory)
             subject_directory = os.path.join(directory, "subjects")
             dataset = "Lee2019_MI-sensorimotor20"
-            select_channels.main(["--dataset", dataset, "--input", path, "--subject-directory", subject_directory])
+            select_channels.main(["--dataset", dataset, "--input", path,
+                                  "--subject-directory", subject_directory])
             written = sorted(os.listdir(subject_directory))
             self.assertEqual(written, ["subject-01.npz", "subject-02.npz"])
             again = select_channels.write_subsets(dataset, [path], subject_directory)
@@ -253,7 +261,10 @@ class SubjectFileTests(unittest.TestCase):
 
 
 def cross_validation_folds(accuracies: dict) -> pd.DataFrame:
-    """Fold rows: one fold and two network seeds per subject; ``accuracies`` maps a subject to (MDM, SPDNet)."""
+    """Fold rows: one fold and two network seeds per subject.
+
+    ``accuracies`` maps a subject to its (MDM, SPDNet) accuracies.
+    """
     rows = []
     for subject, (mdm, spdnet) in accuracies.items():
         for seed in (42, 0):
@@ -295,7 +306,8 @@ class MontageComparisonTests(unittest.TestCase):
         self.assertNotIn("lee2019_mi_mdm_pattern_maps.csv", names)
         for name in names:
             self.assertIsNotNone(merge_results._output_job(name), name)
-        comparisons = self.tables["lee2019_mi_sensorimotor20_batch_11_subjects_causal_alignment_comparisons.csv"]
+        name = "lee2019_mi_sensorimotor20_batch_11_subjects_causal_alignment_comparisons.csv"
+        comparisons = self.tables[name]
         self.assertEqual(set(comparisons["dataset"]), {"Lee2019_MI-sensorimotor20-batch-11-subjects"})
 
     def test_accuracy_difference_uses_the_common_subjects(self):
@@ -364,7 +376,9 @@ class FigureTests(unittest.TestCase):
             runs = tables["lee2019_mi_sensorimotor20_batch_11_subjects_causal_alignment_runs.csv.gz"]
             write("lee2019_mi_causal_alignment_runs.csv.gz", runs)
             write("lee2019_mi_sensorimotor20_batch_11_subjects_causal_alignment_runs.csv.gz", runs)
-            for name in ("sensorimotor20_rank_one_subjects.csv", "sensorimotor20_electrode_maps_subjects.csv"):
+            label_tables = ("sensorimotor20_rank_one_subjects.csv",
+                            "sensorimotor20_electrode_maps_subjects.csv")
+            for name in label_tables:
                 table = tables[name]
                 copy = table[table["dataset"].isin(renames)].copy()
                 copy["dataset"] = copy["dataset"].map(renames)
@@ -373,8 +387,9 @@ class FigureTests(unittest.TestCase):
             output = os.path.join(directory, "figures")
             sensorimotor20_figures.main(["--results-directory", results, "--output-directory", output])
             written = sorted(os.listdir(output))
-        self.assertEqual(written, ["33-sous-ensemble-20-precision.png", "34-sous-ensemble-20-procrustes.png",
-                                   "35-sous-ensemble-20-cout-rang-un.png", "36-sous-ensemble-20-motif-filtre.png"])
+        expected = ["33-sous-ensemble-20-precision.png", "34-sous-ensemble-20-procrustes.png",
+                    "35-sous-ensemble-20-cout-rang-un.png", "36-sous-ensemble-20-motif-filtre.png"]
+        self.assertEqual(written, expected)
 
 
 if __name__ == "__main__":
