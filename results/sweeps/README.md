@@ -1848,7 +1848,7 @@ Paired comparisons (`control20_montage_comparisons.csv`, `scripts/sweeps/control
 
 ### Readings fixed before the results
 
-This subsection was written and committed before the task jobs of batch 14 ran, after the preparation of the covariances (which gives the exclusions above and no accuracy or distance). A difference "is shown" when its Holm-corrected p-value is below 0.05 in its family; otherwise it is "not shown", which does not show that the two values are equal.
+This subsection was written and committed (commit `8d8e7df`) before the task jobs of batch 14 ran, after the preparation of the covariances (which gives the exclusions above and no accuracy or distance). A difference "is shown" when its Holm-corrected p-value is below 0.05 in its family; otherwise it is "not shown", which does not show that the two values are equal.
 
 For each dataset and primary measure, three differences are read: S, sensorimotor20 minus all the electrodes (family `sensorimotor_same_subjects`); C, control20 minus all the electrodes; and B, control20 minus sensorimotor20 (both in family `control_montage`). The sign of a difference is counted only when it is shown.
 
