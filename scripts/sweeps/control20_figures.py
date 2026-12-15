@@ -307,8 +307,8 @@ def differences_figure(readings: pd.DataFrame, path: Path) -> None:
     for name, label in DIFFERENCE_NAMES.items():
         handle = plt.Line2D([], [], marker="o", linestyle="", color=DIFFERENCE_COLOURS[name], label=label)
         handles.append(handle)
-    figure.legend(handles=handles, loc="lower center", ncol=3, fontsize=8, frameon=False,
-                  bbox_to_anchor=(0.5, -0.06))
+    figure.legend(handles=handles, loc="upper center", ncol=3, fontsize=8, frameon=False,
+                  bbox_to_anchor=(0.5, -0.07))
     note = ("Écarts appariés moyens sur les mêmes sujets et intervalles à 95 % (loi de Student). "
             "Point plein : écart montré (p corrigée par Holm sous 0,05) ; point vide : non démontré.\n"
             "Entre parenthèses : lecture fixée avant les résultats (section 24 de results/sweeps/README.md).")
