@@ -1804,6 +1804,27 @@ Figures: `figures/33-sous-ensemble-20-precision.png` (cross-validation accuracy 
 - The Procrustes result is for the rotation of pyRiemann with the Euclidean distance between class means, as in sections 10 and 21. The rotation with the AIRM distance (section 15) is not computed on Lee2019_MI.
 - The paired comparisons, the families and the Holm correction were fixed before the results, but the Holm correction is inside each dataset and family, not across the datasets. Some numbers of this section were computed after the results (the part of the gap, the counts of the warnings, the 54-subject causal alignment values).
 
+## 24. Control montage of 20 electrodes away from the motor cortex (`*_control20_*`, `control20_*`)
+
+Question. Section 23 changed the number of electrodes (62 or 64 to 20) and kept only the electrodes above the motor cortex, so its effects do not separate the number of electrodes (the dimension of the covariances) from their position. Batch 14 computes the same protocols again with a control montage: 20 other electrodes of the same recordings, away from the motor cortex. The dimension is the same as in section 23 and only the position of the electrodes changes. For each measure, the three montages of the same subjects are compared: all the electrodes, the 20 sensorimotor electrodes of section 23 and the 20 control electrodes.
+
+Electrodes. The control montage (`CONTROL20` in `scripts/sweeps/datasets.py`) has 20 electrodes: Fp1, Fp2, AF7, AF3, AF4, AF8, F7, Fz, F8, P7, P1, Pz, P2, P8, PO3, POz, PO4, O1, Oz, O2. It has 8 left-right pairs and 4 midline electrodes, and no electrode of the rows FC, C and CP.
+
+Rule. The list comes from a fixed rule on the electrode names and the template head positions (`scripts/sweeps/control_montage.py`), not from the EEG data or a result. The rule and the list were written and committed before the preparation of the covariances of batch 14. Before this commit, one value of the EEG data was read: subject 48 of Lee2019_MI has one trial with a flat AF7, a fact already given in section 23. It did not change the rule:
+
+1. The candidates are the electrodes of the rows Fp, AF, F, P, PO and O that Lee2019_MI and Cho2017 both have: 24 electrodes. The rows FC, C and CP hold the sensorimotor electrodes. The rows FT, T and TP (T7, T8, TP7, TP8, and the half positions of Lee2019_MI such as FTT9h) are next to the C and CP rows, so they are not candidates. Electrodes of one dataset only (for example Iz, F9 or PO9) are not candidates.
+2. The distance of a candidate is the Euclidean distance between its position and the position of the nearest of the 20 sensorimotor electrodes, in the template montage `colin27_1020` of MNE 1.13.2 (the same positions as the deprecated `standard_1020`).
+3. The control montage keeps the 20 candidates with the largest distance.
+
+The rule removes F3 (34.7 mm from FC3), P3 (34.9 mm from CP3), P4 (34.9 mm from CP4) and F4 (35.6 mm from FC4). The kept electrodes nearest to the sensorimotor electrodes are P2 (36.8 mm from CP2), P1 (37.5 mm from CP1) and Pz (37.7 mm from CPz), then P7, F7, F8 and P8 (43.5 to 44.4 mm), and Fz (48.7 mm). The other 12 electrodes are at 65 mm or more. The removed electrodes are two left-right pairs, so the montage stays symmetric without a separate symmetry rule. `python -m scripts.sweeps.control_montage` prints the distances.
+
+Decisions and limits of the montage, stated before the results:
+
+- The temporal electrodes T7, T8, TP7 and TP8 are at 38.4 to 38.8 mm from C5, C6, CP5 and CP6, the same distance as P1, Pz and P2. They are excluded by the row rule, not by the distance.
+- The montage is away from the motor cortex, but not free of sensorimotor activity. P1, Pz and P2 are the direct neighbours of CP1, CPz and CP2 in the 10-10 grid, and the parietal electrodes can record a part of the sensorimotor rhythms. The signals are not re-referenced, and volume conduction spreads the activity of the motor cortex to all the electrodes. So a small effect of the position can stay hidden.
+- The frontal electrodes (Fp, AF) record eye movements and blinks, and the occipital electrodes (O, PO) record the visual alpha rhythm. A difference between the control montage and the sensorimotor montage can come from these signals, not only from the absence of the motor cortex.
+- The four electrodes that the rule removes are between 34.7 and 35.6 mm, and P2 is at 36.8 mm. A small change of the template positions could change the last electrodes of the list. The list is fixed by the rule above and is not changed after this commit.
+
 ## Deviations from the notebooks
 
 - The notebooks run 80/20 splits and folds of one subject in memory. The sweeps compute the covariances of the 9 subjects once (`prepare_covariances`, same loading and estimator as notebook 06) and read them from one file. The sanity checks show identical results.

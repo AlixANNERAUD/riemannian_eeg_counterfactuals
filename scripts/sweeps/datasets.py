@@ -57,6 +57,12 @@ is evaluated again on the 20 electrodes (see results/sweeps/README.md, section
 and the 48 subjects of batch 11: its covariance file has only these subjects,
 so its cross-subject models train on the same subjects as the models of batch
 11.
+
+Control montage (batch 14). `CONTROL20` has 20 electrodes away from the
+motor cortex, so that the number of electrodes (20) is the same as in
+`SENSORIMOTOR20` and only their position changes. The rule of
+`scripts.sweeps.control_montage` selects them from the names and the
+standard head positions only (see results/sweeps/README.md, section 24).
 """
 
 from __future__ import annotations
@@ -93,6 +99,16 @@ BATCH_11_EXCLUSION = "excluded in batch 11 (see results/sweeps/README.md, sectio
 # Cho2017 (48 µV²), so no subject is excluded.
 LEE2019_MI_SENSORIMOTOR20_EXCLUDED = ()
 CHO2017_SENSORIMOTOR20_EXCLUDED = ()
+# Electrodes of the control montage (batch 14): `scripts.sweeps.control_montage.select`, by row
+# (Fp, AF, F, P, PO, O) and from left to right.
+CONTROL20 = (
+    "Fp1", "Fp2",
+    "AF7", "AF3", "AF4", "AF8",
+    "F7", "Fz", "F8",
+    "P7", "P1", "Pz", "P2", "P8",
+    "PO3", "POz", "PO4",
+    "O1", "Oz", "O2",
+)
 
 
 @dataclass(frozen=True)
