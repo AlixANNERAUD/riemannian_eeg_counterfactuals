@@ -47,6 +47,47 @@
     "tasks": 27,
     "tasks_with_result": 27
   },
+  "cho2017-control20-mdm-electrode-maps": {
+    "commits": {
+      "86f361e907eeeec6d5eeff816057e517f25703cc": 37053
+    },
+    "outputs": [
+      "cho2017_control20_mdm_electrode_maps_summary.csv",
+      "cho2017_control20_mdm_electrode_maps_trials.csv.gz"
+    ],
+    "rows": 37053,
+    "tasks": 520,
+    "tasks_with_result": 520
+  },
+  "cho2017-control20-spdnet-cross-validation": {
+    "commits": {
+      "86f361e907eeeec6d5eeff816057e517f25703cc": 780
+    },
+    "outputs": [
+      "cho2017_control20_spdnet_cross_validation_folds.csv",
+      "cho2017_control20_spdnet_cross_validation_subjects.csv",
+      "cho2017_control20_spdnet_cross_validation_summary.csv"
+    ],
+    "rows": 780,
+    "tasks": 780,
+    "tasks_with_result": 780
+  },
+  "cho2017-control20-spdnet-electrode-maps": {
+    "commits": {
+      "86f361e907eeeec6d5eeff816057e517f25703cc": 40560
+    },
+    "outputs": [
+      "cho2017_control20_spdnet_electrode_maps_summary.csv",
+      "cho2017_control20_spdnet_electrode_maps_trials.csv.gz",
+      "control20_montage_comparisons.csv",
+      "control20_rank_one_subjects.csv",
+      "control20_rank_one_summary.csv",
+      "control20_readings.csv"
+    ],
+    "rows": 40560,
+    "tasks": 780,
+    "tasks_with_result": 780
+  },
   "cho2017-mdm-electrode-maps": {
     "commits": {
       "2941e163037d120eb6352ae2b3bb8dd61377fef3": 37512
@@ -208,6 +249,58 @@
     "rows": 1180800,
     "tasks": 720,
     "tasks_with_result": 720
+  },
+  "lee2019-mi-control20-batch-11-subjects-causal-alignment": {
+    "commits": {
+      "86f361e907eeeec6d5eeff816057e517f25703cc": 1180800
+    },
+    "outputs": [
+      "lee2019_mi_control20_batch_11_subjects_causal_alignment_comparisons.csv",
+      "lee2019_mi_control20_batch_11_subjects_causal_alignment_runs.csv.gz",
+      "lee2019_mi_control20_batch_11_subjects_causal_alignment_summary.csv",
+      "lee2019_mi_control20_batch_11_subjects_causal_alignment_trial_bins.csv",
+      "lee2019_mi_control20_batch_11_subjects_causal_alignment_trials.csv.gz"
+    ],
+    "rows": 1180800,
+    "tasks": 720,
+    "tasks_with_result": 720
+  },
+  "lee2019-mi-control20-mdm-electrode-maps": {
+    "commits": {
+      "86f361e907eeeec6d5eeff816057e517f25703cc": 75081
+    },
+    "outputs": [
+      "lee2019_mi_control20_mdm_electrode_maps_summary.csv",
+      "lee2019_mi_control20_mdm_electrode_maps_trials.csv.gz"
+    ],
+    "rows": 75081,
+    "tasks": 530,
+    "tasks_with_result": 530
+  },
+  "lee2019-mi-control20-spdnet-cross-validation": {
+    "commits": {
+      "86f361e907eeeec6d5eeff816057e517f25703cc": 795
+    },
+    "outputs": [
+      "lee2019_mi_control20_spdnet_cross_validation_folds.csv",
+      "lee2019_mi_control20_spdnet_cross_validation_subjects.csv",
+      "lee2019_mi_control20_spdnet_cross_validation_summary.csv"
+    ],
+    "rows": 795,
+    "tasks": 795,
+    "tasks_with_result": 795
+  },
+  "lee2019-mi-control20-spdnet-electrode-maps": {
+    "commits": {
+      "86f361e907eeeec6d5eeff816057e517f25703cc": 88538
+    },
+    "outputs": [
+      "lee2019_mi_control20_spdnet_electrode_maps_summary.csv",
+      "lee2019_mi_control20_spdnet_electrode_maps_trials.csv.gz"
+    ],
+    "rows": 88538,
+    "tasks": 795,
+    "tasks_with_result": 795
   },
   "lee2019-mi-mdm-electrode-maps": {
     "commits": {
