@@ -116,8 +116,11 @@ CONTROL20 = (
 )
 CONTROL20_EXCLUSION = ("at least one trial has a flat electrode among the 20 control electrodes "
                        "(see results/sweeps/README.md, section 24)")
-# Subjects excluded by the flat electrode rule on the 20 electrodes of `CONTROL20`.
-LEE2019_MI_CONTROL20_EXCLUDED = ()
+# Subjects excluded by the flat electrode rule on the 20 electrodes of `CONTROL20`. The preparation
+# of batch 14 found one trial of subject 48 of Lee2019_MI with a flat AF7 (also excluded in batch
+# 11), and no other trial with a flat electrode among the 20 electrodes in the 54 subjects of
+# Lee2019_MI and the 52 subjects of Cho2017.
+LEE2019_MI_CONTROL20_EXCLUDED = (48,)
 CHO2017_CONTROL20_EXCLUDED = ()
 
 
