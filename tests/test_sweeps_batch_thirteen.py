@@ -338,5 +338,44 @@ class MontageComparisonTests(unittest.TestCase):
         self.assertEqual(summary.merge_sensorimotor20(earlier), {})
 
 
+class FigureTests(unittest.TestCase):
+    def test_the_four_figures_are_written(self):
+        from scripts.sweeps import sensorimotor20_figures
+        from scripts.sweeps.merge_results import summarise_cross_validation
+
+        tests = MontageComparisonTests
+        tests.setUpClass()
+        tables = tests.tables
+        full_folds = tests.loaded["lee2019-mi-spdnet-cross-validation"]
+        renames = {"Lee2019_MI": "Cho2017", "Lee2019_MI-sensorimotor20": "Cho2017-sensorimotor20"}
+        with scratch_directory() as directory:
+            results = os.path.join(directory, "results")
+            os.makedirs(results)
+
+            def write(name, table):
+                table.to_csv(os.path.join(results, name), index=False)
+
+            full_subjects = summarise_cross_validation(full_folds)
+            reduced_subjects = tables["lee2019_mi_sensorimotor20_spdnet_cross_validation_subjects.csv"]
+            write("lee2019_mi_spdnet_cross_validation_subjects.csv", full_subjects)
+            write("cho2017_spdnet_cross_validation_subjects.csv", full_subjects)
+            write("lee2019_mi_sensorimotor20_spdnet_cross_validation_subjects.csv", reduced_subjects)
+            write("cho2017_sensorimotor20_spdnet_cross_validation_subjects.csv", reduced_subjects)
+            runs = tables["lee2019_mi_sensorimotor20_batch_11_subjects_causal_alignment_runs.csv.gz"]
+            write("lee2019_mi_causal_alignment_runs.csv.gz", runs)
+            write("lee2019_mi_sensorimotor20_batch_11_subjects_causal_alignment_runs.csv.gz", runs)
+            for name in ("sensorimotor20_rank_one_subjects.csv", "sensorimotor20_electrode_maps_subjects.csv"):
+                table = tables[name]
+                copy = table[table["dataset"].isin(renames)].copy()
+                copy["dataset"] = copy["dataset"].map(renames)
+                write(name, pd.concat([table, copy], ignore_index=True))
+            write("sensorimotor20_montage_comparisons.csv", tables["sensorimotor20_montage_comparisons.csv"])
+            output = os.path.join(directory, "figures")
+            sensorimotor20_figures.main(["--results-directory", results, "--output-directory", output])
+            written = sorted(os.listdir(output))
+        self.assertEqual(written, ["33-sous-ensemble-20-precision.png", "34-sous-ensemble-20-procrustes.png",
+                                   "35-sous-ensemble-20-cout-rang-un.png", "36-sous-ensemble-20-motif-filtre.png"])
+
+
 if __name__ == "__main__":
     unittest.main()
