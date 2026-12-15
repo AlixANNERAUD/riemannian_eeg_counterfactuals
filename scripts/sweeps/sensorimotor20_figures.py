@@ -67,9 +67,12 @@ def comparison_text(comparisons: pd.DataFrame, dataset: str, measure: str, facto
     if selected.empty:
         return ""
     row = selected.iloc[0]
-    difference = french(factor * row["difference"], digits)
-    lower = french(factor * row["lower_95"], digits)
-    upper = french(factor * row["upper_95"], digits)
+    scaled_difference = factor * row["difference"]
+    scaled_lower = factor * row["lower_95"]
+    scaled_upper = factor * row["upper_95"]
+    difference = french(scaled_difference, digits)
+    lower = french(scaled_lower, digits)
+    upper = french(scaled_upper, digits)
     holm_value = row["p_value_holm"]
     holm = "= " + french(holm_value, 3)
     if holm_value < 0.001:
@@ -121,7 +124,9 @@ def accuracy_figure(results_directory: Path, comparisons: pd.DataFrame, path: Pa
             measure = CROSS_VALIDATION_COLUMNS[model]
             text = comparison_text(comparisons, dataset, f"{model}_cross_validation_accuracy", 100, 1, " pt")
             axis = axes[row, column]
-            paired_scatter(axis, 100 * full[measure], 100 * reduced[measure], MODEL_COLOURS[model], text)
+            full_percent = 100 * full[measure]
+            reduced_percent = 100 * reduced[measure]
+            paired_scatter(axis, full_percent, reduced_percent, MODEL_COLOURS[model], text)
             axis.axhline(50, color="#bbbbbb", linewidth=0.6)
             axis.axvline(50, color="#bbbbbb", linewidth=0.6)
             axis.set_title(f"{model_name}, {dataset}", fontsize=9)
@@ -139,7 +144,8 @@ def rotation_by_subject(runs: pd.DataFrame, classifier: str, alignment: str) -> 
     column = f"{classifier}_balanced_accuracy"
     complete = runs[runs["first_evaluated_trial"] == 0]
     selected = complete[complete["alignment"] == alignment]
-    means = selected.groupby(["model_training", "test_subject"])[column].mean()
+    groups = selected.groupby(["model_training", "test_subject"])
+    means = groups[column].mean()
     return means.loc["rotated"] - means.loc["recentred"]
 
 

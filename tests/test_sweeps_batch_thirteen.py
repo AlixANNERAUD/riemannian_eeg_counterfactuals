@@ -58,10 +58,12 @@ class DatasetSettingsTests(unittest.TestCase):
         self.assertEqual(datasets.settings("BNCI2014_001").subjects, tuple(range(1, 10)))
 
     def test_the_subsets_have_the_twenty_sensorimotor_electrodes(self):
-        self.assertEqual(len(datasets.SENSORIMOTOR20), 20)
-        self.assertEqual(len(set(datasets.SENSORIMOTOR20)), 20)
-        for name in ("C3", "C4", "Cz", "C6", "FC5", "CP6"):
-            self.assertIn(name, datasets.SENSORIMOTOR20)
+        expected = (
+            "FC5", "FC3", "FC1", "FC2", "FC4", "FC6",
+            "C5", "C3", "C1", "Cz", "C2", "C4", "C6",
+            "CP5", "CP3", "CP1", "CPz", "CP2", "CP4", "CP6",
+        )
+        self.assertEqual(tuple(datasets.SENSORIMOTOR20), expected)
         for dataset in SUBSETS:
             settings = datasets.settings(dataset)
             self.assertEqual(settings.channels, datasets.SENSORIMOTOR20)

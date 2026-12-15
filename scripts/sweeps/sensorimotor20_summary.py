@@ -130,7 +130,9 @@ def causal_alignment_tables(dataset: str, rows: pd.DataFrame) -> tuple[dict[str,
 
     prefix = datasets.settings(dataset).file_prefix
     trials, runs = lee2019_mi_summary.causal_runs(rows)
-    kept_trials = trials[trials["alignment"].isin(lee2019_mi_summary.TRIAL_ALIGNMENTS)].reset_index(drop=True)
+    kept_mask = trials["alignment"].isin(lee2019_mi_summary.TRIAL_ALIGNMENTS)
+    kept_rows = trials[kept_mask]
+    kept_trials = kept_rows.reset_index(drop=True)
     tables = {
         f"{prefix}_causal_alignment_trials.csv.gz": kept_trials,
         f"{prefix}_causal_alignment_runs.csv.gz": runs,
