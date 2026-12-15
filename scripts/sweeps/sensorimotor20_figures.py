@@ -70,8 +70,11 @@ def comparison_text(comparisons: pd.DataFrame, dataset: str, measure: str, facto
     difference = french(factor * row["difference"], digits)
     lower = french(factor * row["lower_95"], digits)
     upper = french(factor * row["upper_95"], digits)
-    holm = french(row["p_value_holm"], 3)
-    return f"20 − toutes : {difference}{unit} [{lower} ; {upper}]\np Holm = {holm}"
+    holm_value = row["p_value_holm"]
+    holm = "= " + french(holm_value, 3)
+    if holm_value < 0.001:
+        holm = "< 0,001"
+    return f"20 − toutes : {difference}{unit} [{lower} ; {upper}]\np Holm {holm}"
 
 
 def paired_scatter(axis, first: pd.Series, second: pd.Series, colour: str, text: str) -> None:
