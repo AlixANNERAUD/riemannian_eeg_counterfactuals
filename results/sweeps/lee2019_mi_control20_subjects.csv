@@ -1,0 +1,55 @@
+dataset,subject,channels,trials,flat_electrode_trials,smallest_eigenvalue,median_electrode_variance,excluded_by_flat_electrode_rule,excluded_in_source_dataset,origin
+Lee2019_MI-control20,1,20,400,0,0.11259521,43.586348,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,2,20,400,0,0.082852167,17.034394,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,3,20,400,0,0.13269775,51.392095,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,4,20,400,0,0.068553697,12.049769,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,5,20,400,0,0.15604016,19.061087,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,6,20,400,0,0.13060111,29.431174,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,7,20,400,0,0.12165994,39.611487,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,8,20,400,0,0.05538509,55.632613,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,9,20,400,0,0.12054584,16.583908,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,10,20,400,0,0.073443581,66.838036,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,11,20,400,0,0.068306986,16.440365,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,12,20,400,0,0.066556322,30.365452,False,True,subject-12.npz
+Lee2019_MI-control20,13,20,400,0,0.13963487,87.046116,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,14,20,400,0,0.060387006,28.095608,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,15,20,400,0,0.11132932,17.116621,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,16,20,400,0,0.10545949,21.91145,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,17,20,400,0,0.057164552,43.711535,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,18,20,400,0,0.060717605,13.938979,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,19,20,400,0,0.10288038,18.654655,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,20,20,400,0,0.12153352,29.708349,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,21,20,400,0,0.11948759,24.738698,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,22,20,400,0,0.066263094,35.624378,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,23,20,400,0,0.16270611,21.784028,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,24,20,400,0,0.10453481,16.397879,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,25,20,400,0,0.097421519,23.06695,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,26,20,400,0,0.11177046,23.703727,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,27,20,400,0,0.10899954,11.551523,False,True,computed from the epochs
+Lee2019_MI-control20,28,20,400,0,0.11307391,22.075063,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,29,20,400,0,0.077287612,42.383021,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,30,20,400,0,0.094411962,25.587074,False,True,computed from the epochs
+Lee2019_MI-control20,31,20,400,0,0.086899858,17.169547,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,32,20,400,0,0.10993438,18.533195,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,33,20,400,0,0.11463273,28.661575,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,34,20,400,0,0.12147015,27.310091,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,35,20,400,0,0.095478277,21.296649,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,36,20,400,0,0.14807453,37.212106,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,37,20,400,0,0.11833976,16.428559,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,38,20,400,0,0.10470528,18.845899,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,39,20,400,0,0.13415668,30.610182,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,40,20,400,0,0.15696255,20.687819,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,41,20,400,0,0.092387383,9.8621367,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,42,20,400,0,0.11388001,30.505616,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,43,20,400,0,0.13766617,38.395521,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,44,20,400,0,0.081402486,15.276965,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,45,20,400,0,0.092703488,11.309342,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,46,20,400,0,0.12210557,64.265953,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,47,20,400,0,0.080631628,69.296418,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,48,20,400,1,2.2722499e-09,27.836848,True,True,subject-48.npz
+Lee2019_MI-control20,49,20,400,0,0.11972322,17.163942,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,50,20,400,0,0.12109741,12.329905,False,True,computed from the epochs
+Lee2019_MI-control20,51,20,400,0,0.14391487,22.945176,False,True,computed from the epochs
+Lee2019_MI-control20,52,20,400,0,0.15522241,34.676744,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,53,20,400,0,0.14570701,34.307669,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-control20,54,20,400,0,0.10063972,30.559017,False,False,lee2019-mi-covariances.npz

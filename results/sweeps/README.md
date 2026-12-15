@@ -239,6 +239,26 @@ Run on 15 December 2026. A first preparation job (3521195) stopped during the do
 python -m scripts.sweeps.sensorimotor20_figures       # figures/33-*.png to figures/36-*.png
 ```
 
+Batch 14 (section 24) runs the modules of jobs 2, 19, 20 and 21 on the control montage of 20 electrodes of Lee2019_MI and Cho2017. It uses its own directory, as batch 13, with the Python environment of the shared directory. The covariances are submatrices of the covariance files of batches 11 and 12; subjects 27, 30, 50 and 51 of Lee2019_MI come from the raw files of batch 11. One job step (script in the batch directory, not in the repository) runs `python -m scripts.sweeps.control_montage` and the commands of batch 13 above with the datasets `Lee2019_MI-control20` and `Cho2017-control20`, without the check of subject 1. Then the covariance files of the three datasets of the jobs, the jobs and the merge:
+
+```bash
+for dataset in Lee2019_MI-control20 Lee2019_MI-control20-batch-11-subjects; do
+    python -m scripts.sweeps.prepare_covariances --dataset "$dataset" \
+        --merge-subject-files sweep-data/lee2019-mi-control20-subjects
+done
+python -m scripts.sweeps.prepare_covariances --dataset Cho2017-control20 \
+    --merge-subject-files sweep-data/cho2017-control20-subjects
+sbatch --job-name=sweeps-batch-14 --time=03:00:00 scripts/sweeps/slurm/sweep_jobs.sbatch <the 7 jobs of batch 14>
+sbatch --dependency=afterany:<first job> --job-name=sweeps-batch-14-resume --time=03:00:00 \
+    scripts/sweeps/slurm/sweep_jobs.sbatch <the 7 jobs of batch 14>
+```
+
+Run on 15 December 2026. Slurm job 3521976 prepared the covariances and the subject reports in 2 minutes 22 seconds with commit `c8ab740` (the later commits up to `86f361e` record the exclusion, the merge code, the tests and section 24, and do not change the preparation code). The three covariance files were merged on the login node (53, 48 and 52 subjects). Slurm job 3522015 ran the 4920 tasks with commit `86f361e` in 48 minutes 22 seconds of wall-clock time. All 4920 tasks completed, and no task log has an error. The chained job 3522016 found no pending task. Job 3522017 merged all jobs (a directory of symbolic links to the merge directory of batch 13 and to the new jobs) with commit `86f361e` in 15 minutes 22 seconds: every table of batches 1 to 13 that the merge writes is byte-identical to the committed table, except `mdm_minimum_margin_summary.csv` (kept with its committed digits, see above), and every earlier entry of `manifest.json` is identical. The subject reports and the trial count table of Lee2019_MI are not written by the merge. The figures are made locally from the merged tables:
+
+```bash
+python -m scripts.sweeps.control20_figures            # figures/37-*.png to figures/40-*.png
+```
+
 Provenance: each result row of batch 2 has the columns `job` and `commit`. The code on the cluster is a copy without the git history, so the commit comes from the file `sweep-commit` at the repository root (see `code_commit` in `scripts/sweeps/common.py`). `merge_results` writes `manifest.json`: for each job, the tasks with a result, the number of rows, the commits found in the rows (`not recorded` for batch 1) and the merged tables. Large trial tables of batch 2 are gzip files (`*.csv.gz`); pandas reads them directly.
 
 Reproducibility: the re-merge of batch 1 gives the same files. The merge with batch 3 gives the same files for batches 1 and 2, except `mdm_minimum_margin_summary.csv`: its committed version has 17 significant digits instead of the 8 of `merge_results` (same values to 1e-7 relative), and it was kept. The batch 2 jobs train the networks of batch 1 again with the same seeds and threads, and they give the same results: the `raw_all` rows of section 5 are equal to job 4, and the first-axis distance of section 6 is equal to job 3 on all 6032 trials (the `|cos|` on the 4894 trials where job 3 defines it).
@@ -1745,7 +1765,7 @@ The change of the SPDNet is in family `montage`, the MDM change in `montage_othe
 - Both models of the difference change. Offline, on the 48 subjects, the recentred SPDNet goes from 77.1 % to 75.7 % and the rotated SPDNet from 65.9 % to 67.8 % (computed after the results, without a test).
 - **The warning of the optimisation does not change.** "Convergence not reached" is logged by every `rotated` task with 20 electrodes (144 of 144 tasks of `lee2019-mi-sensorimotor20-batch-11-subjects-causal-alignment`, 162 of 162 tasks of `lee2019-mi-sensorimotor20-causal-alignment`, twice per task), as with 62 electrodes (144 of 144 tasks of batch 11). So this warning alone does not explain the loss, and the data do not show whether the rotation reaches its optimum.
 - **For the MDM, no effect of the rotation and no change is shown,** as with 62 electrodes.
-- The subset changes the dimension and removes the electrodes that do not see the motor cortex at the same time, so the result does not separate these two causes.
+- The subset changes the dimension and removes the electrodes that do not see the motor cortex at the same time, so the result does not separate these two causes (section 24 tests a control montage).
 
 Causal alignment with the 20 electrodes (`lee2019_mi_sensorimotor20_causal_alignment_comparisons.csv`, the test of section 21 with a margin of 1 point): the incremental alignment is not worse than the offline alignment by more than 1 point (non-inferiority shown at the threshold 0.025 of section 21, Holm p 0.015 at most) for every model except the within-subject recentred MDM, on the 54 and on the 48 subjects (-0.6 points, -1.2 to -0.1, Holm p 0.12, and -0.9 points, -1.4 to -0.4, Holm p 0.34). On the 48 subjects, this MDM loses with the incremental alignment (difference below 0, Holm p 0.001). With all the electrodes (section 21), the non-inferiority was shown for 3 of the 6 models. This comparison between the two numbers of electrodes is not a paired test. The recentring gains +4.3 points (SPDNet) and +6.1 points (MDM) against the raw cross-subject model with the incremental alignment (54 subjects, Holm p below 1e-4).
 
@@ -1773,7 +1793,7 @@ Paired over the subjects (subject median of the ratio to the full gradient, fami
 
 - **Inside each dataset, the rank-one constraint costs less with 20 electrodes than with 62 or 64, for both models (shown, reading 3).** For the MDM, the change is large (about -0.7 and -1.1) and goes in the same direction for 48 of 48 and 51 of 52 subjects. For the SPDNet, the change is small (-0.08 on both datasets). Descriptive only: with 20 electrodes, the MDM medians pooled over the trials (1.62 and 1.78) are near the BNCI2014_001 value with 22 electrodes (1.68). These medians use different trials and datasets and are not tested. For the SPDNet, the values with all the electrodes (1.91 and 2.10) were already near BNCI2014_001 (1.94).
 - The two medians do not use the same trials: the correctly classified test trials, the budget and the trained networks change with the electrodes. For the Lee2019_MI MDM, the flip share of the gradient axis also changes (89.8 % to 94.0 % of the trials, +4.2 points, +1.5 to +6.9, Holm p 0.017, family `montage_other`), so the ratio uses more trials with 20 electrodes. On Cho2017, no change of the MDM flip share is shown (98.9 % to 98.5 %). The SPDNet flips 100 % of the trials in both cases.
-- The 20 electrodes change the dimension and the electrodes at the same time. The result shows that the cost depends on the montage inside a dataset; it does not separate the dimension from the position of the electrodes.
+- The 20 electrodes change the dimension and the electrodes at the same time. The result shows that the cost depends on the montage inside a dataset; it does not separate the dimension from the position of the electrodes (section 24 tests a control montage).
 
 ### Results, pattern and filter
 
@@ -1797,12 +1817,152 @@ Figures: `figures/33-sous-ensemble-20-precision.png` (cross-validation accuracy 
 
 ### Limits
 
-- The subset changes the number of electrodes and keeps only the electrodes above the motor cortex. No result of this section separates the dimension from the position of the electrodes. A control with 20 electrodes at other positions (for example a random selection) is not computed.
+- The subset changes the number of electrodes and keeps only the electrodes above the motor cortex. No result of this section separates the dimension from the position of the electrodes. Section 24 computes a control montage of 20 electrodes away from the motor cortex (batch 14).
 - The list of electrodes comes from one paper and has a probable typing error (the second C5 is read as C6). The list was not selected on these data.
 - The covariances are submatrices of signals that are not re-referenced. Another reference (for example the common average of the 20 electrodes) is not a submatrix and can change all the results.
 - Lee2019_MI has 54 subjects with 20 electrodes and 48 with 62. The paired comparisons use the 48 subjects of batch 11; the results of the 6 other subjects are in the tables of the 54-subject dataset only.
 - The Procrustes result is for the rotation of pyRiemann with the Euclidean distance between class means, as in sections 10 and 21. The rotation with the AIRM distance (section 15) is not computed on Lee2019_MI.
 - The paired comparisons, the families and the Holm correction were fixed before the results, but the Holm correction is inside each dataset and family, not across the datasets. Some numbers of this section were computed after the results (the part of the gap, the counts of the warnings, the 54-subject causal alignment values).
+
+## 24. Control montage of 20 electrodes away from the motor cortex (`*_control20_*`, `control20_*`)
+
+Question. Section 23 changed the number of electrodes (62 or 64 to 20) and kept only the electrodes above the motor cortex, so its effects do not separate the number of electrodes (the dimension of the covariances) from their position. Batch 14 computes the same protocols again with a control montage: 20 other electrodes of the same recordings, away from the motor cortex. The dimension is the same as in section 23 and only the position of the electrodes changes. For each measure, the three montages of the same subjects are compared: all the electrodes, the 20 sensorimotor electrodes of section 23 and the 20 control electrodes.
+
+Electrodes. The control montage (`CONTROL20` in `scripts/sweeps/datasets.py`) has 20 electrodes: Fp1, Fp2, AF7, AF3, AF4, AF8, F7, Fz, F8, P7, P1, Pz, P2, P8, PO3, POz, PO4, O1, Oz, O2. It has 8 left-right pairs and 4 midline electrodes, and no electrode of the rows FC, C and CP.
+
+Rule. The list comes from a fixed rule on the electrode names and the template head positions (`scripts/sweeps/control_montage.py`), not from the EEG data or a result. The rule and the list were written and committed before the preparation of the covariances of batch 14. Before this commit, one value of the EEG data was read: subject 48 of Lee2019_MI has one trial with a flat AF7, a fact already given in section 23. It did not change the rule:
+
+1. The candidates are the electrodes of the rows Fp, AF, F, P, PO and O that Lee2019_MI and Cho2017 both have: 24 electrodes. The rows FC, C and CP hold the sensorimotor electrodes. The rows FT, T and TP (T7, T8, TP7, TP8, and the half positions of Lee2019_MI such as FTT9h) are next to the C and CP rows, so they are not candidates. Electrodes of one dataset only (for example Iz, F9 or PO9) are not candidates.
+2. The distance of a candidate is the Euclidean distance between its position and the position of the nearest of the 20 sensorimotor electrodes, in the template montage `colin27_1020` of MNE 1.13.2 (the same positions as the deprecated `standard_1020`).
+3. The control montage keeps the 20 candidates with the largest distance.
+
+The rule removes F3 (34.7 mm from FC3), P3 (34.9 mm from CP3), P4 (34.9 mm from CP4) and F4 (35.6 mm from FC4). The kept electrodes nearest to the sensorimotor electrodes are P2 (36.8 mm from CP2), P1 (37.5 mm from CP1) and Pz (37.7 mm from CPz), then P7, F7, F8 and P8 (43.5 to 44.4 mm), and Fz (48.7 mm). The other 12 electrodes are at 65 mm or more. The removed electrodes are two left-right pairs, so the montage stays symmetric without a separate symmetry rule. `python -m scripts.sweeps.control_montage` prints the distances.
+
+Decisions and limits of the montage, stated before the results:
+
+- The temporal electrodes T7, T8, TP7 and TP8 are at 38.4 to 38.8 mm from C5, C6, CP5 and CP6, the same distance as P1, Pz and P2. They are excluded by the row rule, not by the distance.
+- The montage is away from the motor cortex, but not free of sensorimotor activity. P1, Pz and P2 are the direct neighbours of CP1, CPz and CP2 in the 10-10 grid, and the parietal electrodes can record a part of the sensorimotor rhythms. The signals are not re-referenced, and volume conduction spreads the activity of the motor cortex to all the electrodes. So a small effect of the position can stay hidden.
+- The frontal electrodes (Fp, AF) record eye movements and blinks, and the occipital electrodes (O, PO) record the visual alpha rhythm. A difference between the control montage and the sensorimotor montage can come from these signals, not only from the absence of the motor cortex.
+- The four electrodes that the rule removes are between 34.7 and 35.6 mm, and P2 is at 36.8 mm. A small change of the template positions could change the last electrodes of the list. The list is fixed by the rule above and is not changed after this commit.
+
+Covariances. As in section 23, the covariances of the 20 control electrodes are the principal submatrices of the sample covariances of all the electrodes (estimator `scm`, signals not re-referenced, 7-35 Hz). `select_channels` extracts them from the covariance file of batch 11 (48 subjects), the subject files of subjects 12 and 48 of batch 11 and the covariance file of batch 12 (52 Cho2017 subjects). Subjects 27, 30, 50 and 51 of Lee2019_MI have no covariance file with all the electrodes, so their 20-electrode covariances are computed from the raw files of batch 11 (`prepare_covariances` with the subset). Section 23 verified the submatrix rule against covariances computed again from the epochs, so this check is not repeated.
+
+Exclusions. The flat electrode rule of section 21 (at least one trial with an electrode variance below 1e-6 µV²) is evaluated on the 20 control electrodes (`lee2019_mi_control20_subjects.csv`, `cho2017_control20_subjects.csv`, written by `select_channels --report`). It excludes one subject: subject 48 of Lee2019_MI, which has one trial of 400 with a flat AF7 (smallest eigenvalue 2.3e-9 µV²). Batch 11 also excluded subject 48 for this trial. The flat electrodes of the 5 other subjects excluded in batch 11 (TP9, TP10, F9, FT9, FTT10h) are not in the control montage, and no trial of these subjects has a flat control electrode (smallest eigenvalue 0.067 to 0.144 µV²). The smallest eigenvalue of a trial covariance is 0.055 µV² over the 53 kept Lee2019_MI subjects and 18.7 µV² over the 52 Cho2017 subjects. So `Lee2019_MI-control20` has 53 subjects, and the 48 subjects of batch 11 all pass the rule: the paired comparisons use the same subjects as in section 23 (48 Lee2019_MI subjects, 52 Cho2017 subjects).
+
+Datasets of the jobs (`scripts/sweeps/datasets.py`): `Lee2019_MI-control20` (53 subjects), `Lee2019_MI-control20-batch-11-subjects` (the 48 subjects of batch 11; its cross-subject models train on the same 47 other subjects as in batches 11 and 13) and `Cho2017-control20` (52 subjects).
+
+Jobs, with the protocols, splits, network seeds and trials of batch 13, unchanged:
+
+- `lee2019-mi-control20-spdnet-cross-validation`, `cho2017-control20-spdnet-cross-validation`: the 3-fold cross-validation of section 21 (5 network seeds), MDM and SPDNet. The SPDNet reduces the dimension from 20 to 16, as in section 23.
+- `lee2019-mi-control20-batch-11-subjects-causal-alignment`: the causal alignment of section 21 (5 models, 3 network seeds), on the 48 subjects of batch 11 only. Batch 13 also ran the alignment on all the kept subjects; batch 14 does not.
+- `lee2019-mi-control20-mdm-electrode-maps`, `lee2019-mi-control20-spdnet-electrode-maps`, `cho2017-control20-mdm-electrode-maps`, `cho2017-control20-spdnet-electrode-maps`: the modules of section 22, for the rank-one counterfactuals of the gradient axis and the full gradient. The tasks also write the electrode maps, but the merge does not summarise them: the control montage has no motor electrode, so the energy shares of section 22 have no meaning here.
+
+Paired comparisons (`control20_montage_comparisons.csv`, `scripts/sweeps/control20_summary.py`). For each dataset and measure, all the comparisons use the same subjects: the subjects that have the measure with each montage, and for Lee2019_MI only the 48 subjects of batch 11 (for the causal alignment, the three datasets whose cross-subject models train on the same 47 other subjects). The mean difference over the subjects, its standard error, the 95 % Student interval, the subjects above and below 0, and the two-sided p-value of the paired t test with a Holm correction inside each dataset and family. The measures and the families are fixed in the code before the jobs run:
+
+- family `control_montage`, the primary measures, each with two comparisons: control20 minus all the electrodes, and control20 minus sensorimotor20. The primary measures are the measures of the family `montage` of section 23: the MDM and the SPDNet accuracy of the cross-validation (both datasets); for Lee2019_MI, the SPDNet balanced accuracy of the rotated model minus the recentred model, offline and incremental; the subject median of the ratio "flip distance of the gradient axis / flip distance of the full gradient" of the MDM and of the SPDNet (both datasets). 12 comparisons on Lee2019_MI, 8 on Cho2017;
+- family `control_montage_other`: the same two comparisons for the measures of the family `montage_other` of section 23 (MDM rotated minus recentred, flip share of the gradient axis, test accuracy of the 80/20 splits);
+- family `sensorimotor_same_subjects`: sensorimotor20 minus all the electrodes for the primary measures, on the same subjects as the two other comparisons. With the same subjects, measures and family size as section 23, it is expected to give the values of section 23 again; the results below check it;
+- family `control_against_zero`: for Lee2019_MI, the rotated minus recentred difference with the control montage against 0 (SPDNet and MDM, offline and incremental).
+
+`control20_readings.csv` applies the rule of the readings below to the three differences of each primary measure.
+
+### Readings fixed before the results
+
+This subsection was written and committed (commit `8d8e7df`) before the task jobs of batch 14 ran, after the preparation of the covariances (which gives the exclusions above and no accuracy or distance). A difference "is shown" when its Holm-corrected p-value is below 0.05 in its family; otherwise it is "not shown", which does not show that the two values are equal.
+
+For each dataset and primary measure, three differences are read: S, sensorimotor20 minus all the electrodes (family `sensorimotor_same_subjects`); C, control20 minus all the electrodes; and B, control20 minus sensorimotor20 (both in family `control_montage`). The sign of a difference is counted only when it is shown.
+
+1. **No effect to separate.** If S is not shown, the sensorimotor montage has no shown effect on this measure, and the control montage cannot separate its causes. C and B are reported, without a reading on the dimension or the position.
+2. **Dimension.** If C is shown with the sign of S, and B is not shown with the opposite sign, the control montage moves like the sensorimotor montage against all the electrodes. The effect follows the number of electrodes (the dimension), not their position above the motor cortex. A B shown with the sign of S means that the control montage moves more than the sensorimotor montage; the reading stays "dimension".
+3. **Position.** If C is not shown or is shown with the opposite sign of S, and B is shown with the opposite sign of S, the control montage does not move like the sensorimotor montage. The effect follows the position of the electrodes.
+4. **Intermediate.** If C is shown with the sign of S and B is shown with the opposite sign of S, the control montage moves in the same direction, but less than the sensorimotor montage. Both the dimension and the position contribute. The ratio C / S is given without an interval.
+5. **Not shown.** In the other cases (for example C and B both not shown), neither reading is shown. This is reported as "not shown", not as "equal".
+
+Questions of section 23 and their reading:
+
+- MDM accuracy (question 1 of section 23): if the reading is "dimension", the low MDM accuracy with 62 or 64 electrodes comes from the number of electrodes, and a selection at other positions helps the MDM as much. If it is "position", it comes from the electrodes above the motor cortex.
+- SPDNet accuracy: section 23 did not show an effect (S not shown), so reading 1 applies if S stays not shown on the same subjects.
+- Procrustes rotation (question 2): only the SPDNet rows are read. The rotated minus recentred difference with the control montage against 0 (family `control_against_zero`) is also reported.
+- Cost of the rank one (question 3): the subject medians of the ratio use different trials in the three montages. The correctly classified test trials, the budget (distance to the opposite MDM centre) and the trained networks change with the electrodes. If the control montage classifies fewer trials correctly, its medians use fewer trials. The flip share of the gradient axis (family `control_montage_other`) is reported with the ratio.
+
+Limits fixed before the results: the control montage has frontal electrodes, which record eye artefacts, and occipital electrodes, which record the visual alpha rhythm; a difference between the two montages of 20 electrodes can come from these signals. A result "position" shows that the position matters for this measure; it does not show which property of the sensorimotor electrodes matters. The accuracies with the control montage can be near chance, and a model near chance can give rank-one ratios that are not comparable with the other montages.
+
+### Results, check of the same subjects
+
+The family `sensorimotor_same_subjects` gives the values of section 23 again: for example, the MDM accuracy with the sensorimotor montage minus all the electrodes is +7.7 points (+4.9 to +10.5, Holm p 6e-6) on Lee2019_MI and +3.8 points (+1.5 to +6.1, Holm p 0.004) on Cho2017, and the SPDNet rotated minus recentred change is +3.4 points (offline, Holm p 0.004) and +2.9 points (incremental, Holm p 0.027). So the three montages are compared on the subjects of section 23. Each value below is a mean over these subjects (48 Lee2019_MI, 52 Cho2017).
+
+### Results, cross-validation accuracy
+
+3-fold cross-validation, mean over the subjects (`<prefix>_spdnet_cross_validation_subjects.csv`), and the two paired differences of the control montage (`control20_montage_comparisons.csv`, family `control_montage`):
+
+| Dataset, model | All electrodes | 20 sensorimotor | 20 control | Control minus all (95 % interval; Holm p) | Control minus sensorimotor (95 % interval; Holm p) | Reading |
+|---|---|---|---|---|---|---|
+| Lee2019_MI, MDM | 57.4 % | 65.1 % | 57.5 % | +0.0 points (-1.5 to +1.6; 0.97) | -7.7 points (-11.1 to -4.3; 3e-4) | position |
+| Lee2019_MI, SPDNet | 75.7 % | 75.9 % | 70.2 % | -5.5 points (-7.8 to -3.2; 2e-4) | -5.7 points (-9.0 to -2.4; 0.007) | no effect to separate |
+| Cho2017, MDM | 57.1 % | 60.9 % | 56.4 % | -0.7 points (-2.6 to +1.1; 1.0) | -4.5 points (-7.8 to -1.3; 0.044) | position |
+| Cho2017, SPDNet | 66.6 % | 65.6 % | 63.4 % | -3.2 points (-4.9 to -1.6; 0.002) | -2.2 points (-5.4 to +1.0; 0.68) | no effect to separate |
+
+The test accuracy of the 80/20 splits gives the same pattern (family `control_montage_other`): MDM, control minus sensorimotor -7.7 points (Holm p 2e-4) on Lee2019_MI and -3.2 points (Holm p 0.15) on Cho2017, control minus all -1.3 and -0.8 points (not shown); SPDNet, control minus all -6.1 points (Holm p 8e-6) and -2.6 points (Holm p 0.017).
+
+- **MDM: the gain of the sensorimotor montage follows the position of the electrodes (reading 3, both datasets).** With 20 control electrodes, no difference of the MDM accuracy with all the electrodes is shown (the interval excludes a gain of more than 1.6 points on Lee2019_MI and 1.1 points on Cho2017), and less accurate than with the 20 sensorimotor electrodes (shown). On Cho2017, the Holm p-value of this last difference is 0.044, near the threshold, and the 80/20 splits do not show it (-3.2 points, Holm p 0.15): on Cho2017 the reading rests on one protocol. So the low MDM accuracy with 62 or 64 electrodes does not come from the number of electrodes alone: 20 electrodes away from the motor cortex do not help the MDM.
+- **SPDNet: the control montage lowers the accuracy (shown on both datasets against all the electrodes, and on Lee2019_MI against the sensorimotor montage).** Section 23 did not show an effect of the sensorimotor montage on the SPDNet, so the rule gives no reading on the dimension or the position. Reading made after the results, outside the rule: on Lee2019_MI only, the SPDNet loses accuracy when the sensorimotor electrodes are removed (against the sensorimotor montage, shown), and a loss when the other electrodes are removed is not shown (section 23). On Cho2017, the difference with the sensorimotor montage is not shown (-2.2 points, Holm p 0.68).
+- The SPDNet minus MDM gap with the control montage is 12.7 points on Lee2019_MI and 7.0 points on Cho2017 (18.3 and 9.5 with all the electrodes, 10.8 and 4.7 with the sensorimotor montage; computed after the results, without a test). On all the kept subjects, the SPDNet is more accurate than the MDM for 52 of 53 Lee2019_MI subjects (+12.6 points, +11.0 to +14.2) and 48 of 52 Cho2017 subjects (+7.0 points, +5.3 to +8.7). With the control montage, 38 of 53 Lee2019_MI subjects and 38 of 52 Cho2017 subjects have an MDM below 60 %.
+
+### Results, Procrustes rotation
+
+Lee2019_MI, balanced accuracy of session 2 (mean of the 3 network seeds), 48 subjects of batch 11; the cross-subject models train on the same 47 other subjects with the three montages:
+
+| Classifier, alignment | All electrodes | 20 sensorimotor | 20 control (95 % interval; Holm p against 0) | Control minus all (95 % interval; Holm p) | Control minus sensorimotor (95 % interval; Holm p) | Reading |
+|---|---|---|---|---|---|---|
+| SPDNet, offline | -11.2 points | -7.8 points | -4.3 (-7.2 to -1.4; 0.012) | +6.9 (+4.1 to +9.6; 8e-5) | +3.5 (+0.4 to +6.6; 0.14) | dimension |
+| SPDNet, incremental | -10.7 points | -7.8 points | -4.6 (-7.5 to -1.7; 0.009) | +6.1 (+3.5 to +8.8; 3e-4) | +3.2 (+0.3 to +6.2; 0.14) | dimension |
+| MDM, offline | +0.7 points | -0.7 points | +2.7 (-0.2 to +5.7; 0.14) | +2.0 (-0.8 to +4.8; 0.71) | +3.4 (+0.2 to +6.7; 0.30) | |
+| MDM, incremental | +0.6 points | -0.9 points | +2.4 (-0.6 to +5.4; 0.14) | +1.8 (-1.0 to +4.6; 0.71) | +3.3 (+0.2 to +6.4; 0.30) | |
+
+Balanced accuracy of each model, offline alignment (computed after the results, without a test), all / sensorimotor / control: recentred SPDNet 77.1 / 75.7 / 65.7 %, rotated SPDNet 65.9 / 67.8 / 61.4 %, recentred MDM 66.5 / 69.7 / 58.9 %, rotated MDM 67.3 / 69.0 / 61.7 %.
+
+- **By the rule, the reading is "dimension" (reading 2); this is not an established result.** The loss of the rotated SPDNet is smaller with the control montage than with all the electrodes (shown). No difference with the sensorimotor montage is shown, but this is an absence of evidence, not an equality: the point estimate is 3.5 points smaller still, its interval without the correction is +0.4 to +6.6 points (Holm p 0.14), and the control montage moves about twice as far as the sensorimotor montage (C / S = 2.05 offline, 2.11 incremental).
+- **This reading must be qualified.** With the control montage, the recentred SPDNet loses 11.4 points against all the electrodes, and the rotated SPDNet 4.5 points. The difference becomes smaller because the recentred model loses more than the rotated model. The loss of the rotation is bounded by the distance to chance (50 % balanced accuracy): near a lower accuracy, it can be smaller without a better rotation (floor effect). Check computed after the results, without a test: the rotated model keeps 58.6 % (all electrodes), 69.5 % (sensorimotor) and 72.5 % (control) of the advance of the recentred model over chance. Relative to this advance, the two 20-electrode montages are similar, which agrees with the reading "dimension", but only through a normalisation chosen after the results.
+- The rotated SPDNet stays below the recentred SPDNet with the control montage (-4.3 and -4.6 points, shown). So no montage of this batch removes the loss.
+- "Convergence not reached" is logged by all 144 `rotated` tasks (twice per task), as with the two other montages.
+- For the MDM, no effect of the rotation and no change between the montages are shown.
+
+Causal alignment with the control montage (`lee2019_mi_control20_batch_11_subjects_causal_alignment_comparisons.csv`, margin of 1 point): the incremental alignment is not worse than the offline alignment by more than 1 point for all 6 models (non-inferiority Holm p 0.017 at most, below the threshold 0.025 of section 21). The recentring gains +3.6 points (SPDNet) and +4.8 points (MDM) against the raw cross-subject model with the incremental alignment (Holm p 1e-4).
+
+### Results, cost of the rank one
+
+Gradient axis (method 1), pooled over the trials of the control datasets (`control20_rank_one_summary.csv`):
+
+| Dataset, model | Trials | Flips | Flip share, subject mean (95 % interval) | Lowest subject flip share | Median distance / reference | Median distance / budget | Median distance / full gradient (q1-q3) |
+|---|---|---|---|---|---|---|---|
+| Lee2019_MI (53 subjects), MDM | 25027 | 91.8 % | 91.3 % (88.0-94.6) | 51.3 % | 0.493 | 0.341 | 1.85 (1.59-2.07) |
+| Lee2019_MI (53 subjects), SPDNet | 44269 | 100 % | 100 % | 100 % | | 0.112 | 1.94 (1.77-2.09) |
+| Cho2017, MDM | 12351 | 97.8 % | 97.8 % (96.6-99.0) | 79.8 % | 0.442 | 0.259 | 1.85 (1.62-2.05) |
+| Cho2017, SPDNet | 20280 | 100 % | 100 % | 100 % | | 0.127 | 2.05 (1.91-2.18) |
+
+Paired over the subjects (subject median of the ratio to the full gradient):
+
+| Dataset, model | All electrodes | 20 sensorimotor | 20 control | Control minus all (95 % interval; Holm p) | Control minus sensorimotor (95 % interval; Holm p) | Reading |
+|---|---|---|---|---|---|---|
+| Lee2019_MI, MDM | 2.45 | 1.72 | 1.87 | -0.58 (-0.71 to -0.44; 6e-10) | +0.15 (+0.05 to +0.24; 0.023) | intermediate |
+| Lee2019_MI, SPDNet | 1.97 | 1.89 | 1.92 | -0.04 (-0.09 to -0.00; 0.14) | +0.03 (-0.03 to +0.09; 0.55) | not shown |
+| Cho2017, MDM | 2.94 | 1.82 | 1.86 | -1.08 (-1.23 to -0.94; 1e-19) | +0.04 (-0.05 to +0.13; 1.0) | dimension |
+| Cho2017, SPDNet | 2.11 | 2.02 | 2.04 | -0.06 (-0.11 to -0.02; 0.045) | +0.02 (-0.04 to +0.08; 1.0) | dimension |
+
+- **For the MDM, most of the lower cost with 20 electrodes follows the number of electrodes.** The control montage lowers the ratio by 80 % (Lee2019_MI) and 97 % (Cho2017) of the change of the sensorimotor montage (C / S, without an interval). On Lee2019_MI, the sensorimotor montage still costs less than the control montage (+0.15, shown), so the reading is "intermediate"; on Cho2017, no difference between the two montages of 20 electrodes is shown ("dimension").
+- **For the SPDNet, the effects are small.** On Cho2017, the control montage lowers the ratio by -0.06 (Holm p 0.045, near the threshold), as the sensorimotor montage does (-0.08); on Lee2019_MI, neither difference of the control montage is shown.
+- The medians do not use the same trials. On the same 48 Lee2019_MI subjects, the MDM classifies 22805 test trials correctly with the control montage, 23322 with all the electrodes and 25745 with the sensorimotor montage (2 % and 11 % fewer). So C compares two MDM models of the same accuracy (57.5 % and 57.4 %) on similar trial counts, and B compares a 57 % MDM with a 65 % MDM: the "intermediate" reading of the MDM on Lee2019_MI (B = +0.15, Holm p 0.023) is the most exposed to the change of trials. The flip share of the gradient axis of the MDM does not change in a shown way (subject means, 48 Lee2019_MI and 52 Cho2017 subjects; Lee2019_MI: 91.0 % with the control montage, 89.8 % with all the electrodes, 94.0 % with the sensorimotor montage; Cho2017: 97.8 %, 98.9 % and 98.5 %).
+
+Figures: `figures/37-montage-temoin-precision.png` (cross-validation accuracy of each subject with the three montages), `figures/38-montage-temoin-procrustes.png` (rotated minus recentred of each subject), `figures/39-montage-temoin-cout-rang-un.png` (subject median of the ratio to the full gradient), `figures/40-montage-temoin-ecarts.png` (the three differences of each primary measure, with the reading).
+
+### Limits
+
+- The control montage is one montage, chosen by one rule. Another montage away from the motor cortex (for example with the temporal electrodes) can give other results. The result "position" for the MDM shows that the electrodes of this control montage do not help the MDM; it does not show which property of the sensorimotor electrodes helps it.
+- The control montage records eye artefacts (Fp, AF) and the visual alpha rhythm (O, PO). Its lower accuracies can come in part from these signals, not only from the absence of the motor cortex.
+- Parietal electrodes (P1, Pz, P2, P7, P8) are near the sensorimotor electrodes, and the signals are not re-referenced, so the control montage still records a part of the sensorimotor activity.
+- The Procrustes reading "dimension" comes with a lower recentred SPDNet. A smaller loss of the rotation near a lower accuracy is not tested against a floor effect (the loss is bounded by the distance to chance).
+- The rank-one medians use different trials and networks in the three montages, and the MDM is near chance for many subjects with the control montage.
+- The Holm correction is inside each dataset and family, not across the datasets. The SPDNet minus MDM gaps, the accuracies of each model of the causal alignment and the ratios C / S were computed after the results.
 
 ## Deviations from the notebooks
 
