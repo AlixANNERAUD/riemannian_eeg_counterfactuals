@@ -60,6 +60,8 @@ The baseline follows two earlier works on the same data:
 
 Deliberate differences: no extra softmax before the cross-entropy loss, no early stopping or epoch selection on the test fold, and a freshly initialised network for each fold (the reference code keeps training the same network from one fold to the next). Within-subject scores are reported with the 3-fold cross-validation; the reference model explained by the counterfactual notebooks is subject 1 with split seed 0 of the 80/20 split.
 
+`docs/related-work.md` lists related external work: EEG foundation models, their evaluations on motor imagery, and Riemannian and self-supervised EEG networks.
+
 ## Notebooks
 
 `RESULTS.md` summarizes the results of all notebooks (in French).
