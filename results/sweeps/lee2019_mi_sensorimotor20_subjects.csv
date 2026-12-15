@@ -1,0 +1,55 @@
+dataset,subject,channels,trials,flat_electrode_trials,smallest_eigenvalue,median_electrode_variance,excluded_by_flat_electrode_rule,excluded_in_source_dataset,origin
+Lee2019_MI-sensorimotor20,1,20,400,0,0.084931273,40.825676,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,2,20,400,0,0.066441421,15.294799,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,3,20,400,0,0.089242367,42.086896,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,4,20,400,0,0.06599178,9.7310111,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,5,20,400,0,0.1074985,17.481336,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,6,20,400,0,0.086450024,24.548791,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,7,20,400,0,0.077470699,29.498283,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,8,20,400,0,0.087938174,65.127664,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,9,20,400,0,0.088505073,18.663184,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,10,20,400,0,0.072752788,53.958561,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,11,20,400,0,0.065708072,14.732821,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,12,20,400,0,0.070891769,24.040716,False,True,subject-12.npz
+Lee2019_MI-sensorimotor20,13,20,400,0,0.094722512,51.818157,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,14,20,400,0,0.077088125,28.614014,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,15,20,400,0,0.050514745,14.375591,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,16,20,400,0,0.076034422,19.260372,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,17,20,400,0,0.065029756,37.526178,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,18,20,400,0,0.05766417,13.217139,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,19,20,400,0,0.075323743,18.682157,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,20,20,400,0,0.076055462,26.168833,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,21,20,400,0,0.075332507,27.011985,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,22,20,400,0,0.063759991,24.429902,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,23,20,400,0,0.10832149,25.859781,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,24,20,400,0,0.084868161,14.179001,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,25,20,400,0,0.063737443,19.961433,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,26,20,400,0,0.080312371,26.342515,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,27,20,400,0,0.066396045,9.8653776,False,True,computed from the epochs
+Lee2019_MI-sensorimotor20,28,20,400,0,0.077047854,19.491946,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,29,20,400,0,0.088452231,42.167957,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,30,20,400,0,0.073921701,19.47628,False,True,computed from the epochs
+Lee2019_MI-sensorimotor20,31,20,400,0,0.067588814,11.553379,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,32,20,400,0,0.09873573,15.77228,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,33,20,400,0,0.081539,26.137218,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,34,20,400,0,0.068879511,22.913403,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,35,20,400,0,0.07249453,16.439483,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,36,20,400,0,0.11596931,27.072066,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,37,20,400,0,0.079905774,16.014486,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,38,20,400,0,0.071368908,11.984957,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,39,20,400,0,0.097378458,32.263542,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,40,20,400,0,0.085521058,17.18104,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,41,20,400,0,0.070150626,7.3745595,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,42,20,400,0,0.067333832,24.502207,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,43,20,400,0,0.098404168,28.345982,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,44,20,400,0,0.066313192,17.769613,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,45,20,400,0,0.056851932,9.3186499,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,46,20,400,0,0.11185148,68.144654,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,47,20,400,0,0.070192522,49.121066,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,48,20,400,0,0.074590766,29.225437,False,True,subject-48.npz
+Lee2019_MI-sensorimotor20,49,20,400,0,0.056943642,15.327162,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,50,20,400,0,0.086099939,10.800151,False,True,computed from the epochs
+Lee2019_MI-sensorimotor20,51,20,400,0,0.080826724,20.592361,False,True,computed from the epochs
+Lee2019_MI-sensorimotor20,52,20,400,0,0.11771303,30.458877,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,53,20,400,0,0.083578397,28.186253,False,False,lee2019-mi-covariances.npz
+Lee2019_MI-sensorimotor20,54,20,400,0,0.077780285,26.455356,False,False,lee2019-mi-covariances.npz

@@ -87,7 +87,10 @@ LEE2019_MI_BATCH_11_EXCLUDED = (12, 27, 30, 48, 50, 51)
 SENSORIMOTOR20_EXCLUSION = ("at least one trial has a flat electrode among the 20 electrodes "
                             "(see results/sweeps/README.md, section 23)")
 BATCH_11_EXCLUSION = "excluded in batch 11 (see results/sweeps/README.md, section 21)"
-# Subjects excluded by the flat electrode rule on the 20 electrodes of `SENSORIMOTOR20`.
+# Subjects excluded by the flat electrode rule on the 20 electrodes of `SENSORIMOTOR20`. The
+# preparation of batch 13 found no trial with a flat electrode among the 20 electrodes in the 54
+# subjects of Lee2019_MI (smallest eigenvalue of a covariance: 0.051 µV²) and the 52 subjects of
+# Cho2017 (48 µV²), so no subject is excluded.
 LEE2019_MI_SENSORIMOTOR20_EXCLUDED = ()
 CHO2017_SENSORIMOTOR20_EXCLUDED = ()
 
