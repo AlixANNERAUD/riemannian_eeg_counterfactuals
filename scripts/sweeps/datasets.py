@@ -63,6 +63,11 @@ motor cortex, so that the number of electrodes (20) is the same as in
 `SENSORIMOTOR20` and only their position changes. The rule of
 `scripts.sweeps.control_montage` selects them from the names and the
 standard head positions only (see results/sweeps/README.md, section 24).
+The three datasets of the control montage are built as the sensorimotor
+subsets: ``Lee2019_MI-control20`` (the subjects that pass the flat electrode
+rule on the 20 control electrodes), ``Lee2019_MI-control20-batch-11-subjects``
+(the same electrodes and the subjects of batch 11 that pass the rule) and
+``Cho2017-control20``.
 """
 
 from __future__ import annotations
@@ -109,6 +114,20 @@ CONTROL20 = (
     "PO3", "POz", "PO4",
     "O1", "Oz", "O2",
 )
+CONTROL20_EXCLUSION = ("at least one trial has a flat electrode among the 20 control electrodes "
+                       "(see results/sweeps/README.md, section 24)")
+# Subjects excluded by the flat electrode rule on the 20 electrodes of `CONTROL20`.
+LEE2019_MI_CONTROL20_EXCLUDED = ()
+CHO2017_CONTROL20_EXCLUDED = ()
+
+
+def batch_11_control20_exclusions() -> dict:
+    """Exclusions of the Lee2019_MI control montage restricted to the 48 subjects of batch 11."""
+    excluded = {subject: BATCH_11_EXCLUSION for subject in LEE2019_MI_BATCH_11_EXCLUDED}
+    for subject in LEE2019_MI_CONTROL20_EXCLUDED:
+        if subject not in excluded:
+            excluded[subject] = CONTROL20_EXCLUSION
+    return excluded
 
 
 @dataclass(frozen=True)
@@ -203,6 +222,38 @@ DATASETS = {
         file_prefix="cho2017_sensorimotor20",
         source="Cho2017",
         channels=SENSORIMOTOR20,
+    ),
+    "Lee2019_MI-control20": DatasetSettings(
+        name="Lee2019_MI-control20",
+        all_subjects=tuple(range(1, 55)),
+        sessions=("1", "2"),
+        covariance_file="lee2019-mi-control20-covariances.npz",
+        moabb_options={"test_run": True},
+        excluded_subjects={subject: CONTROL20_EXCLUSION for subject in LEE2019_MI_CONTROL20_EXCLUDED},
+        file_prefix="lee2019_mi_control20",
+        source="Lee2019_MI",
+        channels=CONTROL20,
+    ),
+    "Lee2019_MI-control20-batch-11-subjects": DatasetSettings(
+        name="Lee2019_MI-control20-batch-11-subjects",
+        all_subjects=tuple(range(1, 55)),
+        sessions=("1", "2"),
+        covariance_file="lee2019-mi-control20-batch-11-subjects-covariances.npz",
+        moabb_options={"test_run": True},
+        excluded_subjects=batch_11_control20_exclusions(),
+        file_prefix="lee2019_mi_control20_batch_11_subjects",
+        source="Lee2019_MI",
+        channels=CONTROL20,
+    ),
+    "Cho2017-control20": DatasetSettings(
+        name="Cho2017-control20",
+        all_subjects=tuple(range(1, 53)),
+        sessions=("0",),
+        covariance_file="cho2017-control20-covariances.npz",
+        excluded_subjects={subject: CONTROL20_EXCLUSION for subject in CHO2017_CONTROL20_EXCLUDED},
+        file_prefix="cho2017_control20",
+        source="Cho2017",
+        channels=CONTROL20,
     ),
 }
 
