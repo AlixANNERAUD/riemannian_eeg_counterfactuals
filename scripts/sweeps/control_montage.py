@@ -104,7 +104,11 @@ def nearest_distances(names, reference=datasets.SENSORIMOTOR20, montage: str = M
     found = positions(all_names, montage)
     result = {}
     for name in names:
-        distances = [float(np.linalg.norm(found[name] - found[other])) for other in reference]
+        distances = []
+        for other in reference:
+            offset = found[name] - found[other]
+            distance = float(np.linalg.norm(offset))
+            distances.append(distance)
         nearest = int(np.argmin(distances))
         result[name] = (distances[nearest], reference[nearest])
     return result

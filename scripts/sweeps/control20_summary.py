@@ -43,8 +43,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from scripts.sweeps import lee2019_mi_summary
 from scripts.sweeps import electrode_map_summary
+from scripts.sweeps import lee2019_mi_summary
 from scripts.sweeps import replication_electrode_maps as replication
 from scripts.sweeps import sensorimotor20_summary as sensorimotor
 from scripts.sweeps.causal_alignment_late_block_summary import add_holm, paired_test
@@ -243,14 +243,16 @@ def montage_comparisons(cross_validation: dict, causal_runs: dict, rank_one: pd.
             if measure not in first_values:
                 continue
             subjects = common_subjects(dataset, measure, montages)
-            first = first_values[measure].loc[subjects]
+            first_measure = first_values[measure]
+            first = first_measure.loc[subjects]
             if reference == ZERO:
                 second = pd.Series(0.0, index=subjects)
             else:
                 reference_values = montages[reference]
                 if measure not in reference_values:
                     continue
-                second = reference_values[measure].loc[subjects]
+                reference_measure = reference_values[measure]
+                second = reference_measure.loc[subjects]
             label = MONTAGES[dataset][montage][0]
             row = {"dataset": dataset, "montage": montage, "montage_dataset": label, "measure": measure,
                    "reference": reference, "holm_family": family, "mean": float(first.mean()),
@@ -292,8 +294,13 @@ def reading(sensorimotor_sign: int, control_sign: int, between_sign: int) -> str
 
 
 def find_row(comparisons: pd.DataFrame, dataset: str, measure: str, montage: str, reference: str):
-    selected = comparisons[(comparisons["dataset"] == dataset) & (comparisons["measure"] == measure)
-                           & (comparisons["montage"] == montage) & (comparisons["reference"] == reference)]
+    """The comparison row of ``montage`` against ``reference`` for one measure, or None."""
+    dataset_mask = comparisons["dataset"] == dataset
+    measure_mask = comparisons["measure"] == measure
+    montage_mask = comparisons["montage"] == montage
+    reference_mask = comparisons["reference"] == reference
+    mask = dataset_mask & measure_mask & montage_mask & reference_mask
+    selected = comparisons[mask]
     if selected.empty:
         return None
     return selected.iloc[0]
@@ -378,7 +385,8 @@ def merge_control20(loaded: dict) -> dict[str, pd.DataFrame]:
         control_labels = [key for key in trials_by_label if key[0].startswith(NEW_ELECTRODE_MAPS)]
         control_trials = {key: trials_by_label[key] for key in control_labels}
         if control_trials:
-            control_mask = rank_one["dataset"].str.startswith(NEW_ELECTRODE_MAPS)
+            dataset_names = rank_one["dataset"].str
+            control_mask = dataset_names.startswith(NEW_ELECTRODE_MAPS)
             control_rank_one = rank_one[control_mask].reset_index(drop=True)
             summary = replication.rank_one_summary(control_trials, control_rank_one)
             tables["control20_rank_one_subjects.csv"] = control_rank_one
