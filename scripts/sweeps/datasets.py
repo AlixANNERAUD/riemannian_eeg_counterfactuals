@@ -38,6 +38,25 @@ least one trial) is applied before any result. It excludes no subject
 its subject list without a reason in its code; MOABB 1.4 and later (the
 project uses 1.7.2) keep all 52 subjects, and the sweeps apply only the
 rule above (see results/sweeps/README.md, section 22).
+
+Sensorimotor subsets (batch 13). A dataset can be a subset of the
+electrodes of another dataset: ``source`` names the MOABB dataset, and
+``channels`` lists the electrodes, in the order of the covariance file. The
+three subsets keep the 20 sensorimotor electrodes of `SENSORIMOTOR20`, the
+electrodes of the 20-channel view of Lee2019_MI (KU) in Ju et al., "Deep
+Geodesic Canonical Correlation Analysis for Covariance-Based Neuroimaging
+Data", ICLR 2024, appendix J.3.1. The paper writes the list as "FC-5/3/1/2/4/6,
+C-5/3/1/z/2/4/5, and CP-5/3/1/z/2/4/6": C5 appears twice in the C row, and
+the list has 20 electrodes only with C6, so the last C electrode is read as
+C6. Lee2019_MI and Cho2017 both have these 20 names. The covariances are the
+sample covariances (estimator ``scm``) of signals that are not re-referenced,
+so the covariance of a subset is the principal submatrix of the covariance of
+all the electrodes (`scripts.sweeps.select_channels`). The flat electrode rule
+is evaluated again on the 20 electrodes (see results/sweeps/README.md, section
+23). ``Lee2019_MI-sensorimotor20-batch-11-subjects`` has the same electrodes
+and the 48 subjects of batch 11: its covariance file has only these subjects,
+so its cross-subject models train on the same subjects as the models of batch
+11.
 """
 
 from __future__ import annotations
@@ -58,6 +77,19 @@ CHO2017_EXCLUSION = "at least one trial has a flat electrode (see results/sweeps
 # Subjects of Cho2017 excluded by the rule above. The preparation of batch 12 found no trial
 # with a flat electrode in the 52 subjects (smallest eigenvalue of a covariance: 12 µV²).
 CHO2017_EXCLUDED = ()
+# Electrodes of the sensorimotor subsets (batch 13), in the order of the paper of Ju et al. (2024).
+SENSORIMOTOR20 = (
+    "FC5", "FC3", "FC1", "FC2", "FC4", "FC6",
+    "C5", "C3", "C1", "Cz", "C2", "C4", "C6",
+    "CP5", "CP3", "CP1", "CPz", "CP2", "CP4", "CP6",
+)
+LEE2019_MI_BATCH_11_EXCLUDED = (12, 27, 30, 48, 50, 51)
+SENSORIMOTOR20_EXCLUSION = ("at least one trial has a flat electrode among the 20 electrodes "
+                            "(see results/sweeps/README.md, section 23)")
+BATCH_11_EXCLUSION = "excluded in batch 11 (see results/sweeps/README.md, section 21)"
+# Subjects excluded by the flat electrode rule on the 20 electrodes of `SENSORIMOTOR20`.
+LEE2019_MI_SENSORIMOTOR20_EXCLUDED = ()
+CHO2017_SENSORIMOTOR20_EXCLUDED = ()
 
 
 @dataclass(frozen=True)
@@ -68,6 +100,9 @@ class DatasetSettings:
     its exclusion. The task grids use ``subjects``, the other subjects.
     ``sessions`` has one name per session; the causal alignment needs two.
     ``file_prefix`` starts the names of the merged tables of the dataset.
+    ``source`` is the name of the MOABB dataset class when it is not
+    ``name``, and ``channels`` the electrodes of a subset (empty: all the
+    electrodes of the MOABB dataset).
     """
 
     name: str
@@ -77,11 +112,20 @@ class DatasetSettings:
     moabb_options: dict = field(default_factory=dict)
     excluded_subjects: dict = field(default_factory=dict)
     file_prefix: str = ""
+    source: str = ""
+    channels: tuple[str, ...] = ()
 
     @property
     def subjects(self) -> tuple[int, ...]:
         """Subjects of the task grids: ``all_subjects`` without ``excluded_subjects``."""
         return tuple(subject for subject in self.all_subjects if subject not in self.excluded_subjects)
+
+    @property
+    def moabb_name(self) -> str:
+        """Name of the MOABB dataset class."""
+        if self.source:
+            return self.source
+        return self.name
 
 
 DATASETS = {
@@ -97,7 +141,7 @@ DATASETS = {
         sessions=("1", "2"),
         covariance_file="lee2019-mi-covariances.npz",
         moabb_options={"test_run": True},
-        excluded_subjects={subject: LEE2019_MI_EXCLUSION for subject in (12, 27, 30, 48, 50, 51)},
+        excluded_subjects={subject: LEE2019_MI_EXCLUSION for subject in LEE2019_MI_BATCH_11_EXCLUDED},
         file_prefix="lee2019_mi",
     ),
     "Cho2017": DatasetSettings(
@@ -107,6 +151,39 @@ DATASETS = {
         covariance_file="cho2017-covariances.npz",
         excluded_subjects={subject: CHO2017_EXCLUSION for subject in CHO2017_EXCLUDED},
         file_prefix="cho2017",
+    ),
+    "Lee2019_MI-sensorimotor20": DatasetSettings(
+        name="Lee2019_MI-sensorimotor20",
+        all_subjects=tuple(range(1, 55)),
+        sessions=("1", "2"),
+        covariance_file="lee2019-mi-sensorimotor20-covariances.npz",
+        moabb_options={"test_run": True},
+        excluded_subjects={subject: SENSORIMOTOR20_EXCLUSION
+                           for subject in LEE2019_MI_SENSORIMOTOR20_EXCLUDED},
+        file_prefix="lee2019_mi_sensorimotor20",
+        source="Lee2019_MI",
+        channels=SENSORIMOTOR20,
+    ),
+    "Lee2019_MI-sensorimotor20-batch-11-subjects": DatasetSettings(
+        name="Lee2019_MI-sensorimotor20-batch-11-subjects",
+        all_subjects=tuple(range(1, 55)),
+        sessions=("1", "2"),
+        covariance_file="lee2019-mi-sensorimotor20-batch-11-subjects-covariances.npz",
+        moabb_options={"test_run": True},
+        excluded_subjects={subject: BATCH_11_EXCLUSION for subject in LEE2019_MI_BATCH_11_EXCLUDED},
+        file_prefix="lee2019_mi_sensorimotor20_batch_11_subjects",
+        source="Lee2019_MI",
+        channels=SENSORIMOTOR20,
+    ),
+    "Cho2017-sensorimotor20": DatasetSettings(
+        name="Cho2017-sensorimotor20",
+        all_subjects=tuple(range(1, 53)),
+        sessions=("0",),
+        covariance_file="cho2017-sensorimotor20-covariances.npz",
+        excluded_subjects={subject: SENSORIMOTOR20_EXCLUSION for subject in CHO2017_SENSORIMOTOR20_EXCLUDED},
+        file_prefix="cho2017_sensorimotor20",
+        source="Cho2017",
+        channels=SENSORIMOTOR20,
     ),
 }
 
@@ -124,7 +201,7 @@ def moabb_dataset(name: str):
     import moabb.datasets
 
     dataset_settings = settings(name)
-    dataset_class = getattr(moabb.datasets, dataset_settings.name)
+    dataset_class = getattr(moabb.datasets, dataset_settings.moabb_name)
     return dataset_class(**dataset_settings.moabb_options)
 
 
