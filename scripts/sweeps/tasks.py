@@ -26,6 +26,9 @@ from scripts.sweeps import datasets
 SUBJECTS = datasets.settings(datasets.DEFAULT_DATASET).subjects
 LEE2019_MI_SUBJECTS = datasets.settings("Lee2019_MI").subjects
 CHO2017_SUBJECTS = datasets.settings("Cho2017").subjects
+LEE2019_MI_SENSORIMOTOR20_SUBJECTS = datasets.settings("Lee2019_MI-sensorimotor20").subjects
+LEE2019_MI_BATCH_11_SUBJECTS = datasets.settings("Lee2019_MI-sensorimotor20-batch-11-subjects").subjects
+CHO2017_SENSORIMOTOR20_SUBJECTS = datasets.settings("Cho2017-sensorimotor20").subjects
 CAUSAL_ALIGNMENT_MODELS = ("raw", "recentred", "rotated", "within", "within_recentred")
 
 # A job without a "dataset" key uses BNCI2014_001. A job of another dataset
@@ -189,6 +192,60 @@ JOBS = {
         "module": "scripts.sweeps.spdnet_electrode_maps",
         "dataset": "Cho2017",
         "parameters": {"subject": CHO2017_SUBJECTS, "split_seed": tuple(range(5)),
+                       "network_seed": (42, 0, 1)},
+    },
+    # Batch 13: the 20 sensorimotor electrodes of Lee2019_MI and Cho2017, with the
+    # protocols, splits and network seeds of batches 11 and 12. The cross-validation
+    # of Cho2017 with all its electrodes is the reference of the paired comparisons.
+    "lee2019-mi-sensorimotor20-spdnet-cross-validation": {
+        "module": "scripts.sweeps.spdnet_cross_validation",
+        "dataset": "Lee2019_MI-sensorimotor20",
+        "parameters": {"subject": LEE2019_MI_SENSORIMOTOR20_SUBJECTS, "fold": (0, 1, 2),
+                       "network_seed": (42, 0, 1, 2, 3)},
+    },
+    "lee2019-mi-sensorimotor20-causal-alignment": {
+        "module": "scripts.sweeps.causal_alignment",
+        "dataset": "Lee2019_MI-sensorimotor20",
+        "parameters": {"model_training": CAUSAL_ALIGNMENT_MODELS,
+                       "test_subject": LEE2019_MI_SENSORIMOTOR20_SUBJECTS, "network_seed": (42, 0, 1)},
+    },
+    "lee2019-mi-sensorimotor20-batch-11-subjects-causal-alignment": {
+        "module": "scripts.sweeps.causal_alignment",
+        "dataset": "Lee2019_MI-sensorimotor20-batch-11-subjects",
+        "parameters": {"model_training": CAUSAL_ALIGNMENT_MODELS,
+                       "test_subject": LEE2019_MI_BATCH_11_SUBJECTS, "network_seed": (42, 0, 1)},
+    },
+    "lee2019-mi-sensorimotor20-mdm-electrode-maps": {
+        "module": "scripts.sweeps.mdm_electrode_maps",
+        "dataset": "Lee2019_MI-sensorimotor20",
+        "parameters": {"subject": LEE2019_MI_SENSORIMOTOR20_SUBJECTS, "split_seed": tuple(range(10))},
+    },
+    "lee2019-mi-sensorimotor20-spdnet-electrode-maps": {
+        "module": "scripts.sweeps.spdnet_electrode_maps",
+        "dataset": "Lee2019_MI-sensorimotor20",
+        "parameters": {"subject": LEE2019_MI_SENSORIMOTOR20_SUBJECTS, "split_seed": tuple(range(5)),
+                       "network_seed": (42, 0, 1)},
+    },
+    "cho2017-spdnet-cross-validation": {
+        "module": "scripts.sweeps.spdnet_cross_validation",
+        "dataset": "Cho2017",
+        "parameters": {"subject": CHO2017_SUBJECTS, "fold": (0, 1, 2), "network_seed": (42, 0, 1, 2, 3)},
+    },
+    "cho2017-sensorimotor20-spdnet-cross-validation": {
+        "module": "scripts.sweeps.spdnet_cross_validation",
+        "dataset": "Cho2017-sensorimotor20",
+        "parameters": {"subject": CHO2017_SENSORIMOTOR20_SUBJECTS, "fold": (0, 1, 2),
+                       "network_seed": (42, 0, 1, 2, 3)},
+    },
+    "cho2017-sensorimotor20-mdm-electrode-maps": {
+        "module": "scripts.sweeps.mdm_electrode_maps",
+        "dataset": "Cho2017-sensorimotor20",
+        "parameters": {"subject": CHO2017_SENSORIMOTOR20_SUBJECTS, "split_seed": tuple(range(10))},
+    },
+    "cho2017-sensorimotor20-spdnet-electrode-maps": {
+        "module": "scripts.sweeps.spdnet_electrode_maps",
+        "dataset": "Cho2017-sensorimotor20",
+        "parameters": {"subject": CHO2017_SENSORIMOTOR20_SUBJECTS, "split_seed": tuple(range(5)),
                        "network_seed": (42, 0, 1)},
     },
 }
