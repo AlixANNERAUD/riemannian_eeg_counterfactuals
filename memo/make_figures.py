@@ -89,6 +89,9 @@ MAP_COLUMNS = (
 )
 LABELLED_ELECTRODES = ("C3", "C4")
 SENSOR_SIZE = 1.2
+LABEL_RING_SIZE = 3.5
+# Flip rates in this range get two decimals, so that 1 failure in 3,830 trials does not show as 100.0%.
+NEAR_COMPLETE_RATE = 99.9
 MONTAGE_DATASETS = ("Lee2019_MI", "Cho2017")
 MONTAGE_PANELS = (
     ("(a) Cross-validated accuracy (points)", (
@@ -170,6 +173,8 @@ def directions_figure(directory: Path, path: Path) -> None:
     left.barh(positions, flip_rates, color=MDM_COLOUR, height=0.6)
     for position, value in zip(positions, flip_rates):
         text = f"{value:.1f}%"
+        if NEAR_COMPLETE_RATE <= value < 100:
+            text = f"{value:.2f}%"
         left.text(value + 1.5, position, text, va="center", fontsize=6.5, color=TEXT_PRIMARY)
     left.set_yticks(positions)
     left.set_yticklabels(labels)
@@ -184,7 +189,7 @@ def directions_figure(directory: Path, path: Path) -> None:
         right.text(width + 0.03, position, text, va="center", fontsize=6.5, color=TEXT_PRIMARY)
     right.axvline(1, color=TEXT_SECONDARY, linewidth=0.8, linestyle="--")
     right.set_xlim(0, 2.1)
-    right.set_xlabel("Flip distance / distance of the geodesic to the other class mean (median)")
+    right.set_xlabel("Flip distance / geodesic flip distance (median)")
     right.set_title("(b) Flip distance (lower is closer)", loc="left")
     save(figure, path)
 
@@ -217,7 +222,7 @@ def rank_two_panel(axis, trials: pd.DataFrame, title: str) -> None:
     axis.set_yticklabels(labels)
     axis.set_ylim(row_count - 0.5, -0.9)
     count = len(trials)
-    panel_title = f"{title} ({count} trials)"
+    panel_title = f"{title} ({count:,} trials)"
     axis.set_title(panel_title, loc="left")
     axis.grid(axis="y", visible=False)
 
@@ -320,16 +325,17 @@ def scalp_maps_figure(directory: Path, path: Path) -> None:
         for row, ((names, values), (_, label)) in enumerate(zip(maps, MAP_COLUMNS)):
             axis = axes[row, column]
             info = montage_info(names)
-            shown = [name if name in LABELLED_ELECTRODES else "" for name in names]
+            labelled = np.array([name in LABELLED_ELECTRODES for name in names])
+            ring = {"marker": "o", "markerfacecolor": "none", "markeredgecolor": SPDNET_COLOUR,
+                    "markeredgewidth": 0.8, "markersize": LABEL_RING_SIZE}
             mne.viz.plot_topomap(values, info, axes=axis, show=False, cmap="Reds", vlim=(0, bound),
-                                 contours=0, sensors="k.", names=shown, extrapolate="local")
-            for text in axis.texts:
-                text.set_fontsize(5.5)
-                text.set_fontweight("bold")
+                                 contours=0, sensors="k.", mask=labelled, mask_params=ring,
+                                 extrapolate="local")
             for line in axis.lines:
-                line.set_markersize(SENSOR_SIZE)
+                if line.get_marker() == ".":
+                    line.set_markersize(SENSOR_SIZE)
             if row == 0:
-                title = f"{model_name}\n{dataset}"
+                title = f"{model_name}\n{dataset}\nscale 0 to {bound:.3f}"
                 axis.set_title(title, fontsize=6.5)
             if column == 0:
                 axis.text(-0.12, 0.5, label, rotation=90, ha="center", va="center", transform=axis.transAxes,
