@@ -99,7 +99,7 @@ Thus the change of the covariance is of rank one. We call $v$ the *pattern* and 
     line(boundary-start, boundary-end, stroke: (paint: gray, thickness: 1.2pt))
     content((4.75, 3.35), text(size: 7pt, fill: gray)[decision boundary], anchor: "west")
     content((0.9, 3.2), text(size: 7pt)[current class], anchor: "west")
-    content((5.4, 0.4), text(size: 7pt)[target class], anchor: "west")
+    content((5.6, 0.1), text(size: 7pt)[target class], anchor: "west")
     line(trial, target-mean, stroke: (paint: pai-navy, dash: "dashed"))
     line(trial, gradient-flip, stroke: (paint: rgb("#00b894"), thickness: 1pt), mark: (end: ">", fill: rgb("#00b894")))
     line(trial, rank-one-flip, stroke: (paint: rgb("#f47230"), thickness: 1pt), mark: (end: ">", fill: rgb("#f47230")))
@@ -110,11 +110,11 @@ Thus the change of the covariance is of rank one. We call $v$ the *pattern* and 
     content((0.6, 0.65), text(size: 7pt)[$M_"current"$], anchor: "north")
     content((6.6, 2.4), text(size: 7pt)[$M_"target"$], anchor: "north")
     content((2.1, 2.15), text(size: 7pt)[$C$], anchor: "south-east")
-    content((4.95, 2.6), text(size: 6.5pt, fill: pai-navy)[geodesic (rank $n$)], anchor: "south")
+    content((5.3, 2.66), text(size: 6.5pt, fill: pai-navy)[geodesic (rank $n$)], anchor: "south")
     content((3.78, 1.38), text(size: 6.5pt, fill: rgb("#00796b"))[full gradient], anchor: "west")
-    content((3.48, 0.66), text(size: 6.5pt, fill: rgb("#c0392b"))[rank-one ray, $X^*$], anchor: "west")
+    content((3.48, 0.66), text(size: 6.5pt, fill: rgb("#c0392b"))[rank-one ray, $X(r^*)$], anchor: "west")
   }),
-  caption: [Schematic view of the counterfactual directions from a trial $C$ (not a metric drawing). The reference path follows the geodesic to the mean of the other class and flips where it crosses the boundary. The full gradient and the rank-one ray of @eq-ray stop at the first flip $X^*$. A counterfactual only has to reach the boundary, not the mean.],
+  caption: [Schematic view of the counterfactual directions from a trial $C$ (not a metric drawing). The reference path follows the geodesic to the mean of the other class and flips where it crosses the boundary. The full gradient and the rank-one ray of @eq-ray stop at their first flip, at the distance $r^*$. A counterfactual only has to reach the boundary, not the mean.],
 ) <fig-ray>
 
 == Directions and flip search <directions>
@@ -171,7 +171,7 @@ The *offline* version uses the mean of the whole second session, so it uses tria
 
 #figure(
   table(
-    columns: (auto, 1fr, 1fr, 1fr),
+    columns: (1fr, auto, auto, auto),
     align: (left, right, right, right),
     toprule,
     table.header([Data set (montage)], [Subjects], [MDM], [SPDNet]),
@@ -218,7 +218,7 @@ The two models do not give the same rank-one axis in general. The absolute cosin
 #figure(
   placement: top,
   image("figures/rank-two.pdf", width: 100%),
-  caption: [Flip distance divided by the optimised rank-one flip distance of the same trial, on BNCI2014_001. Box: first to third quartile; thick mark: median; whiskers: 5% and 95% quantiles. A failure of the direction counts as an infinite ratio.],
+  caption: [Flip distance divided by the optimised rank-one flip distance of the same trial, on BNCI2014_001. Box: first to third quartile; thick mark: median; whiskers: 5% and 95% quantiles. Dotted line: ratio 1, the optimised rank one. A failure of the direction counts as an infinite ratio. When only the optimised rank one fails, the ratio counts as 0 (MDM: 88 trials for the full gradient and 69 for rank two).],
 ) <fig-rank-two>
 
 The truncation of the full-rank counterfactual $X^*$ gives the number of components. One component almost always flips within the budget. For the MDM, the strongest component of the gradient flips 97.7% of the trials, and the strongest component of $X^*$ flips 99.2%. For the SPDNet, both flip 100% of the trials. But one component is not the shortest change. Rank one flips 1.74 (MDM) and 1.94 (SPDNet) times farther than $X^*$, and 5 to 6 components are necessary to come within 10% of the full-rank distance. $X^*$ is not a hidden low-rank change: the median effective rank of its displacement is 7.1 (MDM) and 8.0 (SPDNet).
@@ -250,7 +250,7 @@ On BNCI2014_001, the patterns put 0.60 (MDM) and 0.54 (SPDNet) of their energy o
   placement: top,
   scope: "parent",
   image("figures/scalp-maps.pdf", width: 100%),
-  caption: [Mean energy of the normalised pattern $tilde(v)$, of the normalised filter $tilde(w)$ and of the patterns of random axes, for the gradient axis, all subjects and all target classes pooled. One colour scale per column (data set and model). Named electrodes: C3 and C4.],
+  caption: [Mean energy of the normalised pattern $tilde(v)$, of the normalised filter $tilde(w)$ and of the patterns of random axes, for the gradient axis, all subjects and all target classes pooled. One colour scale per column (data set and model), from 0 to the value in the column title. Blue circles: C3 and C4.],
 ) <fig-maps>
 
 @tab-replication and @fig-maps extend the maps to Lee2019_MI and Cho2017. On Lee2019_MI, the patterns of both models have more motor energy than random axes (+0.12 and +0.09, Holm $p = 2 dot 10^(-5)$). C4 is the first and C3 the second (MDM) or third (SPDNet) of 62 electrodes in the pooled map. Unlike BNCI2014_001, both sides carry energy. On Cho2017, the effect is smaller and shown for the MDM only (+0.04, Holm $p = 0.019$). It is not shown for the SPDNet (+0.02, interval from −0.00 to +0.04).
@@ -293,13 +293,13 @@ Recentring each subject on the mean of its test trials, without labels, increase
 #figure(
   placement: top,
   table(
-    columns: (auto, auto, 1fr, 1fr, 1fr, 1fr),
+    columns: (auto, auto, auto, auto, auto, auto),
     align: (left, left, right, right, right, right),
     toprule,
     table.header(
       table.cell(rowspan: 2)[Model], table.cell(rowspan: 2)[Classifier],
-      table.cell(colspan: 2, align: center)[BNCI2014_001 (9)],
-      table.cell(colspan: 2, align: center)[Lee2019_MI (48)],
+      table.cell(colspan: 2, align: center)[BNCI2014_001],
+      table.cell(colspan: 2, align: center)[Lee2019_MI],
       [Offline], [Incr.], [Offline], [Incr.],
     ),
     midrule,
@@ -311,7 +311,7 @@ Recentring each subject on the mean of its test trials, without labels, increase
     [MDM], [76.9], [76.2], [65.3], [65.0],
     bottomrule,
   ),
-  caption: [Balanced accuracy (%) on the second session, mean over subjects and 3 seeds. Offline: the mean of the whole second session. Incr. (incremental): the Riemannian mean of the past trials only. Cross: trained on the other subjects. Within: trained on the first session of the same subject.],
+  caption: [Balanced accuracy (%) on the second session, mean over subjects (9 for BNCI2014_001, 48 for Lee2019_MI) and 3 seeds. Offline: the mean of the whole second session. Incr. (incremental): the Riemannian mean of the past trials only. Cross: trained on the other subjects. Within: trained on the first session of the same subject.],
 ) <tab-alignment>
 
 On the second session, the Procrustes rotation adds 5 to 7 points to the recentred cross-subject models of BNCI2014_001 for 8 of 9 subjects. With 9 subjects, the intervals are wide. With the incremental mean, the paired gain is +5.2 points for the SPDNet (interval from −1.6 to +12.0, Holm $p = 0.62$) and +7.3 points for the MDM (interval from +1.1 to +13.6, Holm $p = 0.36$), so the gain is not shown after correction. The cross-subject model with rotation seems to beat the within-subject model, but this comparison is biased, because only the first model aligns the test session. With the same alignment, the within-subject model is better for the SPDNet (−3.7 points for the cross-subject model). For the MDM, no difference is shown (+1.4 points for the cross-subject model, interval from −0.3 to +3.5).
@@ -328,7 +328,7 @@ The 20 sensorimotor electrodes increase the MDM accuracy by 7.7 points on Lee201
   placement: top,
   scope: "parent",
   image("figures/montage-differences.pdf", width: 100%),
-  caption: [Paired differences between the montages on the same subjects, with Student 95% intervals. Filled point: difference shown (Holm-corrected $p < 0.05$); empty point: not shown. In parentheses: the reading of the rule recorded before the computation. (a) Cross-validated accuracy. (b) Lee2019_MI, balanced accuracy of the SPDNet with Procrustes rotation minus the recentred SPDNet, offline and incremental alignment. (c) Subject median of the flip distance of the gradient axis divided by the flip distance of the full gradient.],
+  caption: [Paired differences between the montages on the same subjects, with unadjusted Student 95% intervals. Filled point: difference shown (Holm-corrected $p < 0.05$); empty point: not shown. Thus some empty points have an interval that excludes 0. In parentheses: the reading of the rule recorded before the computation. (a) Cross-validated accuracy. (b) Lee2019_MI, balanced accuracy of the SPDNet with Procrustes rotation minus the recentred SPDNet, offline and incremental alignment. (c) Subject median of the flip distance of the gradient axis divided by the flip distance of the full gradient.],
 ) <fig-montages>
 
 *Accuracy.* With the control montage, the MDM is not more accurate than with all electrodes, and it is less accurate than with the sensorimotor montage (−7.7 points on Lee2019_MI, −4.5 points on Cho2017 with Holm $p = 0.044$, near the threshold). On Cho2017, this reading rests on the 3-fold cross-validation only: on the 80/20 splits, the difference of −3.2 points is not shown. Thus the MDM gain follows the position of the electrodes, not their number alone. The control montage decreases the SPDNet accuracy (−5.5 and −3.2 points against all electrodes).
@@ -373,7 +373,7 @@ The notebooks `01` to `09` give the single-subject results and run on CPU. The s
 #bibliography("references.bib", title: [References], style: "ieee")
 
 #counter(heading).update(0)
-#set heading(numbering: "A.1")
+#set heading(numbering: "A.1", supplement: [Appendix])
 
 #heading(numbering: none, outlined: false)[Appendix]
 
@@ -406,7 +406,7 @@ The notebooks `01` to `09` give the single-subject results and run on CPU. The s
 
 #figure(
   table(
-    columns: (auto, 1fr, 1fr, 1fr),
+    columns: (1fr, auto, auto, auto),
     align: (left, right, right, right),
     toprule,
     table.header([$kappa$], [Reach (%)], [Optimised / gradient], [Probability]),
@@ -440,17 +440,17 @@ The gain of the optimised axis increases with $kappa$ and with the budget: at $k
     [MDM], [69.8], [74.6], [76.7], [73.2],
     bottomrule,
   ),
-  caption: [Balanced accuracy (%) on trials 81 to 144 of the second session, mean of the 9 subjects and 3 seeds. Block: Riemannian mean of a fixed set of past trials. Window 40: Riemannian mean of the 40 previous trials. Incr.: incremental mean. No comparison between these columns stays shown after Holm correction.],
+  caption: [Balanced accuracy (%) on trials 81 to 144 of the second session, mean of the 9 subjects and 3 seeds. Block: Riemannian mean of a fixed set of past trials. Window 40: Riemannian mean of the 40 previous trials. Incr. (incremental): the Riemannian mean of all past trials. No comparison between these columns stays shown after Holm correction.],
 )
 
 = Twenty-electrode montages: Procrustes rotation
 
 #figure(
   table(
-    columns: (auto, 1fr, 1fr, 1fr),
+    columns: (auto, auto, auto, auto),
     align: (left, right, right, right),
     toprule,
-    table.header([Alignment], [All (62)], [Sensorimotor 20], [Control 20]),
+    table.header([Alignment], [All], [Sensorimotor], [Control]),
     midrule,
     [SPDNet, offline], [−11.2], [−7.8], [−4.3],
     [SPDNet, incremental], [−10.7], [−7.8], [−4.6],
@@ -458,5 +458,5 @@ The gain of the optimised axis increases with $kappa$ and with the budget: at $k
     [MDM, incremental], [+0.6], [−0.9], [+2.4],
     bottomrule,
   ),
-  caption: [Lee2019_MI (48 subjects), balanced accuracy of the model with Procrustes rotation minus the recentred model (points). For the MDM, no effect of the rotation and no change between the montages is shown.],
+  caption: [Lee2019_MI (48 subjects), balanced accuracy of the model with Procrustes rotation minus the recentred model (points). All: 62 electrodes. Sensorimotor and control: 20 electrodes each. For the MDM, no effect of the rotation and no change between the montages is shown.],
 )
