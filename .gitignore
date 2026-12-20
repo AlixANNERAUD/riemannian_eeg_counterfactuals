@@ -7,3 +7,6 @@ __pycache__/
 sweep-data/
 sweep-results/
 sweep-logs/
+
+# Compiled project memo
+memo/main.pdf

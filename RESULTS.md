@@ -168,7 +168,7 @@ Les protocoles des notebooks 05, 06 et 07 ont été relancés sur le cluster Arc
 
 - L'axe du gradient est la meilleure direction de rang 1 sur **chacun** des 9 sujets, en taux de basculement comme en distance. La moitié de ses 89 échecs viennent du sujet 9.
 - L'axe dominant varie beaucoup d'un sujet à l'autre : de 26,5 % (sujet 5) à 92,3 % (sujet 8). Le sujet 1 (80 %) était un cas favorable.
-- Le plancher |marge| / 2 reste très lâche : l'axe du gradient bascule à 11 fois ce plancher en médiane (10,1 sur les seuls succès). La raison est la même qu'au notebook 08 : la pente réelle de la marge le long du gradient vaut 0,31 en médiane, contre 2 supposé par le plancher, et la marge monte presque en ligne droite.
+- Le plancher |marge| / 2 reste très lâche : l'axe du gradient bascule à 11 fois ce plancher en médiane (10,1 sur les seuls succès). La raison est la même qu'au notebook 08 : la pente réelle de la marge le long de l'axe du gradient vaut 0,18 en médiane (0,31 le long du gradient complet), contre 2 supposé par le plancher, et la marge monte presque en ligne droite.
 
 ### 8.2 SPDNet contre MDM (validation croisée à 3 plis, 5 graines du réseau)
 
@@ -445,7 +445,7 @@ Notations : X = C + a v vᵀ pour un contrefactuel de rang 1, avec a = e^(sr) �
 **Deux cartes d'électrodes.**
 - Carte riemannienne (principe de de Surrel et al., MLSP 2025, qui retire une électrode) : la part de l'électrode c vaut 1 − δ(C⁽⁻ᶜ⁾, X⁽⁻ᶜ⁾) / δ(C, X), où ⁽⁻ᶜ⁾ retire la ligne et la colonne c.
 - Carte de puissance : 10 log₁₀(Xᵢᵢ / Cᵢᵢ).
-- **Forme fermée pour le rang 1** (complément de Schur) : la carte riemannienne classe les électrodes selon w̃ᶜ², le **filtre**, et la carte de puissance selon ṽᶜ², le **motif**. Vérifié sur tous les contrefactuels de rang 1 (écart 1,2·10⁻¹⁰). Or c'est le motif, pas le filtre, qui se lit comme une localisation (Haufe et al., 2014).
+- **Forme fermée pour le rang 1** (complément de Schur) : la carte riemannienne classe les électrodes selon w̃ᶜ², le **filtre**, et la carte de puissance selon ṽᶜ², le **motif**. Vérifié sur tous les contrefactuels de rang 1 (écart 1,1·10⁻¹⁰). Or c'est le motif, pas le filtre, qui se lit comme une localisation (Haufe et al., 2014).
 
 | | MDM, méthode 1 | MDM, gradient complet | SPDNet, méthode 1 | SPDNet, gradient complet |
 |---|---|---|---|---|
