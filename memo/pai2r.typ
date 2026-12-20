@@ -88,14 +88,12 @@
       text(font: sans-font, size: size-footnote, fill: pai-text-gray)[For evaluation only - not yet published]
     },
   )
-  v(9pt)
 }
 
 // Abstract environment: navy "Abstract" heading, then small text.
 #let pai-abstract(body) = {
-  v(-1pt)
   block(spacing: 0pt, text(weight: "bold", fill: pai-navy)[Abstract])
-  v(2pt)
+  v(4pt)
   set text(size: size-small)
   set par(first-line-indent: 0pt)
   body
@@ -153,7 +151,7 @@
   set columns(gutter: 6.5mm)
   set text(font: serif-font, size: size-normal, lang: "en")
   set par(justify: true, leading: 0.55em, spacing: 0.55em, first-line-indent: (amount: 1em, all: false))
-  show raw: set text(font: mono-font, size: 1.1em)
+  show raw: set text(font: mono-font, size: 1em)
   show math.equation: set text(font: math-font)
   set math.equation(numbering: "(1)")
   set list(indent: 0pt, body-indent: 0.5em, spacing: 0.55em)
@@ -194,7 +192,7 @@
   show table: set text(size: size-small)
 
   // Title block across the two columns (\twocolumn[...] in the class).
-  place(top, float: true, scope: "parent", clearance: 0pt, {
+  place(top, float: true, scope: "parent", clearance: 9pt, {
     header-block(mode, course, volume, issue-index, issue-info, article-id)
     title-block(title, authors, affiliation, emails, paper-type, mode, after-authors)
   })
