@@ -1,0 +1,404 @@
+"""Vector figures of the memo, with English labels, from the committed tables of results/sweeps/.
+
+Usage, from the repository root::
+
+    PYTHONPATH=. python memo/make_figures.py [--results-directory results/sweeps] \
+        [--output-directory memo/figures]
+
+The script writes five PDF files. It reads only committed result tables: it
+does not download EEG data and it does not run a notebook. The electrode
+positions of the scalp maps come from the ``colin27_1005`` montage of MNE,
+as in ``scripts/sweeps/electrode_map_figures.py``.
+
+- ``mdm-directions.pdf``: MDM, flip rate and median flip distance of five
+  directions (``mdm_directions_summary.csv``), RESULTS.md section 8.1;
+- ``rank-two.pdf``: rank-two and full-gradient flip distances divided by the
+  optimised rank-one flip distance (``<model>_rank_two_optimisation_trials.csv.gz``),
+  RESULTS.md section 8.19;
+- ``margin-ceiling.pdf``: MDM, share of trials that reach a minimum margin
+  for each budget and for an infinite budget, and Thompson distance between
+  the class means of each subject (``mdm_minimum_margin_budget_summary.csv``,
+  ``mdm_margin_limit_summary.csv``, ``mdm_margin_limit_centres.csv``),
+  RESULTS.md sections 8.10 and 8.12;
+- ``scalp-maps.pdf``: mean energy of the normalised pattern, of the
+  normalised filter and of random patterns, all subjects, three datasets and
+  two models (``*_electrode_maps_electrodes.csv``), RESULTS.md sections 8.17
+  and 8.22;
+- ``montage-differences.pdf``: the three paired differences between the
+  montages for each primary measure (``control20_readings.csv``),
+  RESULTS.md section 8.24.
+
+The French PNG figures in ``figures/`` are not changed.
+"""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+from scripts.sweeps.rank_two_optimisation_figure import ratios
+from utilities.reporting import quantile
+
+# Parameters -------------------------------------------------------------------------------------------
+COLUMN_WIDTH = 3.35
+PAGE_WIDTH = 7.0
+TEXT_PRIMARY = "#191919"
+TEXT_SECONDARY = "#5b6472"
+GRID = "#e6e6e6"
+MDM_COLOUR = "#f47230"
+SPDNET_COLOUR = "#2563eb"
+KAPPA_COLOURS = ("#9cc4f2", "#4a90e6", "#1c5aa6")
+KAPPA_VALUES = (0.1, 0.25, 0.5)
+BUDGET_POSITIONS = (1, 2, 3, 5)
+INFINITE_BUDGET_POSITION = 7
+THOMPSON_KAPPA_VALUES = (0.25, 0.5)
+JITTER_WIDTH = 0.15
+RANDOM_SEED = 0
+QUANTILES = (0.05, 0.25, 0.5, 0.75, 0.95)
+DIRECTION_ROWS = (
+    ("gradient", "Full gradient (rank 22)"),
+    ("gradient_rank1", "Gradient axis (rank 1)"),
+    ("dominant", "Dominant axis of the geodesic (rank 1)"),
+    ("dominant_flipped", "Same axis, opposite sign (rank 1)"),
+    ("random", "Random axis (rank 1)"),
+)
+RANK_TWO_MODELS = (("mdm", "MDM"), ("spdnet", "SPDNet"))
+RANK_TWO_ROWS = (
+    ("gradient_distance", "gradient_success", "Full gradient (rank 22)", "#00b894"),
+    ("optimised_distance", None, "Optimised rank 2", SPDNET_COLOUR),
+    ("optimised_initial_distance", None, "Gradient rank 2 (start)", MDM_COLOUR),
+    ("first_axis_distance", "first_axis_success", "Gradient axis (rank 1)", "#666666"),
+)
+MAP_DATASETS = (
+    ("BNCI2014_001", ""),
+    ("Lee2019_MI", "lee2019_mi_"),
+    ("Cho2017", "cho2017_"),
+)
+MAP_MODELS = (("mdm", "MDM"), ("spdnet", "SPDNet"))
+MAP_COLUMNS = (
+    ("pattern_energy_mean", "Pattern"),
+    ("filter_energy_mean", "Filter"),
+    ("random_pattern_energy_mean", "Random pattern"),
+)
+LABELLED_ELECTRODES = ("C3", "C4")
+SENSOR_SIZE = 1.2
+MONTAGE_DATASETS = ("Lee2019_MI", "Cho2017")
+MONTAGE_PANELS = (
+    ("(a) Cross-validated accuracy (points)", (
+        ("mdm_cross_validation_accuracy", "MDM", 100),
+        ("spdnet_cross_validation_accuracy", "SPDNet", 100),
+    )),
+    ("(b) Procrustes minus recentred,\nSPDNet (points)", (
+        ("spdnet_rotated_minus_recentred_offline", "offline", 100),
+        ("spdnet_rotated_minus_recentred_incremental", "incremental", 100),
+    )),
+    ("(c) Rank-one cost\n(gradient axis / full gradient)", (
+        ("mdm_rank_one_to_gradient_median", "MDM", 1),
+        ("spdnet_rank_one_to_gradient_median", "SPDNet", 1),
+    )),
+)
+DIFFERENCE_NAMES = (
+    ("sensorimotor_minus_all", "sensorimotor 20 minus all", "#7f7f7f"),
+    ("control_minus_all", "control 20 minus all", "#2c6fbb"),
+    ("control_minus_sensorimotor", "control 20 minus sensorimotor 20", "#c0392b"),
+)
+READING_NAMES = {
+    "dimension": "dimension",
+    "position": "position",
+    "intermediate": "intermediate",
+    "not_shown": "not shown",
+    "no_sensorimotor_effect": "no effect to separate",
+}
+
+
+def set_style() -> None:
+    plt.rcParams.update({
+        "font.family": "DejaVu Sans",
+        "font.size": 7,
+        "axes.titlesize": 7.5,
+        "axes.titleweight": "bold",
+        "axes.titlecolor": TEXT_PRIMARY,
+        "axes.labelsize": 7,
+        "axes.labelcolor": TEXT_PRIMARY,
+        "axes.edgecolor": TEXT_SECONDARY,
+        "axes.spines.top": False,
+        "axes.spines.right": False,
+        "axes.grid": True,
+        "axes.axisbelow": True,
+        "grid.color": GRID,
+        "grid.linewidth": 0.6,
+        "xtick.color": TEXT_SECONDARY,
+        "ytick.color": TEXT_SECONDARY,
+        "xtick.labelsize": 6.5,
+        "ytick.labelsize": 6.5,
+        "legend.frameon": False,
+        "legend.fontsize": 6.5,
+        "figure.facecolor": "white",
+        "pdf.fonttype": 42,
+    })
+
+
+def save(figure, path: Path) -> None:
+    figure.savefig(path, bbox_inches="tight", facecolor="white")
+    plt.close(figure)
+    print(path)
+
+
+def directions_figure(directory: Path, path: Path) -> None:
+    table = pd.read_csv(directory / "mdm_directions_summary.csv")
+    table = table[table["scope"] == "all"]
+    table = table.set_index("direction")
+    labels = []
+    flip_rates = []
+    distance_ratios = []
+    for name, label in DIRECTION_ROWS:
+        labels.append(label)
+        flip_rate = 100 * table.loc[name, "flip_rate"]
+        flip_rates.append(flip_rate)
+        distance_ratios.append(table.loc[name, "ratio_to_reference_median"])
+    count = len(DIRECTION_ROWS)
+    positions = np.arange(count)[::-1]
+    figure, (left, right) = plt.subplots(1, 2, figsize=(PAGE_WIDTH, 1.9), sharey=True,
+                                         gridspec_kw={"wspace": 0.06})
+    left.barh(positions, flip_rates, color=MDM_COLOUR, height=0.6)
+    for position, value in zip(positions, flip_rates):
+        text = f"{value:.1f} %"
+        left.text(value + 1.5, position, text, va="center", fontsize=6.5, color=TEXT_PRIMARY)
+    left.set_yticks(positions)
+    left.set_yticklabels(labels)
+    left.set_xlim(0, 118)
+    left.set_xlabel("Trials that flip within the budget (%)")
+    left.set_title("(a) Flip rate", loc="left")
+    for position, value in zip(positions, distance_ratios):
+        finite = bool(np.isfinite(value))
+        width = value if finite else 0.0
+        right.barh(position, width, color=MDM_COLOUR, height=0.6)
+        text = f"{value:.2f}" if finite else "failure (infinite median)"
+        right.text(width + 0.03, position, text, va="center", fontsize=6.5, color=TEXT_PRIMARY)
+    right.axvline(1, color=TEXT_SECONDARY, linewidth=0.8, linestyle="--")
+    right.set_xlim(0, 2.1)
+    right.set_xlabel("Flip distance / distance of the geodesic to the other class mean (median)")
+    right.set_title("(b) Flip distance (lower is closer)", loc="left")
+    save(figure, path)
+
+
+def rank_two_panel(axis, trials: pd.DataFrame, title: str) -> None:
+    labels = []
+    for position, (column, success, label, colour) in enumerate(RANK_TWO_ROWS):
+        values = ratios(trials, column, success)
+        low, first, median, third, high = (quantile(values, fraction) for fraction in QUANTILES)
+        infinite = int(np.isinf(values).sum())
+        axis.plot([low, high], [position, position], color=colour, linewidth=1.4, solid_capstyle="round",
+                  zorder=2)
+        box_width = third - first
+        axis.barh(position, box_width, left=first, height=0.5, color=colour, alpha=0.35, edgecolor=colour,
+                  linewidth=1, zorder=3)
+        axis.plot([median, median], [position - 0.25, position + 0.25], color=colour, linewidth=2, zorder=4)
+        median_text = f"{median:.3f}"
+        axis.text(median, position - 0.3, median_text, color=TEXT_PRIMARY, fontsize=6.5, ha="center",
+                  va="bottom")
+        row_label = label
+        if infinite == 1:
+            row_label = f"{label}\n(1 failure)"
+        if infinite > 1:
+            row_label = f"{label}\n({infinite} failures)"
+        labels.append(row_label)
+    axis.axvline(1.0, color=TEXT_SECONDARY, linewidth=0.8, linestyle=":")
+    axis.set_xlim(0.35, 1.25)
+    row_count = len(RANK_TWO_ROWS)
+    axis.set_yticks(range(row_count))
+    axis.set_yticklabels(labels)
+    axis.set_ylim(row_count - 0.5, -0.9)
+    count = len(trials)
+    panel_title = f"{title} ({count} trials)"
+    axis.set_title(panel_title, loc="left")
+    axis.grid(axis="y", visible=False)
+
+
+def rank_two_figure(directory: Path, path: Path) -> None:
+    figure, axes = plt.subplots(2, 1, figsize=(COLUMN_WIDTH, 3.3), sharex=True,
+                                gridspec_kw={"hspace": 0.35})
+    for axis, (model, title) in zip(axes, RANK_TWO_MODELS):
+        trials = pd.read_csv(directory / f"{model}_rank_two_optimisation_trials.csv.gz")
+        rank_two_panel(axis, trials, title)
+    axes[1].set_xlabel("Flip distance / optimised rank-one flip distance")
+    save(figure, path)
+
+
+def margin_ceiling_figure(directory: Path, path: Path) -> None:
+    budget = pd.read_csv(directory / "mdm_minimum_margin_budget_summary.csv")
+    budget = budget[budget["scope"] == "all"]
+    limit = pd.read_csv(directory / "mdm_margin_limit_summary.csv")
+    limit = limit[limit["scope"] == "all"].iloc[0]
+    centres = pd.read_csv(directory / "mdm_margin_limit_centres.csv")
+    centres = centres.drop_duplicates(["subject", "split_seed"])
+    figure, (left, right) = plt.subplots(1, 2, figsize=(PAGE_WIDTH, 2.1), gridspec_kw={"wspace": 0.3})
+    for kappa, colour in zip(KAPPA_VALUES, KAPPA_COLOURS):
+        selected = np.isclose(budget["minimum_margin"], kappa)
+        rows = budget[selected].sort_values("budget_multiplier")
+        rates = 100 * rows["gradient_flip_rate"].to_numpy()
+        infinite_rate = 100 * limit[f"gradient_reach_{kappa}_any_budget"]
+        left.plot(rows["budget_multiplier"], rates, "-o", color=colour, linewidth=1.4, markersize=4)
+        last_rate = rates[-1]
+        left.plot([5, INFINITE_BUDGET_POSITION], [last_rate, infinite_rate], ":", color=colour, linewidth=1.4)
+        left.plot(INFINITE_BUDGET_POSITION, infinite_rate, "D", color=colour, markersize=4.5)
+        label = f"κ = {kappa:g}: {infinite_rate:.1f} %"
+        label_position = INFINITE_BUDGET_POSITION + 0.25
+        left.text(label_position, infinite_rate, label, va="center", fontsize=6.5, color=TEXT_PRIMARY)
+    ticks = list(BUDGET_POSITIONS)
+    ticks.append(INFINITE_BUDGET_POSITION)
+    left.set_xticks(ticks)
+    left.set_xticklabels(["×1", "×2", "×3", "×5", "∞ (limit)"])
+    left.set_xlim(0.5, 10.2)
+    left.set_ylim(0, 105)
+    left.set_xlabel("Budget (multiple of the distance to the other class mean)")
+    left.set_ylabel("Trials that reach margin κ (%)")
+    left.set_title("(a) Minimum margin κ, gradient axis", loc="left")
+    generator = np.random.default_rng(RANDOM_SEED)
+    for subject, group in centres.groupby("subject"):
+        jitter = generator.uniform(-JITTER_WIDTH, JITTER_WIDTH, len(group))
+        positions = subject + jitter
+        right.plot(positions, group["centre_thompson_distance"], "o", color=MDM_COLOUR, markersize=3,
+                   alpha=0.8)
+    for kappa, colour in zip(THOMPSON_KAPPA_VALUES, KAPPA_COLOURS[1:]):
+        right.axhline(kappa, color=colour, linewidth=1, linestyle="--")
+        label = f"κ = {kappa:g}"
+        label_height = kappa + 0.012
+        right.text(9.45, label_height, label, color=TEXT_PRIMARY, fontsize=6.5, ha="right")
+    right.set_xticks(range(1, 10))
+    right.set_ylim(0, None)
+    right.set_xlabel("Subject (BNCI2014_001)")
+    right.set_ylabel("Thompson distance between class means")
+    right.set_title("(b) Best rank-one margin limit", loc="left")
+    save(figure, path)
+
+
+def montage_info(names):
+    import mne
+
+    mne.set_log_level("WARNING")
+    info = mne.create_info(list(names), sfreq=250.0, ch_types="eeg")
+    info.set_montage("colin27_1005")
+    return info
+
+
+def pooled_map(electrodes: pd.DataFrame, column: str):
+    selected = (electrodes["scope"] == "all") & (electrodes["target_name"] == "all")
+    selected = selected & (electrodes["direction"] == "gradient_rank1")
+    rows = electrodes[selected]
+    names = list(rows["electrode"])
+    values = rows[column].to_numpy(dtype=float)
+    return names, values
+
+
+def scalp_maps_figure(directory: Path, path: Path) -> None:
+    import mne
+
+    panels = []
+    for dataset, prefix in MAP_DATASETS:
+        for model, model_name in MAP_MODELS:
+            file = directory / f"{prefix}{model}_electrode_maps_electrodes.csv"
+            electrodes = pd.read_csv(file, dtype={"scope": str})
+            panels.append((dataset, model_name, electrodes))
+    row_count = len(MAP_COLUMNS)
+    column_count = len(panels)
+    figure, axes = plt.subplots(row_count, column_count, figsize=(PAGE_WIDTH, 3.6), squeeze=False,
+                                gridspec_kw={"wspace": 0.05, "hspace": 0.08})
+    for column, (dataset, model_name, electrodes) in enumerate(panels):
+        maps = []
+        for name, _ in MAP_COLUMNS:
+            maps.append(pooled_map(electrodes, name))
+        maxima = [float(np.max(values)) for _, values in maps]
+        bound = max(maxima)
+        for row, ((names, values), (_, label)) in enumerate(zip(maps, MAP_COLUMNS)):
+            axis = axes[row, column]
+            info = montage_info(names)
+            shown = [name if name in LABELLED_ELECTRODES else "" for name in names]
+            mne.viz.plot_topomap(values, info, axes=axis, show=False, cmap="Reds", vlim=(0, bound),
+                                 contours=0, sensors="k.", names=shown, extrapolate="local")
+            for text in axis.texts:
+                text.set_fontsize(5.5)
+                text.set_fontweight("bold")
+            for line in axis.lines:
+                line.set_markersize(SENSOR_SIZE)
+            if row == 0:
+                title = f"{model_name}\n{dataset}"
+                axis.set_title(title, fontsize=6.5)
+            if column == 0:
+                axis.text(-0.12, 0.5, label, rotation=90, ha="center", va="center", transform=axis.transAxes,
+                          fontsize=6.5, fontweight="bold", color=TEXT_PRIMARY)
+    save(figure, path)
+
+
+def montage_figure(directory: Path, path: Path) -> None:
+    readings = pd.read_csv(directory / "control20_readings.csv")
+    panel_count = len(MONTAGE_PANELS)
+    figure, axes = plt.subplots(1, panel_count, figsize=(PAGE_WIDTH, 2.7), gridspec_kw={"wspace": 0.75})
+    for axis, (panel_title, measures) in zip(axes, MONTAGE_PANELS):
+        tick_positions = []
+        tick_labels = []
+        position = 0
+        for dataset in MONTAGE_DATASETS:
+            for measure, measure_label, factor in measures:
+                selected = readings[(readings["dataset"] == dataset) & (readings["measure"] == measure)]
+                if selected.empty:
+                    continue
+                row = selected.iloc[0]
+                for offset, (name, _, colour) in enumerate(DIFFERENCE_NAMES):
+                    difference = factor * row[f"{name}_difference"]
+                    lower = factor * row[f"{name}_lower_95"]
+                    upper = factor * row[f"{name}_upper_95"]
+                    height = position - 0.22 * (offset - 1)
+                    lower_error = difference - lower
+                    upper_error = upper - difference
+                    error = [[lower_error], [upper_error]]
+                    shown = row[f"{name}_shown_sign"] != 0
+                    face = colour if shown else "white"
+                    axis.errorbar(difference, height, xerr=error, fmt="o", color=colour, markerfacecolor=face,
+                                  markersize=3.5, capsize=1.8, linewidth=1)
+                reading = READING_NAMES[row["reading"]]
+                tick_positions.append(position)
+                tick_label = f"{dataset}, {measure_label}\n({reading})"
+                tick_labels.append(tick_label)
+                position -= 1
+        axis.axvline(0, color=TEXT_SECONDARY, linestyle="--", linewidth=0.8)
+        axis.set_yticks(tick_positions)
+        axis.set_yticklabels(tick_labels, fontsize=6)
+        axis.set_title(panel_title, loc="left", fontsize=6.8)
+        axis.grid(axis="y", visible=False)
+    handles = []
+    for name, label, colour in DIFFERENCE_NAMES:
+        handle = plt.Line2D([], [], marker="o", linestyle="", color=colour, label=label)
+        handles.append(handle)
+    figure.legend(handles=handles, loc="upper center", ncol=3, bbox_to_anchor=(0.5, 0.0))
+    save(figure, path)
+
+
+def main(arguments=None) -> None:
+    repository = Path(__file__).resolve().parents[1]
+    default_results = repository / "results" / "sweeps"
+    default_output = repository / "memo" / "figures"
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--results-directory", type=Path, default=default_results)
+    parser.add_argument("--output-directory", type=Path, default=default_output)
+    options = parser.parse_args(arguments)
+    directory = options.results_directory
+    output = options.output_directory
+    output.mkdir(parents=True, exist_ok=True)
+    set_style()
+    directions_figure(directory, output / "mdm-directions.pdf")
+    rank_two_figure(directory, output / "rank-two.pdf")
+    margin_ceiling_figure(directory, output / "margin-ceiling.pdf")
+    scalp_maps_figure(directory, output / "scalp-maps.pdf")
+    montage_figure(directory, output / "montage-differences.pdf")
+
+
+if __name__ == "__main__":
+    main()
