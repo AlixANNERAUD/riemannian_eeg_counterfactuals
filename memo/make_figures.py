@@ -169,7 +169,7 @@ def directions_figure(directory: Path, path: Path) -> None:
                                          gridspec_kw={"wspace": 0.06})
     left.barh(positions, flip_rates, color=MDM_COLOUR, height=0.6)
     for position, value in zip(positions, flip_rates):
-        text = f"{value:.1f} %"
+        text = f"{value:.1f}%"
         left.text(value + 1.5, position, text, va="center", fontsize=6.5, color=TEXT_PRIMARY)
     left.set_yticks(positions)
     left.set_yticklabels(labels)
@@ -249,7 +249,7 @@ def margin_ceiling_figure(directory: Path, path: Path) -> None:
         last_rate = rates[-1]
         left.plot([5, INFINITE_BUDGET_POSITION], [last_rate, infinite_rate], ":", color=colour, linewidth=1.4)
         left.plot(INFINITE_BUDGET_POSITION, infinite_rate, "D", color=colour, markersize=4.5)
-        label = f"κ = {kappa:g}: {infinite_rate:.1f} %"
+        label = f"κ = {kappa:g}: {infinite_rate:.1f}%"
         label_position = INFINITE_BUDGET_POSITION + 0.25
         left.text(label_position, infinite_rate, label, va="center", fontsize=6.5, color=TEXT_PRIMARY)
     ticks = list(BUDGET_POSITIONS)
