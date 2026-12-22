@@ -5,13 +5,17 @@ Usage, from the repository root::
     PYTHONPATH=. python memo/make_figures.py [--results-directory results/sweeps] \
         [--output-directory memo/figures]
 
-The script writes five PDF files. It reads only committed result tables: it
+The script writes six PDF files. It reads only committed result tables: it
 does not download EEG data and it does not run a notebook. The electrode
 positions of the scalp maps come from the ``colin27_1005`` montage of MNE,
 as in ``scripts/sweeps/electrode_map_figures.py``.
 
 - ``mdm-directions.pdf``: MDM, flip rate and median flip distance of five
   directions (``mdm_directions_summary.csv``), RESULTS.md section 8.1;
+- ``components.pdf``: flip distance of the k strongest components of the
+  gradient divided by the flip distance of the full gradient, with the
+  first-order estimate from the eigenvalues
+  (``<model>_minimal_rank_trials.csv.gz``), RESULTS.md section 8.15;
 - ``rank-two.pdf``: rank-two and full-gradient flip distances divided by the
   optimised rank-one flip distance (``<model>_rank_two_optimisation_trials.csv.gz``),
   RESULTS.md section 8.19;
@@ -21,12 +25,12 @@ as in ``scripts/sweeps/electrode_map_figures.py``.
   ``mdm_margin_limit_summary.csv``, ``mdm_margin_limit_centres.csv``),
   RESULTS.md sections 8.10 and 8.12;
 - ``scalp-maps.pdf``: mean energy of the normalised pattern, of the
-  normalised filter and of random patterns, all subjects, three datasets and
-  two models (``*_electrode_maps_electrodes.csv``), RESULTS.md sections 8.17
-  and 8.22;
+  normalised filter and of random patterns, divided by the energy of a
+  uniform distribution, all subjects, three datasets and two models
+  (``*_electrode_maps_electrodes.csv``), RESULTS.md sections 8.17 and 8.22;
 - ``montage-differences.pdf``: the three paired differences between the
-  montages for each primary measure (``control20_readings.csv``),
-  RESULTS.md section 8.24.
+  montages for the accuracy and the rank-one cost
+  (``control20_readings.csv``), RESULTS.md section 8.24.
 
 The French PNG figures in ``figures/`` are not changed.
 """
@@ -66,9 +70,12 @@ DIRECTION_ROWS = (
     ("gradient", "Full gradient (rank 22)"),
     ("gradient_rank1", "Gradient axis (rank 1)"),
     ("dominant", "Dominant axis of the geodesic (rank 1)"),
-    ("dominant_flipped", "Same axis, opposite sign (rank 1)"),
+    ("dominant_flipped", "Dominant axis, opposite sign (rank 1)"),
     ("random", "Random axis (rank 1)"),
 )
+COMPONENT_MODELS = (("mdm", "MDM", MDM_COLOUR), ("spdnet", "SPDNet", SPDNET_COLOUR))
+COMPONENT_COUNT = 22
+SHOWN_COMPONENT_COUNT = 10
 RANK_TWO_MODELS = (("mdm", "MDM"), ("spdnet", "SPDNet"))
 RANK_TWO_ROWS = (
     ("gradient_distance", "gradient_success", "Full gradient (rank 22)", "#00b894"),
@@ -94,26 +101,22 @@ LABEL_RING_SIZE = 3.5
 NEAR_COMPLETE_RATE = 99.9
 MONTAGE_DATASETS = ("Lee2019_MI", "Cho2017")
 MONTAGE_PANELS = (
-    ("(a) Cross-validated accuracy (points)", (
+    ("(a) Difference in accuracy (points)", (
         ("mdm_cross_validation_accuracy", "MDM", 100),
         ("spdnet_cross_validation_accuracy", "SPDNet", 100),
     )),
-    ("(b) Procrustes minus recentred,\nSPDNet (points)", (
-        ("spdnet_rotated_minus_recentred_offline", "offline", 100),
-        ("spdnet_rotated_minus_recentred_incremental", "incremental", 100),
-    )),
-    ("(c) Rank-one cost\n(gradient axis / full gradient)", (
+    ("(b) Difference in rank-one cost", (
         ("mdm_rank_one_to_gradient_median", "MDM", 1),
         ("spdnet_rank_one_to_gradient_median", "SPDNet", 1),
     )),
 )
 DIFFERENCE_NAMES = (
-    ("sensorimotor_minus_all", "sensorimotor 20 minus all", "#7f7f7f"),
-    ("control_minus_all", "control 20 minus all", "#2c6fbb"),
-    ("control_minus_sensorimotor", "control 20 minus sensorimotor 20", "#c0392b"),
+    ("sensorimotor_minus_all", "sensorimotor minus all electrodes", "#7f7f7f"),
+    ("control_minus_all", "control minus all electrodes", "#2c6fbb"),
+    ("control_minus_sensorimotor", "control minus sensorimotor", "#c0392b"),
 )
 READING_NAMES = {
-    "dimension": "dimension",
+    "dimension": "number of electrodes",
     "position": "position",
     "intermediate": "intermediate",
     "not_shown": "not shown",
@@ -191,6 +194,63 @@ def directions_figure(directory: Path, path: Path) -> None:
     right.set_xlim(0, 2.1)
     right.set_xlabel("Flip distance / geodesic flip distance (median)")
     right.set_title("(b) Flip distance (lower is closer)", loc="left")
+    save(figure, path)
+
+
+def component_distances(trials: pd.DataFrame) -> np.ndarray:
+    """One row per trial: flip distance of the k strongest components, k = 1 to 22."""
+    columns = []
+    for count in range(1, COMPONENT_COUNT + 1):
+        columns.append(f"gradient_k{count:02d}_distance")
+    return trials[columns].to_numpy(dtype=float)
+
+
+def first_order_factors(trials: pd.DataFrame) -> np.ndarray:
+    """First-order estimate of the distance factor: norm of all eigenvalues / norm of the k strongest."""
+    factors = []
+    for text in trials["gradient_eigenvalues"]:
+        eigenvalues = np.array(text.split(), dtype=float)
+        squares = np.sort(eigenvalues**2)[::-1]
+        kept = np.cumsum(squares)
+        total = squares.sum()
+        factors.append(np.sqrt(total / kept))
+    return np.array(factors)
+
+
+def components_figure(directory: Path, path: Path) -> None:
+    figure, axis = plt.subplots(figsize=(COLUMN_WIDTH, 2.3))
+    counts = np.arange(1, SHOWN_COMPONENT_COUNT + 1)
+    for model, label, colour in COMPONENT_MODELS:
+        trials = pd.read_csv(directory / f"{model}_minimal_rank_trials.csv.gz", low_memory=False)
+        trials = trials[trials["minimum_margin"] == 0]
+        distances = component_distances(trials)
+        full_distances = distances[:, -1:]
+        measured = distances / full_distances
+        estimated = first_order_factors(trials)
+        shown = measured[:, :SHOWN_COMPONENT_COUNT]
+        first, median, third = np.quantile(shown, (0.25, 0.5, 0.75), axis=0)
+        estimated_median = np.median(estimated[:, :SHOWN_COMPONENT_COUNT], axis=0)
+        trial_count = len(trials)
+        line_label = f"{label} ({trial_count:,} trials)"
+        axis.fill_between(counts, first, third, color=colour, alpha=0.2, linewidth=0)
+        axis.plot(counts, median, "-o", color=colour, linewidth=1.4, markersize=3, label=line_label)
+        axis.plot(counts, estimated_median, "x", color=TEXT_PRIMARY, markersize=4, markeredgewidth=0.8)
+        for count in (1, 2, 3):
+            value = median[count - 1]
+            text = f"{value:.2f}"
+            above = model == "spdnet"
+            offset = (4, 3) if above else (-4, -4)
+            axis.annotate(text, (count, value), xytext=offset, textcoords="offset points", fontsize=6,
+                          color=colour, ha="left" if above else "right", va="bottom" if above else "top")
+        print(model, "measured", np.round(median, 3), "estimated", np.round(estimated_median, 3))
+    axis.plot([], [], "x", color=TEXT_PRIMARY, markersize=4, label="First-order estimate")
+    axis.axhline(1, color=TEXT_SECONDARY, linewidth=0.8, linestyle="--")
+    axis.set_xticks(counts)
+    axis.set_xlim(0.1, SHOWN_COMPONENT_COUNT + 0.4)
+    axis.set_ylim(0.9, 2.15)
+    axis.set_xlabel("Number of components k")
+    axis.set_ylabel("Flip distance / full gradient")
+    axis.legend(loc="upper right")
     save(figure, path)
 
 
@@ -295,11 +355,14 @@ def montage_info(names):
 
 
 def pooled_map(electrodes: pd.DataFrame, column: str):
+    """Electrode names and mean energy, in units of the energy of a uniform distribution."""
     selected = (electrodes["scope"] == "all") & (electrodes["target_name"] == "all")
     selected = selected & (electrodes["direction"] == "gradient_rank1")
     rows = electrodes[selected]
     names = list(rows["electrode"])
-    values = rows[column].to_numpy(dtype=float)
+    energies = rows[column].to_numpy(dtype=float)
+    uniform_energy = 1 / len(names)
+    values = energies / uniform_energy
     return names, values
 
 
@@ -316,37 +379,45 @@ def scalp_maps_figure(directory: Path, path: Path) -> None:
     column_count = len(panels)
     figure, axes = plt.subplots(row_count, column_count, figsize=(PAGE_WIDTH, 3.6), squeeze=False,
                                 gridspec_kw={"wspace": 0.05, "hspace": 0.08})
-    for column, (dataset, model_name, electrodes) in enumerate(panels):
+    panel_maps = []
+    bound = 0.0
+    for _, _, electrodes in panels:
         maps = []
         for name, _ in MAP_COLUMNS:
-            maps.append(pooled_map(electrodes, name))
-        maxima = [float(np.max(values)) for _, values in maps]
-        bound = max(maxima)
+            names, values = pooled_map(electrodes, name)
+            maps.append((names, values))
+            maximum = float(np.max(values))
+            bound = max(bound, maximum)
+        panel_maps.append(maps)
+    for column, ((dataset, model_name, _), maps) in enumerate(zip(panels, panel_maps)):
         for row, ((names, values), (_, label)) in enumerate(zip(maps, MAP_COLUMNS)):
             axis = axes[row, column]
             info = montage_info(names)
             labelled = np.array([name in LABELLED_ELECTRODES for name in names])
             ring = {"marker": "o", "markerfacecolor": "none", "markeredgecolor": SPDNET_COLOUR,
                     "markeredgewidth": 0.8, "markersize": LABEL_RING_SIZE}
-            mne.viz.plot_topomap(values, info, axes=axis, show=False, cmap="Reds", vlim=(0, bound),
-                                 contours=0, sensors="k.", mask=labelled, mask_params=ring,
-                                 extrapolate="local")
+            image, _ = mne.viz.plot_topomap(values, info, axes=axis, show=False, cmap="Reds", vlim=(0, bound),
+                                            contours=0, sensors="k.", mask=labelled, mask_params=ring,
+                                            extrapolate="local")
             for line in axis.lines:
                 if line.get_marker() == ".":
                     line.set_markersize(SENSOR_SIZE)
             if row == 0:
-                title = f"{model_name}\n{dataset}\nscale 0 to {bound:.3f}"
+                title = f"{model_name}\n{dataset}"
                 axis.set_title(title, fontsize=6.5)
             if column == 0:
                 axis.text(-0.12, 0.5, label, rotation=90, ha="center", va="center", transform=axis.transAxes,
                           fontsize=6.5, fontweight="bold", color=TEXT_PRIMARY)
+    colour_bar = figure.colorbar(image, ax=axes, shrink=0.6, aspect=30, pad=0.015)
+    colour_bar.set_label("Energy / uniform energy")
+    colour_bar.outline.set_visible(False)
     save(figure, path)
 
 
 def montage_figure(directory: Path, path: Path) -> None:
     readings = pd.read_csv(directory / "control20_readings.csv")
     panel_count = len(MONTAGE_PANELS)
-    figure, axes = plt.subplots(1, panel_count, figsize=(PAGE_WIDTH, 2.7), gridspec_kw={"wspace": 0.75})
+    figure, axes = plt.subplots(1, panel_count, figsize=(PAGE_WIDTH, 2.3), gridspec_kw={"wspace": 0.6})
     for axis, (panel_title, measures) in zip(axes, MONTAGE_PANELS):
         tick_positions = []
         tick_labels = []
@@ -400,6 +471,7 @@ def main(arguments=None) -> None:
     output.mkdir(parents=True, exist_ok=True)
     set_style()
     directions_figure(directory, output / "mdm-directions.pdf")
+    components_figure(directory, output / "components.pdf")
     rank_two_figure(directory, output / "rank-two.pdf")
     margin_ceiling_figure(directory, output / "margin-ceiling.pdf")
     scalp_maps_figure(directory, output / "scalp-maps.pdf")
