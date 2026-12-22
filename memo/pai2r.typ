@@ -110,7 +110,7 @@
 #let paper-links(code: none, data: none) = {
   v(0.5em)
   set par(first-line-indent: 0pt, justify: false)
-  block(spacing: 0.4em, text(size: size-small, weight: "bold", fill: pai-navy)[Research artefacts])
+  block(spacing: 0.4em, sticky: true, text(size: size-small, weight: "bold", fill: pai-navy)[Research artefacts])
   set text(size: size-small)
   if code != none [Code: #link(code, raw(code))\ ]
   if data != none [Data: #data\ ]
