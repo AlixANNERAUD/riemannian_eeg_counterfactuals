@@ -358,6 +358,15 @@ Pour chaque k de 1 à 22, on cherche le basculement sur le rayon de la troncatur
 - **Une composante suffit presque toujours pour basculer dans le budget.** Avec 3 budgets, c'est 100 % des essais du MDM à κ = 0. k_min mesure donc surtout le budget.
 - **Une composante ne suffit pas pour aller au plus court.** Le rang 1 bascule 1,74 fois (MDM) et 1,94 fois (SPDNet) plus loin que X*, sur les 9 sujets des deux modèles. Il faut 5 à 6 composantes pour s'approcher à 10 % de la distance de rang plein. X* n'est pas un contrefactuel de petit rang caché : son rang effectif vaut 7 à 8.
 - **Les sujets 2 et 5** (centres les plus proches, 8.12) ont besoin de plus d'une composante à κ = 0,1 : 19 % et 48 % de leurs essais seulement basculent avec une. C'est une association avec le sujet, pas une cause testée.
+- **Les premières composantes apportent presque tout.** Distance de bascule des k composantes les plus fortes du gradient, divisée par celle du gradient complet, médiane à κ = 0 (figure 3 de `memo/`) :
+
+| k | 1 | 2 | 3 | 4 | 5 | 6 | 8 | 10 |
+|---|---|---|---|---|---|---|---|---|
+| MDM | 1,68 | 1,31 | 1,19 | 1,12 | 1,08 | 1,05 | 1,03 | 1,01 |
+| SPDNet | 1,94 | 1,44 | 1,27 | 1,18 | 1,12 | 1,08 | 1,04 | 1,02 |
+
+- **Les valeurs propres du gradient prédisent cette courbe.** Au premier ordre, le rapport vaut ‖λ‖ / ‖(λ₁, …, λ_k)‖. Pour le SPDNet, le rapport mesuré est à moins de 0,3 % de cette estimation pour 90 % des essais. Pour le MDM, il est 1 à 2 % en dessous en médiane pour k de 1 à 6.
+- **Les composantes n'ont pas toutes le même signe.** Parmi les trois plus fortes, une au moins fait monter la puissance et une au moins la fait baisser pour tous les essais du SPDNet et pour 74 % des essais du MDM.
 - **Classer par contribution à la marge ne réduit pas k** par rapport au classement par |λ|.
 - **Le SPDNet est presque linéaire le long de ces rayons** : X* est à 0,99997 fois la distance du gradient complet, et le k à 10 % près est le nombre de composantes qui portent 83 % de ||G||².
 - **Fragilité** : le réseau d'origine en float32 ne confirme que 3049 à 3091 des 6032 contrefactuels à κ = 0. À κ = 0,1, il confirme la classe des 6032, mais sa marge dépasse 0,1 pour la moitié seulement.
