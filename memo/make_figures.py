@@ -5,7 +5,7 @@ Usage, from the repository root::
     PYTHONPATH=. python memo/make_figures.py [--results-directory results/sweeps] \
         [--output-directory memo/figures]
 
-The script writes six PDF files. It reads only committed result tables: it
+The script writes seven PDF files. It reads only committed result tables: it
 does not download EEG data and it does not run a notebook. The electrode
 positions of the scalp maps come from the ``colin27_1005`` montage of MNE,
 as in ``scripts/sweeps/electrode_map_figures.py``.
@@ -16,6 +16,9 @@ as in ``scripts/sweeps/electrode_map_figures.py``.
   gradient divided by the flip distance of the full gradient, with the
   first-order estimate from the eigenvalues
   (``<model>_minimal_rank_trials.csv.gz``), RESULTS.md section 8.15;
+- ``reference-trial.pdf``: full-rank change and three strongest components
+  of one trial (``memo/tables/reference_trial_*.csv``, written by
+  ``memo/compute_reference_trial.py``);
 - ``rank-two.pdf``: rank-two and full-gradient flip distances divided by the
   optimised rank-one flip distance (``<model>_rank_two_optimisation_trials.csv.gz``),
   RESULTS.md section 8.19;
@@ -76,6 +79,8 @@ DIRECTION_ROWS = (
 COMPONENT_MODELS = (("mdm", "MDM", MDM_COLOUR), ("spdnet", "SPDNet", SPDNET_COLOUR))
 COMPONENT_COUNT = 22
 SHOWN_COMPONENT_COUNT = 10
+TRIAL_COMPONENT_COUNT = 3
+TRIAL_ROWS = (("pattern_energy", "Pattern"), ("filter_energy", "Filter"))
 RANK_TWO_MODELS = (("mdm", "MDM"), ("spdnet", "SPDNet"))
 RANK_TWO_ROWS = (
     ("gradient_distance", "gradient_success", "Full gradient (rank 22)", "#00b894"),
@@ -119,7 +124,7 @@ READING_NAMES = {
     "dimension": "number of electrodes",
     "position": "position",
     "intermediate": "intermediate",
-    "not_shown": "not shown",
+    "not_shown": "not conclusive",
     "no_sensorimotor_effect": "no effect to separate",
 }
 
@@ -239,7 +244,7 @@ def components_figure(directory: Path, path: Path) -> None:
             value = median[count - 1]
             text = f"{value:.2f}"
             above = model == "spdnet"
-            offset = (4, 3) if above else (-4, -4)
+            offset = (4, 3) if above else (-3, -5)
             axis.annotate(text, (count, value), xytext=offset, textcoords="offset points", fontsize=6,
                           color=colour, ha="left" if above else "right", va="bottom" if above else "top")
         print(model, "measured", np.round(median, 3), "estimated", np.round(estimated_median, 3))
@@ -366,6 +371,80 @@ def pooled_map(electrodes: pd.DataFrame, column: str):
     return names, values
 
 
+def reference_trial_figure(tables: Path, path: Path) -> None:
+    """Full-rank change of the covariance, then the pattern and the filter of each component.
+
+    The colour of a map gives the direction of the change: red for a source
+    that gains power, blue for a source that loses power. Each row has its
+    own scale.
+    """
+    import mne
+
+    components = pd.read_csv(tables / "reference_trial_components.csv")
+    change = pd.read_csv(tables / "reference_trial_full_gradient.csv", index_col="electrode")
+    channel_names = list(change.index)
+    channel_count = len(channel_names)
+    info = montage_info(channel_names)
+    labelled = np.array([name in LABELLED_ELECTRODES for name in channel_names])
+    ring = {"marker": "o", "markerfacecolor": "none", "markeredgecolor": "black", "markeredgewidth": 0.7,
+            "markersize": LABEL_RING_SIZE}
+    figure = plt.figure(figsize=(PAGE_WIDTH, 2.3))
+    matrix_axis = figure.add_axes((0.035, 0.2, 0.2, 0.61))
+    change_bound = float(np.abs(change.to_numpy()).max())
+    matrix_image = matrix_axis.imshow(change.to_numpy(), cmap="RdBu_r", vmin=-change_bound, vmax=change_bound)
+    matrix_axis.set_xticks([])
+    matrix_axis.set_yticks(range(channel_count))
+    matrix_axis.set_yticklabels(channel_names, fontsize=4)
+    matrix_axis.tick_params(length=0, pad=1)
+    matrix_axis.grid(False)
+    figure.text(0.035, 0.95, "(a) MDM, full gradient", fontsize=7, fontweight="bold", color=TEXT_PRIMARY)
+    matrix_bar_axis = figure.add_axes((0.055, 0.14, 0.16, 0.025))
+    matrix_bar = figure.colorbar(matrix_image, cax=matrix_bar_axis, orientation="horizontal")
+    matrix_bar.set_label("Normalised change", fontsize=6, labelpad=1)
+    matrix_bar.ax.tick_params(labelsize=5.5, length=2, pad=1)
+    matrix_bar.outline.set_visible(False)
+    map_width = 0.105
+    map_height = 0.4
+    for row, (energy_name, row_label) in enumerate(TRIAL_ROWS):
+        bound = channel_count * float(components[energy_name].max())
+        bottom = 0.43 - 0.42 * row
+        for model_index, (model, model_name) in enumerate(MAP_MODELS):
+            model_left = 0.275 + 0.335 * model_index
+            if row == 0:
+                panel = "(b)" if model == "mdm" else "(c)"
+                panel_title = f"{panel} {model_name}, three strongest components"
+                figure.text(model_left, 0.95, panel_title, fontsize=7, fontweight="bold", color=TEXT_PRIMARY)
+            for number in range(1, TRIAL_COMPONENT_COUNT + 1):
+                selected = (components["model"] == model) & (components["component"] == number)
+                rows = components[selected]
+                assert list(rows["electrode"]) == channel_names, model
+                left = model_left + (map_width + 0.002) * (number - 1)
+                axis = figure.add_axes((left, bottom, map_width, map_height))
+                sign = np.sign(rows["eigenvalue"].iloc[0])
+                values = sign * channel_count * rows[energy_name].to_numpy()
+                image, _ = mne.viz.plot_topomap(values, info, axes=axis, show=False, cmap="RdBu_r",
+                                                vlim=(-bound, bound), contours=0, sensors="k.", mask=labelled,
+                                                mask_params=ring, extrapolate="local")
+                for line in axis.lines:
+                    if line.get_marker() == ".":
+                        line.set_markersize(SENSOR_SIZE)
+                if row == 0:
+                    power_factor = rows["power_factor"].iloc[0]
+                    title = f"{number}: power × {power_factor:.2f}"
+                    title_centre = left + map_width / 2
+                    figure.text(title_centre, 0.865, title, fontsize=6, ha="center", color=TEXT_PRIMARY)
+        label_height = bottom + map_height / 2
+        figure.text(0.265, label_height, row_label, rotation=90, ha="center", va="center", fontsize=6.5,
+                    fontweight="bold", color=TEXT_PRIMARY)
+        bar_axis = figure.add_axes((0.945, bottom + 0.06, 0.009, map_height - 0.12))
+        colour_bar = figure.colorbar(image, cax=bar_axis)
+        tick = int(0.8 * bound)
+        colour_bar.set_ticks([-tick, 0, tick], labels=[f"{tick} (loss)", "0", f"{tick} (gain)"])
+        colour_bar.ax.tick_params(labelsize=5.5, length=2, pad=1)
+        colour_bar.outline.set_visible(False)
+    save(figure, path)
+
+
 def scalp_maps_figure(directory: Path, path: Path) -> None:
     import mne
 
@@ -461,9 +540,11 @@ def montage_figure(directory: Path, path: Path) -> None:
 def main(arguments=None) -> None:
     repository = Path(__file__).resolve().parents[1]
     default_results = repository / "results" / "sweeps"
+    default_tables = repository / "memo" / "tables"
     default_output = repository / "memo" / "figures"
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--results-directory", type=Path, default=default_results)
+    parser.add_argument("--tables-directory", type=Path, default=default_tables)
     parser.add_argument("--output-directory", type=Path, default=default_output)
     options = parser.parse_args(arguments)
     directory = options.results_directory
@@ -472,6 +553,7 @@ def main(arguments=None) -> None:
     set_style()
     directions_figure(directory, output / "mdm-directions.pdf")
     components_figure(directory, output / "components.pdf")
+    reference_trial_figure(options.tables_directory, output / "reference-trial.pdf")
     rank_two_figure(directory, output / "rank-two.pdf")
     margin_ceiling_figure(directory, output / "margin-ceiling.pdf")
     scalp_maps_figure(directory, output / "scalp-maps.pdf")
