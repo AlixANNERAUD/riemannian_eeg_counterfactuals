@@ -42,9 +42,9 @@ We explain two classifiers: the minimum distance to mean (MDM) classifier @barac
 
 The contributions are the following:
 
-- a rank-one counterfactual for Riemannian classifiers, tested on three data sets, two models and 109 subjects. It flips most trials, but it costs 1.7 to 2.9 times the distance of the full gradient (@results-mdm to @results-replication);
-- a combination of the $k$ strongest rank-one components that stays readable, because each component keeps its own pattern, filter and sign (@results-components);
-- two closed forms: the limit of the MDM margin along a rank-one change, and the equivalence between the removal of one electrode and the filter (@limit-method, @maps-method and @appendix-derivations).
+- a rank-one counterfactual for Riemannian classifiers that needs no optimisation: the eigenvector of the margin gradient with the largest absolute eigenvalue. On three data sets (109 subjects) and two models, it flips most trials, but it costs 1.7 to 2.9 times the distance of the full gradient (@results-mdm to @results-replication);
+- a combination of the $k$ strongest rank-one components, each with its own pattern, filter and sign. Two components remove more than half of the additional distance on the main data set (@results-components);
+- two closed-form results: the limit of the MDM margin along a rank-one change, and the equivalence between the removal of one electrode and the filter (@limit-method, @maps-method and @appendix-derivations).
 
 = Background <background>
 
@@ -64,7 +64,7 @@ The *SPDNet* @huang2017riemannian is a neural network whose layers keep SPD matr
 
 == Filters and patterns
 
-In EEG, a linear backward model gives a spatial filter. Haufe et al. @haufe2014interpretation show that the filter is not a map of the brain activity: the pattern (the forward model) is. A filter can have large weights on electrodes that only cancel noise. This is why we give both vectors for each explanation.
+In EEG, a *backward model* extracts a source $w^top x(t)$ from the electrodes with a filter $w$. A *forward model* describes how the source appears on the electrodes, with a pattern. Haufe et al. @haufe2014interpretation show that only the pattern reads as a location, because a filter can have large weights on electrodes that only cancel noise. We give both vectors: the pattern shows where the change is, and the filter shows how to extract the source.
 
 == Related work
 
@@ -84,7 +84,7 @@ and $r$ is the AIRM distance travelled. Every point of the ray is SPD.
 
 A *rank-one direction* is $S = s u u^top$ with $norm(u) = 1$ and $s = plus.minus 1$. The unit vector $u$ defines a virtual source, $w^top x(t)$ with $w = C^(-1\/2) u$, whose power in the trial is 1. With $v = C^(1\/2) u = C w$, the ray becomes
 $ X(r) - C = (e^(s r) - 1) v v^top. $ <eq-rank-one>
-Thus the change of the covariance is of rank one. We call $w$ the filter and $v$ the pattern. The change multiplies the power of the source by $e^(s r)$: the power increases if $s = +1$ and decreases if $s = -1$. A signal $z^top x(t)$ that is uncorrelated with the source in the trial ($z^top C w = 0$) keeps its power. @fig-ray shows the geometry in a schematic way.
+Thus the change of the covariance is of rank one. We call $w$ the filter and $v$ the pattern. The equation uses $exp(r s u u^top) = I + (e^(s r) - 1) u u^top$. The change multiplies the power of the source by $e^(s r)$: the power increases if $s = +1$ and decreases if $s = -1$. A signal $z^top x(t)$ that is uncorrelated with the source in the trial ($z^top C w = 0$) keeps its power. @fig-ray shows the geometry in a schematic way.
 
 #figure(
   placement: top,
@@ -118,7 +118,7 @@ Thus the change of the covariance is of rank one. We call $w$ the filter and $v$
     content((3.78, 1.38), text(size: 6.5pt, fill: rgb("#00796b"))[full gradient], anchor: "west")
     content((3.48, 0.66), text(size: 6.5pt, fill: rgb("#c0392b"))[rank-one ray, $X(r^*)$], anchor: "west")
   }),
-  caption: [Schematic view of the counterfactual directions from a trial $C$ (not a metric drawing). The reference geodesic goes to the mean of the other class and flips where it crosses the boundary. The full gradient and the rank-one ray of @eq-ray stop at their first flip, at the distance $r^*$. A counterfactual only has to reach the boundary, not the mean.],
+  caption: [Schematic view of the counterfactual directions from a trial $C$ (not a metric drawing). The reference geodesic goes to the mean of the other class and flips where it crosses the boundary. The full gradient (@directions) and the rank-one ray of @eq-rank-one each stop at their own flip distance $r^*$. A counterfactual only has to reach the boundary, not the mean.],
 ) <fig-ray>
 
 == Directions and flip search <directions>
@@ -132,38 +132,38 @@ To first order, $m(X(r)) approx m(C) + r chevron.l G, S chevron.r$, where $chevr
 - the same dominant axis with the opposite sign;
 - random unit axes (20 draws per trial).
 
-The *reference geodesic* goes from $C$ to $M_"target"$ (rank $n$). It is the baseline of the earlier project of Océane Mille. On each ray, the search evaluates 65 grid points and then refines the first flip by bisection. The *flip distance* $r^*$ is the AIRM distance from $C$ to the first flip. The *budget* is the full distance from $C$ to $M_"target"$, for both models. The reference geodesic flips before it reaches the mean, so its flip distance is smaller than the budget. The *rank-one cost* is the flip distance of the gradient axis divided by the flip distance of the full gradient.
+The *reference geodesic* goes from $C$ to $M_"target"$ (rank $n$). It is the baseline of the earlier project of Océane Mille. On each ray, the search evaluates 65 grid points and then refines the first flip by bisection. The *flip distance* $r^*$ is the AIRM distance from $C$ to the first flip. The *budget* is the full distance from $C$ to $M_"target"$. We use the class means of the MDM for both models, because the SPDNet has no class means. The reference geodesic flips before it reaches the mean, so its flip distance is smaller than the budget. The *rank-one cost* is the flip distance of the gradient axis divided by the flip distance of the full gradient.
 
 A direction that does not flip within the budget is a *failure*. A failure counts as an infinite distance. The only exceptions are the ratios on the trials where both directions flip. The captions of these tables say so, and we give the flip rate next to the ratio.
 
 == Combination of the strongest components <components-method>
 
-The spectral decomposition $G = sum_j lambda_j u_j u_j^top$, with $|lambda_1| >= |lambda_2| >= ...$, writes the gradient as a sum of $n$ rank-one directions. We keep the $k$ strongest components with their eigenvalues and normalise the result. The coefficients are $alpha_j = lambda_j \/ sqrt(lambda_1^2 + ... + lambda_k^2)$. The matrices $u_j u_j^top$ commute, so the ray is
+The spectral decomposition $G = sum_j lambda_j u_j u_j^top$, with $|lambda_1| >= |lambda_2| >= ...$, writes the gradient as a sum of $n$ rank-one directions. We keep the $k$ strongest components with their eigenvalues and normalise the result. The coefficients are $alpha_j = lambda_j \/ sqrt(lambda_1^2 + ... + lambda_k^2)$. The eigenvectors $u_j$ are orthonormal, so the exponential of the sum changes each component separately, as in @eq-rank-one. The ray is
 $ X_k (r) = C + sum_(j=1)^k (e^(r alpha_j) - 1) v_j v_j^top, quad v_j = C^(1\/2) u_j. $ <eq-components>
 Thus a combination of $k$ components changes the power of $k$ virtual sources at the same time. The sources are uncorrelated in the trial. Each source has its own pattern $v_j$, filter $w_j = C^(-1\/2) u_j$ and sign. We can therefore read a change of rank $k$ as $k$ separate patterns, not as one $n times n$ matrix. The case $k = 1$ is the gradient axis, and $k = n$ is the full gradient.
 
 To first order, the slope of the margin along $X_k$ is $sqrt(lambda_1^2 + ... + lambda_k^2)$. The first-order estimate of the flip distance, divided by that of the full gradient, is therefore
 $ (r_k^*) / (r_n^*) approx sqrt((lambda_1^2 + ... + lambda_n^2) / (lambda_1^2 + ... + lambda_k^2)). $ <eq-estimate>
 
-The gradient is a local choice. We also minimise the flip distance over all axes $u$ of the unit sphere, and over all directions of rank two, with a Riemannian gradient descent @absil2008optimization that starts at the gradient (@appendix-optimisation). Finally, we build a *full-rank counterfactual* $X^*$ by small steps (AIRM length 0.005) along the gradient, which we compute again at each step, until the first flip.
+The gradient is a local choice. We also minimise the flip distance over all axes $u$ of the unit sphere, and over all directions of rank two, with a Riemannian gradient descent @absil2008optimization that starts at the gradient (@appendix-optimisation). Finally, we build an *iterative counterfactual* $X^*$ of full rank: it follows the gradient by small steps (AIRM length 0.005) and computes the gradient again at each step, until the first flip.
 
 == Minimum margin and margin limit <limit-method>
 
 A counterfactual exactly on the boundary is fragile. We therefore also require $m(X) > kappa$ for a minimum margin $kappa >= 0$. For the MDM, a rank-one ray cannot reach every margin. For a large $r$, both distances of @eq-margin grow like $r$, and $r$ cancels in their difference. The margin tends to the finite limit
 $ L(u, s) = log (u^top Q_"current" u) / (u^top Q_"target" u), $ <eq-limit>
-with $Q = C^(s\/2) M^(-s) C^(s\/2)$ for each class mean $M$. @appendix-derivations gives the derivation. The best limit over all axes and both signs does not depend on the trial, because $C$ only changes which axis $u$ gives this best limit. It is the Thompson distance @thompson1963certain between the two class means, $max_i |log lambda_i|$, where $lambda_i$ are the eigenvalues of $M_"current"^(-1\/2) M_"target" M_"current"^(-1\/2)$.
+with $Q = C^(s\/2) M^(-s) C^(s\/2)$ for each class mean $M$. @appendix-derivations gives the derivation. The best limit over all axes and both signs does not depend on the trial, because $C$ only changes which axis $u$ gives this best limit. It is the Thompson distance @thompson1963certain between the two class means, $max_i |log lambda_i|$, where $lambda_i$ are the eigenvalues of $M_"current"^(-1\/2) M_"target" M_"current"^(-1\/2)$. The AIRM distance is the Euclidean norm of the same values $log lambda_i$, so the Thompson distance is never larger.
 
 == Electrode maps <maps-method>
 
 We compare two maps of one counterfactual $X$ on the electrodes.
 
-- The *electrode-removal map* uses the principle of de Surrel et al. @desurrel2025interpretability. It gives electrode $c$ the share $1 - delta(C^((-c)), X^((-c))) \/ delta(C, X)$, where $(-c)$ removes row and column $c$.
+- The *electrode-removal map* uses the principle of de Surrel et al. @desurrel2025interpretability. It gives electrode $c$ the score $1 - delta(C^((-c)), X^((-c))) \/ delta(C, X)$, where $(-c)$ removes row and column $c$.
 - The *power map* gives $10 log_10 (X_(i i) \/ C_(i i))$. We rank the electrodes by its absolute value.
 
 For a rank-one counterfactual at distance $r$, with $a = e^(s r) - 1$, both maps have a closed form (@appendix-derivations):
 $ delta(C^((-c)), X^((-c))) &= abs(log(1 + a (1 - w_c^2 / ((C^(-1))_(c c))))), \
   X_(i i) / C_(i i) &= 1 + a v_i^2 / C_(i i). $ <eq-maps>
-The first map depends only on the filter, and the second map depends only on the pattern. The two normalised quantities have a direct meaning. The value $v_i \/ sqrt(C_(i i))$ is the correlation between the source and electrode $i$. The value $w_c^2 \/ (C^(-1))_(c c)$ is the share of the power of the source that the other electrodes cannot reconstruct.
+The first map depends only on the filter, and the second map depends only on the pattern. The two normalised quantities have a direct meaning. The value $v_i \/ sqrt(C_(i i))$ is the correlation between the source and electrode $i$. The value $w_c^2 \/ (C^(-1))_(c c)$ is the share of the power of the source that a linear combination of the other electrodes cannot reconstruct (@appendix-derivations).
 
 To compare trials, we scale each normalised vector to unit Euclidean norm. We write the results $tilde(v)$ and $tilde(w)$. The *energy* of electrode $i$ is $tilde(v)_i^2$ or $tilde(w)_i^2$. The *motor area* is C3, C4 and their 8 neighbours (FC3, C1, C5, CP3, FC4, C2, C6 and CP4).
 
@@ -177,15 +177,15 @@ To compare trials, we scale each normalised vector to unit Euclidean norm. We wr
 
 We use two evaluations. The accuracy (@tab-accuracy) uses a stratified 3-fold cross-validation with mixed sessions, and 5 network seeds for the SPDNet. The counterfactuals use stratified 80/20 splits and all correctly classified test trials, on all three data sets. For the MDM, we use 10 splits per subject (3,830 trials on BNCI2014_001). For the SPDNet, we use 5 splits and 3 network seeds per subject (6,032 trials). All models are within-subject: the training trials and the test trials come from the same subject.
 
-*Statistics.* Paired differences use subjects as units, with a Student 95% interval. A Holm correction adjusts the p-values inside each family, that is, each set of related tests on one data set. We call a difference *shown* when its corrected p-value is below 0.05. Otherwise it is *not shown*, which does not mean that the two values are equal.
+*Statistics.* Paired differences use subjects as units, with a Student 95% interval. A Holm correction adjusts the p-values inside each family, that is, each set of related tests on one data set. We call a difference *significant* when its corrected p-value is below 0.05. A difference that is not significant does not mean that the two values are equal.
 
-*Interpretation rule for the montages.* The two experiments with 20 electrodes ask if an effect comes from the number of electrodes or from their position. We recorded the rule before the computation of the control montage. A difference has a sign only if it is shown. Let the sensorimotor effect be the difference between the sensorimotor montage and all electrodes.
+*Interpretation rule for the montages.* The two experiments with 20 electrodes ask if an effect comes from the number of electrodes or from their position. We recorded the rule before the computation of the control montage. It uses three differences: $d_1$ (sensorimotor minus all electrodes), $d_2$ (control minus all electrodes) and $d_3$ (control minus sensorimotor). A difference has a sign only if it is significant.
 
-- *Position*: the control montage does not have the sensorimotor effect, and it differs from the sensorimotor montage in the opposite direction.
-- *Number of electrodes*: the control montage has the same effect, and no such difference between the two montages is shown.
-- *Intermediate*: the control montage has the same effect, and it still differs from the sensorimotor montage in the opposite direction.
-- *No effect to separate*: the sensorimotor effect is not shown.
-- *Not shown*: all other cases.
+- *No effect to separate*: $d_1$ is not significant.
+- *Number of electrodes*: $d_2$ has the sign of $d_1$, and $d_3$ does not have the opposite sign.
+- *Position*: $d_2$ does not have the sign of $d_1$, and $d_3$ has the opposite sign.
+- *Intermediate*: $d_2$ has the sign of $d_1$, and $d_3$ has the opposite sign.
+- *Not conclusive*: all other cases.
 
 = Results <results>
 
@@ -212,11 +212,11 @@ We use two evaluations. The accuracy (@tab-accuracy) uses a stratified 3-fold cr
   caption: [Within-subject accuracy (%) with stratified 3-fold cross-validation, mean over subjects. SPDNet: mean of 5 network seeds per subject.],
 ) <tab-accuracy>
 
-We work within subject because the models do not transfer directly to a new subject. When we train on the other subjects of BNCI2014_001, the accuracy falls to 64.7% (SPDNet) and 57.4% (MDM), and both models often predict one class for most trials. An alignment of the covariances corrects a large part of this loss, also when it uses only past trials. @appendix-alignment gives this study, which answers the question of the online use. We did not compute counterfactuals on aligned models.
+We work within subject because the models do not transfer directly to a new subject. When we train on the other subjects of BNCI2014_001, the accuracy falls to 64.7% (SPDNet) and 57.4% (MDM), and both models often predict one class for most trials. An alignment of the covariances corrects a large part of this loss, also when it uses only past trials. @appendix-alignment gives this study and the limits of the online use. The explanation also depends on the training data. On BNCI2014_001, we compared the rank-one axes of a recentred cross-subject model and of a within-subject model on the same trials. For the SPDNet, the two axes are not more similar than two random axes (median absolute cosine 0.12, against 0.15). For the MDM, the patterns are similar, but not more than the patterns of two different trials of the subject.
 
 == Rank-one counterfactuals of the MDM <results-mdm>
 
-@fig-directions compares the five directions on the 3,830 correctly classified trials of BNCI2014_001. The gradient axis flips 97.7% of the trials. Its median flip distance is 0.60 times that of the reference geodesic. It is the best rank-one direction on each of the 9 subjects, for the flip rate and for the distance. Half of its 89 failures come from subject 9.
+@fig-directions compares the five directions on the 3,830 correctly classified trials of BNCI2014_001. The gradient axis flips 97.7% of the trials. Its median flip distance is 0.60 times that of the reference geodesic. Among the four rank-one directions of the figure, it is the best on each of the 9 subjects, for the flip rate and for the distance. Half of its 89 failures come from subject 9.
 
 Both the axis and its sign matter. The dominant axis of the reference geodesic flips only 61.8% of the trials. The same axis with the opposite sign flips 3.3%, and random axes flip 8.6% of the draws. The geodesic itself is not a close counterfactual: it goes to a point (the mean), but a counterfactual only has to reach the boundary.
 
@@ -231,9 +231,9 @@ The gradient axis is optimal only to first order. A descent on the unit sphere t
 
 == Counterfactuals of the SPDNet <results-spdnet>
 
-The gradient axis flips the SPDNet on 100% of the 6,032 trials. The same axis with the opposite sign never flips. On the 4,894 trials that both models classify correctly, the SPDNet flips at 22.6% of the budget in median, and the MDM at 31.9%. The descent on the sphere gains almost nothing (0.04% in median).
+The gradient axis flips the SPDNet on 100% of the 6,032 trials. The same axis with the opposite sign never flips. We compare the two models on the same splits, and we count a trial once per network seed. On the 4,894 cases that both models classify correctly, the SPDNet flips at 22.6% of the budget in median, and the MDM at 31.9%. The descent on the sphere gains almost nothing (0.04% in median).
 
-The two models do not always give the same rank-one axis. The strongest SPDNet axis is either close to the MDM axis (absolute cosine near 0.8) or almost orthogonal to it (near 0.03). The reason is the following. On 98.5% of the trials, the two strongest axes of the SPDNet gradient have opposite signs: one source gains power and another source loses power. Their eigenvalues are close (median ratio 0.90), so either axis can be the strongest. One of the two matches the MDM axis and has the same sign (99.75% of the trials), but it is the strongest axis for only 46% of the trials. The choice changes with the subject and sometimes with the network seed.
+The two models do not always give the same rank-one axis. The strongest SPDNet axis is either close to the MDM axis (absolute cosine near 0.8) or almost orthogonal to it (near 0.03). On 98.5% of the trials, the two strongest axes of the SPDNet gradient have opposite signs: one source gains power and another source loses power. Their eigenvalues have similar absolute values (median ratio 0.90). Usually, one of the two axes matches the MDM axis, and it has the sign of the MDM axis on 99.75% of the trials. But this axis is the strongest one on only 46% of the trials. Which of the two is the strongest depends on the subject and sometimes on the network seed, not on the difference between the two eigenvalues.
 
 Thus one SPDNet axis alone can hide half of the explanation. The plane of the two axes is more stable: the projection of the MDM axis on this plane has a median length of 0.84 (1 means that the axis is in the plane). This is a first reason to show more than one component.
 
@@ -247,11 +247,20 @@ Thus one SPDNet axis alone can hide half of the explanation. The plane of the tw
 
 One component almost always flips the decision, but it is not the shortest change. @fig-components shows what each additional component gives. The first components give most of the gain. The factor to the full gradient falls from 1.68 to 1.31 and 1.19 for the MDM with $k = 1$, 2 and 3, and from 1.94 to 1.44 and 1.27 for the SPDNet. With 5 (MDM) and 6 (SPDNet) components, the change is within 10% of the full gradient for the median trial. With 10 components, it is within 2%.
 
-The eigenvalues of the gradient explain this curve. For the SPDNet, the first-order estimate of @eq-estimate and the measured factor agree within 0.3% for 90% of the trials. For the MDM, the measured factor is 1% to 2% below the estimate in median. Thus we can predict what an additional component gives without a new flip search.
+The eigenvalues of the gradient explain this curve. For the SPDNet, the first-order estimate of @eq-estimate and the measured factor agree within 0.3% for 90% of the trials. For the MDM, the median ratio of the measured factor to the estimate is 0.98 to 0.99 for $k = 1$ to 6, with a larger spread between trials. Thus the eigenvalues predict the typical gain of an additional component without a new flip search.
 
-The components do not all push in the same direction. Among the three strongest components, at least one source gains power and at least one source loses power on all trials of the SPDNet, and on 74% of the trials of the MDM. For this reason, we recommend to show the components side by side, each with its sign, and not to add their maps: a sum hides opposite changes that fall on the same electrodes.
+*One trial, component by component.* @fig-trial shows the reference trial of the project. The subject imagined a movement of the right hand, and the counterfactual changes the decision to the left hand. The matrix of the full change (a) shows that many entries change, but we cannot read a source in it. The components (b) are readable. For the MDM, the first source is frontal and gains power. The second source is on the left motor area (C3) and gains power. The third source is on the right side (filter on C2, pattern towards CP4 and P2) and loses power. The second and the third changes agree with the physiology: the imagination of a hand movement decreases the power on the opposite side of the motor cortex @pfurtscheller1999event, so a left-hand trial has more power on the left side and less power on the right side than a right-hand trial. The first component alone does not show this. The SPDNet (c) gives similar first and second sources to the first and third sources of the MDM. This is one example, not a statistical result.
 
-Two controls support the use of the gradient. First, an optimised direction of rank two gains only 1% (MDM) and 0.02% (SPDNet) over the two strongest components of the gradient (@appendix-optimisation). Second, the full-rank counterfactual $X^*$ is not a hidden change of low rank. The rank-one change is 1.74 (MDM) and 1.94 (SPDNet) times as long as $X^*$, and the median effective rank of $X^*$ is 7.1 and 8.0. The effective rank is $exp(-sum_i p_i log p_i)$, where $p_i$ is the share of component $i$ in the squared norm of the whitened coordinates. It is 1 for one component and $n$ for $n$ equal components.
+#figure(
+  placement: top,
+  scope: "parent",
+  image("figures/reference-trial.pdf", width: 100%),
+  caption: [One trial of BNCI2014_001 (subject 1, right hand), changed to the left hand. (a) Change of the covariance at the flip of the full gradient of the MDM, $(X - C)_(i j) \/ sqrt(C_(i i) C_(j j))$. The columns have the same order as the rows. (b, c) The three strongest components of each model. Top: normalised pattern (where the source is visible). Bottom: normalised filter (how to extract the source). Colour: energy of the electrode divided by the uniform energy, red if the source gains power and blue if it loses power. Each row has its own scale. Title: number of the component and factor of its power when the three components flip the decision together. Circles: C3 and C4.],
+) <fig-trial>
+
+The components do not all push in the same direction. Among the three strongest components, at least one source gains power and at least one source loses power on all trials of the SPDNet, and on 74% of the trials of the MDM. For this reason, we recommend showing the components side by side, each with its sign, instead of adding their maps: a sum hides opposite changes that fall on the same electrodes.
+
+Two controls support the use of the gradient. First, an optimised direction of rank two gains only 1% (MDM) and 0.02% (SPDNet) over the two strongest components of the gradient (@appendix-optimisation). Second, the iterative counterfactual $X^*$ is not a hidden change of low rank. It is almost as long as the change along the full gradient (the rank-one change is 1.74 and 1.94 times as long as $X^*$), and the median effective rank of $X^*$ is 7.1 (MDM) and 8.0 (SPDNet). The effective rank is $exp(-sum_i p_i log p_i)$, where $p_i$ is the share of component $i$ in the squared norm of the whitened coordinates. It is 1 for one component and $n$ for $n$ equal components.
 
 == Minimum margin and margin limit <results-limit>
 
@@ -266,7 +275,7 @@ A minimum margin costs distance, and the MDM has a ceiling. Before the change, t
   caption: [MDM on BNCI2014_001. (a) Share of the 3,830 trials whose gradient axis reaches the minimum margin $kappa$, for budgets of 1, 2, 3 and 5 times the distance to the other class mean (points), and for an infinite budget from the limit of @eq-limit (diamonds). (b) Thompson distance between the two class means, one point per split. No rank-one ray of a subject has a margin limit above this value.],
 ) <fig-ceiling>
 
-A larger budget does not remove this ceiling. @fig-ceiling (a) shows that the gain slows down between 3 and 5 times the budget. The limit of @eq-limit explains why, and the measured margin at $r = 1000$ agrees with it within 0.0045 on all trials. With an infinite budget, the gradient axis reaches $kappa = 0.25$ for only 80.5% of the trials. The obstacle is the distance between the class means. For subjects 2 and 5, the two means are too close: no rank-one ray has a margin limit above 0.21 (@fig-ceiling b). A change of higher rank could reach $kappa = 0.25$ for these subjects, but no change of any rank reaches 0.5, because the margin never exceeds the AIRM distance between the means (0.33 to 0.43).
+A larger budget does not remove this ceiling. @fig-ceiling (a) shows that the gain slows down between 3 and 5 times the budget. The limit of @eq-limit explains why, and the measured margin at $r = 1000$ agrees with it within 0.0045 on all trials. The limit is not a strict bound at a finite distance, but the excess is small: on 10.3% of the trials, the margin of some axis exceeds the Thompson distance, by at most 0.041. With an infinite budget, the gradient axis reaches $kappa = 0.25$ for only 80.5% of the trials. The obstacle is the distance between the class means. For subjects 2 and 5, the two means are too close: no rank-one ray has a margin limit above 0.21 (@fig-ceiling b). A change of higher rank could reach $kappa = 0.25$ for these subjects, but no change of any rank reaches 0.5, because, by the triangle inequality, the margin never exceeds the AIRM distance between the two means (0.33 to 0.43 for these two subjects).
 
 The SPDNet behaves differently. When the power of the source increases ($s = +1$), the largest eigenvalue grows like $e^r$. The LogEig layer turns it into $r$, so the margin grows linearly. When the power decreases ($s = -1$), $X(r)$ tends to the fixed matrix $C - v v^top$, and the ReEig layer keeps the logarithm finite, so the margin tends to a limit. The gradient axis has $s = +1$ on 3,051 of the 6,032 trials. On 99.2% of the trials, the margin grows without a limit along at least one of three directions: the two strongest axes and their combination. We measured the linear growth up to $r = 20$.
 
@@ -294,31 +303,31 @@ The SPDNet behaves differently. When the power of the source increases ($s = +1$
     [], [SPDNet], [21,111], [100], [2.10], [0.18], [0.15], [0.16], [0.16],
     bottomrule,
   ),
-  caption: [Gradient axis on the three data sets with all electrodes. Flip: share of the correctly classified test trials that flip within the budget. Rank-one cost: median flip distance of the gradient axis divided by the flip distance of the full gradient, on the trials where both flip (this excludes 2.3%, 10.1% and 1.1% of the MDM trials, so the value for the MDM on Lee2019_MI is probably too low). Energy: mean over subjects of the share of the energy on C3, C4 and their 8 neighbours.],
+  caption: [Gradient axis on the three data sets with all electrodes. Flip: share of the correctly classified test trials that flip within the budget. Rank-one cost: median flip distance of the gradient axis divided by the flip distance of the full gradient, on the trials where both flip. This excludes the 2.3%, 10.1% and 1.1% of the MDM trials that need more than the budget, so the value for the MDM on Lee2019_MI is probably too low. Energy: mean over subjects of the share of the energy on C3, C4 and their 8 neighbours, for the pattern and the filter of the gradient axis, for the patterns of random axes and for a uniform distribution ($10\/n$).],
 ) <tab-replication>
 
 @tab-replication gives the results of the gradient axis on the three data sets. The SPDNet result replicates: the gradient axis flips all trials of Cho2017 and all but 5 of the 43,708 trials of Lee2019_MI. For the MDM, the gradient axis flips 98.9% of the trials of Cho2017 but only 89.9% of the trials of Lee2019_MI, where 15 of 48 subjects are below 90%. The flip rate of a subject goes with the accuracy of its MDM (Spearman correlation 0.61, computed after the results).
 
-The rank-one cost of the SPDNet is about 2 on the three data sets. The rank-one cost of the MDM is higher on Lee2019_MI (2.22) and Cho2017 (2.89) than on BNCI2014_001 (1.68). These two data sets also have three times more electrodes. @results-montages separates the two causes.
+The rank-one cost of the SPDNet is about 2 on the three data sets. The rank-one cost of the MDM is higher on Lee2019_MI (2.22) and Cho2017 (2.89) than on BNCI2014_001 (1.68). These two data sets also have three times more electrodes. @results-montages tests the effect of the number of electrodes on the same recordings.
 
 == Electrode maps <results-maps>
 
-*What the maps measure.* @eq-maps shows that the electrode-removal map ranks the electrodes by the filter, and the power map ranks them by the pattern. The computed maps agree with the closed form within $2 dot 10^(-6)$ on all rank-one counterfactuals of the three data sets. The difference is important in practice. On one trial, the two maps rank the electrodes differently (median Spearman correlation 0.31 for the MDM and 0.10 for the SPDNet). The pattern is the quantity that reads as a location @haufe2014interpretation. This result holds for one rank-one counterfactual. It does not show that the data-set quantity of de Surrel et al. @desurrel2025interpretability has the same property.
+*What the maps measure.* @eq-maps shows that the electrode-removal map ranks the electrodes by the filter, and the power map ranks them by the pattern. The computed maps agree with the closed form within $2 dot 10^(-6)$ on all rank-one counterfactuals of the three data sets. The difference is important in practice. On BNCI2014_001, the two maps of the same trial rank the electrodes differently (median Spearman correlation over the trials: 0.31 for the MDM and 0.10 for the SPDNet). The pattern is the quantity that reads as a location @haufe2014interpretation. This result holds for one rank-one counterfactual. It does not show that the data-set quantity of de Surrel et al. @desurrel2025interpretability has the same property.
 
-A power map also misses most of the change. About 90% of the normalised change $(X - C)_(i j) \/ sqrt(C_(i i) C_(j j))$ is outside the diagonal, that is, in the covariances between electrodes. The pattern contains this information, because $v v^top$ gives all the entries.
+A power map also misses most of the change. On BNCI2014_001, about 90% of the squared Frobenius norm of the normalised change $(X - C)_(i j) \/ sqrt(C_(i i) C_(j j))$ is outside the diagonal, that is, in the covariances between electrodes. The pattern contains this information, because $v v^top$ gives all the entries.
 
-*Where the patterns are.* On BNCI2014_001, the patterns put 0.60 (MDM) and 0.54 (SPDNet) of their energy on the motor area, against 0.49 for random axes and 0.45 for a uniform distribution. For the MDM, most of this energy is on the right side (C4 and CP4). The patterns do not show C3 and C4 together: a rank-one pattern contains only one source. The patterns also differ between subjects (median absolute cosine between two subjects: 0.62 for the MDM and 0.38 for the SPDNet).
+*Where the patterns are.* On BNCI2014_001, the patterns put 0.60 (MDM) and 0.54 (SPDNet) of their energy on the motor area, against 0.49 for random axes and 0.45 for a uniform distribution. With 9 subjects, the difference from random axes is not significant (Holm $p = 0.39$ and 0.81). For the MDM, most of this energy is on the right side (C4 and CP4). The patterns do not show C3 and C4 together: a rank-one pattern contains only one source. The patterns also differ between subjects (median absolute cosine between two subjects: 0.62 for the MDM and 0.38 for the SPDNet).
 
 #figure(
   placement: top,
   scope: "parent",
   image("figures/scalp-maps.pdf", width: 100%),
-  caption: [Mean energy of the normalised pattern $tilde(v)$, of the normalised filter $tilde(w)$ and of the patterns of random axes, for the gradient axis, all subjects and both target classes. The energy is divided by the energy of a uniform distribution ($1\/n$), so 1 means "as in a uniform map" and a darker colour means more energy. All maps have the same scale. The maps do not show the sign of the change. Blue circles: C3 and C4.],
+  caption: [Mean energy of the normalised pattern $tilde(v)$, of the normalised filter $tilde(w)$ and of the patterns of random axes, for the gradient axis, all subjects and both target classes. The energy is divided by the energy of a uniform distribution ($1\/n$), so 1 means "as in a uniform map" and a darker colour means more energy. All maps have the same scale. The maps show the first component only and do not show the sign of the change. Blue circles: C3 and C4.],
 ) <fig-maps>
 
-On Lee2019_MI, the patterns of both models have more motor energy than random axes (+0.12 and +0.09, Holm $p = 2 dot 10^(-5)$). In the mean map, C4 is the first of the 62 electrodes, and C3 is the second (MDM) or the third (SPDNet). On Cho2017, the effect is smaller. It is shown for the MDM only (+0.04, Holm $p = 0.019$).
+On Lee2019_MI, the patterns of both models have more motor energy than random axes (+0.12 and +0.09, Holm $p = 2 dot 10^(-5)$). In the mean map, C4 is the first of the 62 electrodes, and C3 is the second (MDM) or the third (SPDNet). On Cho2017, the effect is smaller. It is significant for the MDM only (+0.04, Holm $p = 0.019$).
 
-*Pattern against filter.* The data do not show that the pattern is more concentrated on the motor area than the filter. In 5 of the 6 (data set, model) cases, the filter has as much or more energy there, and one of these differences is shown (MDM on Lee2019_MI, Holm $p = 0.008$). In the sixth case (SPDNet on Cho2017), the pattern has more (Holm $p = 0.013$), but the filter has its energy on edge electrodes. A concentrated filter does not mean that the source is there: the filter also cancels the activity that several electrodes share.
+*Pattern against filter.* The data do not show that the pattern is more concentrated on the motor area than the filter. In 5 of the 6 (data set, model) cases, the filter has as much or more energy there, and one of these differences is significant (MDM on Lee2019_MI, Holm $p = 0.008$). In the sixth case (SPDNet on Cho2017), the pattern has more (Holm $p = 0.013$), but the filter has its energy on edge electrodes. A concentrated filter does not mean that the source is there: the filter also cancels the activity that several electrodes share.
 
 == Twenty-electrode montages <results-montages>
 
@@ -328,30 +337,30 @@ We repeat the computations on Lee2019_MI and Cho2017 with 20 sensorimotor electr
   placement: top,
   scope: "parent",
   image("figures/montage-differences.pdf", width: 100%),
-  caption: [Each point is the value with one montage minus the value with another montage, on the same subjects, with an unadjusted Student 95% interval. (a) Accuracy: a positive value means that the first montage is more accurate. (b) Rank-one cost: a negative value means that the rank-one change costs less with the first montage. Filled point: difference shown (Holm-corrected $p < 0.05$). Empty point: not shown, although some intervals exclude 0. In parentheses: the interpretation by the rule of @setup.],
+  caption: [Each point is the value with one montage minus the value with another montage, on the same subjects, with an unadjusted Student 95% interval. (a) Accuracy: a positive value means that the first montage is more accurate. (b) Rank-one cost: a negative value means that the rank-one change costs less with the first montage. Filled point: significant difference (Holm-corrected $p < 0.05$). Empty point: not significant, although some unadjusted intervals exclude 0. In parentheses: the interpretation by the rule of @setup.],
 ) <fig-montages>
 
-*The accuracy of the MDM follows the position of the electrodes.* The sensorimotor montage increases the accuracy of the MDM by 7.7 points on Lee2019_MI (interval from +4.9 to +10.5) and by 3.8 points on Cho2017. The control montage has the same number of electrodes but shows no gain over all electrodes. It is less accurate than the sensorimotor montage, by 7.7 and 4.5 points (on Cho2017, Holm $p = 0.044$, near the threshold). For the SPDNet, no gain of the sensorimotor montage is shown, and the control montage decreases the accuracy (−5.5 and −3.2 points).
+*The accuracy of the MDM follows the position of the electrodes.* The sensorimotor montage increases the accuracy of the MDM by 7.7 points on Lee2019_MI (interval from +4.9 to +10.5) and by 3.8 points on Cho2017. The control montage has the same number of electrodes but gives no significant gain over all electrodes. It is less accurate than the sensorimotor montage, by 7.7 and 4.5 points (on Cho2017, Holm $p = 0.044$, near the threshold). For the SPDNet, the sensorimotor montage gives no significant gain, and the control montage decreases the accuracy (−5.5 and −3.2 points).
 
-*The rank-one cost of the MDM follows mostly the number of electrodes.* Here we take the median of each subject and then the mean over subjects, so the values differ slightly from @tab-replication. With the sensorimotor montage, the rank-one cost of the MDM falls from 2.45 to 1.72 (Lee2019_MI) and from 2.94 to 1.82 (Cho2017). The control montage gives 80% and 97% of this decrease. For the SPDNet, the changes are small (at most 0.08). One reserve applies: the three montages do not have the same correctly classified trials.
+*The rank-one cost of the MDM follows mostly the number of electrodes.* Here we take the median of each subject and then the mean over subjects, so the values differ slightly from @tab-replication. With the sensorimotor montage, the rank-one cost of the MDM falls from 2.45 to 1.72 (Lee2019_MI) and from 2.94 to 1.82 (Cho2017). The control montage gives 80% and 97% of this decrease. On Lee2019_MI, the result is intermediate: the position also has a small effect. For the SPDNet, the changes are small (at most 0.08). These comparisons have one weak point: the accuracy changes with the montage, so the three montages do not have the same correctly classified trials.
 
-*The filter stays more concentrated than the pattern.* With the sensorimotor montage, the filter has more energy on C3 and C4 than the pattern in all 4 (data set, model) cases. Thus a more accurate MDM does not make the pattern easier to locate.
+*On C3 and C4, the filter has more energy than the pattern.* With the sensorimotor montage, this holds in all 4 (data set, model) cases. Thus a more accurate MDM does not make the pattern more concentrated than the filter.
 
 = Discussion and limitations <discussion>
 
-*What the results show.* A well-chosen rank-one change flips both classifiers on most trials, within the distance to the other class mean. We can compute it directly from the gradient, and an optimisation does not improve it much. The price of the readability is the distance: a rank-one change is 1.7 to 2.9 times as long as a change along the full gradient. A combination of the two or three strongest components is a good compromise. On the main data set, it removes more than half of the additional distance, and it stays readable as two or three patterns with their signs. For the SPDNet, it also shows the two opposite changes that one axis hides.
+*What the results show.* A well-chosen rank-one change flips both classifiers on most trials, within the distance to the other class mean. We can compute it directly from the gradient, and an optimisation does not improve it much. The price of the readability is the distance: a rank-one change is 1.7 to 2.9 times as long as a change along the full gradient. A combination of the two or three strongest components is a good compromise. On the main data set, it removes more than half of the additional distance, and we can show it as two or three patterns with their signs. For the SPDNet, it also shows the two opposite changes that one axis hides.
 
 *Limits of the counterfactuals.* The counterfactuals are exactly on the boundary, so a small perturbation can cancel them. We do not show that the modified covariances are physiologically plausible. The optimisations find local minima, so the shortest rank-one change is not known. The number of components that we find necessary is an upper bound, because an optimised combination could need fewer components. The budget is the distance to an MDM class mean, which has no direct meaning for the SPDNet.
 
-*Limits of the electrode maps.* The mean maps of @fig-maps have no sign and mix the subjects, although the patterns differ between subjects. The energy on a list of electrodes is only one measure of readability. The comparisons with random axes are descriptive on BNCI2014_001 (9 subjects). The maps show the first component only.
+*Limits of the electrode maps.* The mean maps of @fig-maps have no sign and mix the subjects, although the patterns differ between subjects. The energy on a list of electrodes is only one measure of readability. The comparisons with random axes are descriptive on BNCI2014_001 (9 subjects). The maps show the first component only, and @fig-trial is only one trial.
 
 *Limits of the montages.* The control montage is one montage, selected by one rule. Its frontal electrodes record eye movements, and its occipital electrodes record the visual alpha rhythm. We do not know which property of the sensorimotor electrodes helps the MDM. The Holm correction applies within each data set and family, not across data sets.
 
-*Next steps.* Three questions are open. Do the second and third components also fall on the motor area, and do they show the side that the first component misses? Which minimum margin $kappa$ makes a counterfactual useful for a user? Do the counterfactuals of an aligned cross-subject model stay readable?
+*Next steps.* Three questions are open. In the example of @fig-trial, the second and third components show the two sides of the motor cortex. Is this true for most trials and subjects? Which minimum margin $kappa$ makes a counterfactual useful for a user? Which explanation is the right one when two models, or two network seeds, give different axes for the same trial?
 
 = Conclusion <conclusion>
 
-A rank-one counterfactual explains one decision of a Riemannian classifier by the power of one virtual source, with a filter, a pattern and a sign. The strongest axis of the margin gradient gives this counterfactual without an optimisation and flips 90% to 100% of the trials on three data sets. It is readable but not minimal, and a combination of two or three components removes more than half of the additional distance on the main data set. Two closed forms state the limits of these explanations: the class means bound the margin that the MDM can reach, and a map that removes electrodes shows the filter, not the pattern.
+A rank-one counterfactual explains one decision of a Riemannian classifier by the power of one virtual source, with a filter, a pattern and a sign. The strongest axis of the margin gradient gives this counterfactual without an optimisation and flips 90% to 100% of the trials on three data sets. It is readable but not minimal, and a combination of two or three components removes more than half of the additional distance on the main data set. Two closed-form results state the limits of these explanations: the Thompson distance between the class means bounds the limit of the MDM margin along a rank-one change, and a map that removes one electrode at a time shows the filter, not the pattern.
 
 #heading(numbering: none)[Acknowledgements]
 
@@ -383,7 +392,7 @@ and $v^top M^(-1) v = u^top C^(1\/2) M^(-1) C^(1\/2) u = u^top Q u$. The differe
 
 *Electrode maps (@eq-maps).* Let $a = e^(s r) - 1$, and let $v_(-c)$ be the pattern without its entry $c$. The removal of electrode $c$ gives $X^((-c)) = C^((-c)) + a v_(-c) v_(-c)^top$. This is again a rank-one change, so only one eigenvalue of the whitened matrix differs from 1, and
 $ delta(C^((-c)), X^((-c))) = abs(log(1 + a v_(-c)^top (C^((-c)))^(-1) v_(-c))). $
-The Schur complement gives $v_(-c)^top (C^((-c)))^(-1) v_(-c) = v^top C^(-1) v - (C^(-1) v)_c^2 \/ (C^(-1))_(c c)$. With $v^top C^(-1) v = 1$ and $C^(-1) v = w$, we get the first line of @eq-maps. The distance decreases when $w_c^2 \/ (C^(-1))_(c c)$ increases, for both signs of $a$. Thus the share of electrode $c$ increases with the normalised filter. The second line is the diagonal of @eq-rank-one.
+The Schur complement gives $v_(-c)^top (C^((-c)))^(-1) v_(-c) = v^top C^(-1) v - (C^(-1) v)_c^2 \/ (C^(-1))_(c c)$. With $v^top C^(-1) v = 1$ and $C^(-1) v = w$, we get the first line of @eq-maps. The quantity $v_(-c)^top (C^((-c)))^(-1) v_(-c)$ is also the share of the source power that the best linear combination of the other electrodes explains. Thus $w_c^2 \/ (C^(-1))_(c c)$ is the share that they cannot reconstruct. The distance decreases when $w_c^2 \/ (C^(-1))_(c c)$ increases, for both signs of $a$. Thus the score of electrode $c$ increases with the normalised filter. The second line is the diagonal of @eq-rank-one.
 
 = Accuracy per subject and comparison with the earlier code <appendix-accuracy>
 
@@ -463,7 +472,7 @@ The *offline* version uses the mean of the whole second session. The *incrementa
     align: (left, left, right, right, right, right, right, right),
     toprule,
     table.header(
-      table.cell(rowspan: 2)[Model], table.cell(rowspan: 2)[Classifier],
+      table.cell(rowspan: 2)[Training and alignment], table.cell(rowspan: 2)[Classifier],
       table.cell(colspan: 3, align: center)[BNCI2014_001],
       table.cell(colspan: 3, align: center)[Lee2019_MI],
       [None], [Offline], [Incr.], [None], [Offline], [Incr.],
@@ -480,48 +489,12 @@ The *offline* version uses the mean of the whole second session. The *incrementa
   caption: [Balanced accuracy (%) on the second session, mean over subjects (9 for BNCI2014_001, 48 for Lee2019_MI) and 3 seeds. None: no alignment (the same value for the two cross-subject rows). Offline: the mean of the whole second session. Incr. (incremental): the Riemannian mean of the past trials only. Cross: trained on the other subjects. Within: trained on the first session of the same subject.],
 ) <tab-alignment>
 
-*The gain does not need future trials.* @tab-alignment gives the results. On BNCI2014_001, the incremental recentring gives +6.8 (SPDNet) and +11.2 points (MDM) over no alignment, against +6.4 and +11.7 for the offline version. On Lee2019_MI, the six mean differences between the incremental and the offline versions go from −0.65 to +0.05 points.
+*Most of the gain does not need future trials.* @tab-alignment gives the results. On BNCI2014_001, the incremental recentring gives +6.8 (SPDNet) and +11.2 points (MDM) over no alignment, against +6.4 and +11.7 for the offline version. On Lee2019_MI, the six mean differences between the incremental and the offline versions go from −0.65 to +0.05 points. One of these losses is significant: the recentred cross-subject SPDNet loses 0.65 points (Holm $p = 0.009$).
 
 We then test if the incremental version loses less than 1 point on Lee2019_MI (one-sided non-inferiority test). The test rejects a loss of 1 point or more when the Holm-corrected p-value is below 0.025, which corresponds to a 95% interval. This loss is excluded for 3 of the 6 (model, classifier) pairs: the within-subject SPDNet and the two Procrustes models. For the 3 other pairs, the corrected p-value is 0.032 to 0.035. With 9 subjects, BNCI2014_001 cannot exclude a loss of 2 points.
 
-*The rotation does not replicate.* On BNCI2014_001, the rotation adds 5.2 (SPDNet) and 7.3 points (MDM) to the incremental recentring, but this gain is not shown after correction (Holm $p = 0.62$ and 0.36). On Lee2019_MI, the rotated SPDNet is 10.7 points below the recentred SPDNet. We did not find the cause. The optimiser of the rotation reports "Convergence not reached" in all tasks. With 20 electrodes, the loss is smaller (@tab-rotation). For the control montage, this can be a floor effect, because the recentred SPDNet also loses 11.4 points.
+*The rotation does not replicate.* On BNCI2014_001, the rotation adds 5.2 (SPDNet) and 7.3 points (MDM) to the incremental recentring, but this gain is not significant (Holm $p = 0.62$ and 0.36). On Lee2019_MI, the rotated SPDNet is 10.7 points below the recentred SPDNet. We did not find the cause. The optimiser of the rotation reports "Convergence not reached" in all tasks. With the 20 sensorimotor electrodes, the loss is smaller but remains (7.8 points).
 
-*A model of the subject stays at least as good.* A fair comparison aligns the test session of both models. On BNCI2014_001 with the offline version, the rotated cross-subject SPDNet is then 3.7 points below the recentred within-subject SPDNet. For the MDM, no difference is shown.
+*The better model depends on the data set.* A fair comparison aligns the test session of both models. On BNCI2014_001 with the offline version, the rotated cross-subject SPDNet is 3.7 points below the recentred within-subject SPDNet. For the MDM, the difference is not significant. On Lee2019_MI, the recentred cross-subject SPDNet has a higher mean accuracy than the recentred within-subject SPDNet (77.1% against 74.4% offline). We did not plan a test of this last difference.
 
-*Limits for the online use.* The recentring favours balanced predictions. When we subsample the test subject to 10% to 90% of right-hand trials, the recentred models still predict 0.47 to 0.53 right-hand trials, and the accuracy falls. In our sessions, the classes are balanced and alternate. We did not test long runs of one class, which can occur online.
-
-*Sliding window.* On trials 41 to 144 of BNCI2014_001, a window of the last 40 trials gives a higher mean accuracy than a fixed block of the first 40 trials for all 6 pairs (+1.0 to +5.0 points), but no difference is shown after correction. @tab-causal adds a later block. The data do not separate a drift of the covariances from a warm-up at the start of the session.
-
-#figure(
-  table(
-    columns: (1fr, auto, auto, auto, auto, auto),
-    align: (left, left, right, right, right, right),
-    toprule,
-    table.header([Model], [Classifier], [Block\ 1-40], [Block\ 41-80], [Window\ 40], [Incr.]),
-    midrule,
-    table.cell(rowspan: 2)[Cross,\ recentred], [SPDNet], [69.2], [70.1], [70.8], [69.9],
-    [MDM], [65.5], [67.1], [69.1], [67.5],
-    table.cell(rowspan: 2)[Cross,\ Procrustes], [SPDNet], [74.5], [76.4], [76.7], [76.3],
-    [MDM], [73.5], [77.4], [77.6], [76.5],
-    table.cell(rowspan: 2)[Within,\ recentred], [SPDNet], [79.1], [81.1], [82.5], [81.2],
-    [MDM], [69.8], [74.6], [76.7], [73.2],
-    bottomrule,
-  ),
-  caption: [Balanced accuracy (%) on trials 81 to 144 of the second session, mean of the 9 subjects and 3 seeds. Block: Riemannian mean of a fixed set of past trials. Window 40: Riemannian mean of the 40 previous trials. Incr. (incremental): the Riemannian mean of all past trials. No comparison between these columns stays shown after Holm correction.],
-) <tab-causal>
-
-#figure(
-  table(
-    columns: (auto, auto, auto, auto),
-    align: (left, right, right, right),
-    toprule,
-    table.header([Alignment], [All], [Sensorimotor], [Control]),
-    midrule,
-    [SPDNet, offline], [−11.2], [−7.8], [−4.3],
-    [SPDNet, incremental], [−10.7], [−7.8], [−4.6],
-    [MDM, offline], [+0.7], [−0.7], [+2.7],
-    [MDM, incremental], [+0.6], [−0.9], [+2.4],
-    bottomrule,
-  ),
-  caption: [Lee2019_MI (48 subjects), balanced accuracy of the model with Procrustes rotation minus the recentred model (points). All: 62 electrodes. Sensorimotor and control: 20 electrodes each. For the MDM, no effect of the rotation and no change between the montages is shown.],
-) <tab-rotation>
+*Limits for the online use.* First, the recentring favours balanced predictions. We tested this with the offline version only. When the test subject has 10% to 90% of right-hand trials, the recentred models still predict a right-hand share of 0.47 to 0.53, and the accuracy falls. The balanced accuracy stays better than without alignment. Second, the classes are balanced in our sessions. We did not test long runs of one class, which can occur online. Third, the incremental version is weaker at the start of a session. On trials 1 to 10 of Lee2019_MI, the recentred cross-subject SPDNet classifies 68.9% of the trials correctly, against 74.4% offline.
