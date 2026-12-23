@@ -8,6 +8,8 @@ This directory contains the project memo in the PAI2R "Full Paper" format. The m
 - `pai2r.typ`: the page layout. It is a port of the PAI2R LaTeX class `pai2r.cls` to Typst.
 - `references.bib`: the bibliography.
 - `make_figures.py`: the script that makes the figures.
+- `compute_reference_trial.py`: the script that computes the components of the reference trial.
+- `tables/`: the output of `compute_reference_trial.py`.
 - `figures/`: the figures in vector PDF format.
 
 ## Build the memo
@@ -28,7 +30,7 @@ The command writes `memo/main.pdf`. The repository does not keep this file.
 
 ## Make the figures again
 
-The figures 2 to 6 come from the committed tables in `results/sweeps/`. The scalp maps use the `colin27_1005` montage of MNE, which is part of the MNE package. The script downloads no data.
+The figures 2 to 8 come from the committed tables in `results/sweeps/` and `memo/tables/`. The scalp maps use the `colin27_1005` montage of MNE, which is part of the MNE package. The script downloads no data.
 
 Run this command from the repository root:
 
@@ -36,16 +38,28 @@ Run this command from the repository root:
 PYTHONPATH=. uv run python memo/make_figures.py
 ```
 
-The script writes the five PDF files to `memo/figures/`. The options `--results-directory` and `--output-directory` change the input and output directories.
+The script writes the seven PDF files to `memo/figures/`. The options `--results-directory` and `--output-directory` change the input and output directories.
 
 | Figure in the memo | File | Input tables |
 |---|---|---|
 | 1 | drawn in `main.typ` | none |
 | 2 | `mdm-directions.pdf` | `mdm_directions_summary.csv` |
-| 3 | `rank-two.pdf` | `mdm_rank_two_optimisation_trials.csv.gz`, `spdnet_rank_two_optimisation_trials.csv.gz` |
-| 4 | `margin-ceiling.pdf` | `mdm_minimum_margin_budget_summary.csv`, `mdm_margin_limit_summary.csv`, `mdm_margin_limit_centres.csv` |
-| 5 | `scalp-maps.pdf` | `*_electrode_maps_electrodes.csv` for the three data sets |
-| 6 | `montage-differences.pdf` | `control20_readings.csv` |
+| 3 | `components.pdf` | `mdm_minimal_rank_trials.csv.gz`, `spdnet_minimal_rank_trials.csv.gz` |
+| 4 | `reference-trial.pdf` | `memo/tables/reference_trial_components.csv`, `memo/tables/reference_trial_full_gradient.csv` |
+| 5 | `margin-ceiling.pdf` | `mdm_minimum_margin_budget_summary.csv`, `mdm_margin_limit_summary.csv`, `mdm_margin_limit_centres.csv` |
+| 6 | `scalp-maps.pdf` | `*_electrode_maps_electrodes.csv` for the three data sets |
+| 7 | `montage-differences.pdf` | `control20_readings.csv` |
+| 8 | `rank-two.pdf` | `mdm_rank_two_optimisation_trials.csv.gz`, `spdnet_rank_two_optimisation_trials.csv.gz` |
+
+## Compute the reference trial again
+
+The figure of the reference trial uses two tables in `memo/tables/`. This command computes them again:
+
+```sh
+PYTHONPATH=. uv run python memo/compute_reference_trial.py
+```
+
+The script downloads subject 1 of BNCI2014_001 with MOABB and trains the SPDNet on CPU (about 6 minutes on a small virtual machine). It stops if the eigenvalues or the flip distances differ from the committed tables of the sweeps.
 
 ## Fonts
 
@@ -53,4 +67,4 @@ The class `pai2r.cls` uses TeX Gyre Adventor for the PAI2R wordmark and the pape
 
 ## Sources of the numbers
 
-All numbers in the memo come from `RESULTS.md`, `results/sweeps/README.md` and the notebooks. The memo does not contain new computations.
+All numbers in the memo come from `RESULTS.md`, `results/sweeps/README.md` and the notebooks. The figure of the reference trial comes from `memo/tables/`.
