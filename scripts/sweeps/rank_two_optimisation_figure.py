@@ -23,6 +23,7 @@ import numpy as np
 import pandas as pd
 
 from scripts.sweeps.rank_two_optimisation_summary import distance_column
+from scripts.sweeps.summary_statistics import failure_aware_ratio
 from utilities.reporting import quantile
 
 REPOSITORY = Path(__file__).resolve().parents[2]
@@ -45,8 +46,6 @@ QUANTILES = (0.05, 0.25, 0.5, 0.75, 0.95)
 
 def ratios(trials: pd.DataFrame, column: str, success: str | None) -> np.ndarray:
     """Distance divided by the optimised rank-one distance, ``inf`` when the distance is a failure."""
-    from scripts.sweeps.merge_results import failure_aware_ratio
-
     distance = distance_column(trials, column, success)
     rank_one = distance_column(trials, "rank_one_optimised_distance")
     return failure_aware_ratio(distance, rank_one).to_numpy(dtype=float)

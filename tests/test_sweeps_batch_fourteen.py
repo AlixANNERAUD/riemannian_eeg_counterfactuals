@@ -10,6 +10,7 @@ import pandas as pd
 
 from scripts.sweeps import common, control_montage, datasets, merge_results, tasks
 from scripts.sweeps import control20_summary as summary
+from scripts.sweeps.summary_statistics import summarise_cross_validation
 from tests.test_sweeps import cached_copy, shifted_subjects
 from tests.test_sweeps_batch_eleven import causal_rows
 from tests.test_sweeps_batch_thirteen import cross_validation_folds, scratch_directory
@@ -301,10 +302,11 @@ class FigureTests(unittest.TestCase):
     def test_the_four_figures_are_written(self):
         from scripts.sweeps import control20_figures
         from scripts.sweeps import replication_electrode_maps as replication
-        from scripts.sweeps.merge_results import summarise_cross_validation
+        from scripts.sweeps import sensorimotor20_summary as sensorimotor
 
         loaded, tables = montage_setup()
-        trials_by_label = summary.electrode_map_trials(loaded)
+        trials_by_label = sensorimotor.electrode_map_trials(loaded, summary.ELECTRODE_MAP_JOBS,
+                                                            summary.LEE_CONTROL)
         rank_one = replication.rank_one_subject_table(trials_by_label)
         lee_labels = ("Lee2019_MI", "Lee2019_MI-sensorimotor20")
         earlier_rank_one = rank_one[rank_one["dataset"].isin(lee_labels)]

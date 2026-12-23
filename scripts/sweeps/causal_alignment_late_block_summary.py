@@ -38,13 +38,12 @@ keep the late block rows and the rows that they are compared with.
 
 from __future__ import annotations
 
-import numpy as np
 import pandas as pd
-from scipy import stats
 
 from scripts.sweeps import causal_alignment_summary as base
 from scripts.sweeps import causal_alignment_window_summary as window_summary
 from scripts.sweeps.causal_alignment import ALIGNED_MODELS, late_block_alignments
+from scripts.sweeps.summary_statistics import add_holm, paired_test
 
 LATE_BLOCK = late_block_alignments()[0].name
 FIRST_BLOCK = "block_40"
@@ -73,39 +72,6 @@ CHANGE_ALIGNMENTS = (FIRST_BLOCK, LATE_BLOCK, WINDOW, INCREMENTAL)
 # Fixed blocks whose difference with the window is followed from one half to the other.
 GAP_ALIGNMENTS = (FIRST_BLOCK, LATE_BLOCK)
 EARLIER_BATCHES = (("batch_seven", 7), ("batch_nine", 9))
-
-
-def holm_adjust(p_values) -> np.ndarray:
-    """P-values with the Holm step-down correction. A NaN stays NaN and does not count."""
-    values = np.asarray(p_values, dtype=float)
-    adjusted = np.full(len(values), np.nan)
-    finite = np.flatnonzero(~np.isnan(values))
-    order = finite[np.argsort(values[finite], kind="stable")]
-    running = 0.0
-    for rank, position in enumerate(order):
-        running = max(running, (len(order) - rank) * values[position])
-        adjusted[position] = min(1.0, running)
-    return adjusted
-
-
-def paired_test(first: pd.Series, second: pd.Series) -> dict:
-    """Paired difference of two series indexed by subject, with the two-sided p-value of the t test."""
-    result = window_summary.paired_difference(first, second)
-    statistic = result["t_statistic"]
-    if np.isnan(statistic):
-        result["p_value"] = np.nan
-    else:
-        result["p_value"] = float(2 * stats.t.sf(abs(statistic), result["subjects"] - 1))
-    return result
-
-
-def add_holm(table: pd.DataFrame, group_columns) -> pd.DataFrame:
-    """Add ``p_value_holm``, computed inside each group of ``group_columns``."""
-    table = table.copy()
-    table["p_value_holm"] = np.nan
-    for _, group in table.groupby(group_columns, sort=False):
-        table.loc[group.index, "p_value_holm"] = holm_adjust(group["p_value"].to_numpy())
-    return table
 
 
 def subject_means(runs: pd.DataFrame, model: str, column: str) -> dict[str, pd.Series]:

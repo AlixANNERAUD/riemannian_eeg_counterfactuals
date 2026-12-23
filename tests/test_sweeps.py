@@ -12,6 +12,8 @@ import numpy as np
 import pandas as pd
 
 from scripts.sweeps import merge_results, tasks
+from scripts.sweeps.summary_statistics import (both_success_ratio, failure_aware_ratio,
+                                               summarise_cross_validation, with_scopes)
 
 
 class TaskGridTests(unittest.TestCase):
@@ -140,7 +142,7 @@ class MdmSummaryTests(unittest.TestCase):
 
     def test_scopes_contain_all_and_each_subject(self):
         trials = pd.concat([mdm_trials(), mdm_trials().assign(subject=2)], ignore_index=True)
-        table = merge_results.with_scopes(trials, merge_results.summarise_mdm_directions)
+        table = with_scopes(trials, merge_results.summarise_mdm_directions)
         self.assertEqual(sorted(table["scope"].unique()), ["1", "2", "all"])
 
 
@@ -154,7 +156,7 @@ class CrossValidationSummaryTests(unittest.TestCase):
                          "mdm_accuracy": mdm})
             rows.append({"subject": 1, "fold": fold, "network_seed": 1, "spdnet_accuracy": mdm,
                          "mdm_accuracy": mdm})
-        table = merge_results.summarise_cross_validation(pd.DataFrame(rows)).set_index("subject")
+        table = summarise_cross_validation(pd.DataFrame(rows)).set_index("subject")
         self.assertAlmostEqual(table.loc[1, "mdm_accuracy"], 0.80)
         self.assertAlmostEqual(table.loc[1, "spdnet_accuracy_mean"], 0.80)
         self.assertAlmostEqual(table.loc[1, "spdnet_accuracy_seed_42"], 0.85)
@@ -215,7 +217,7 @@ class FailureAwareRatioTests(unittest.TestCase):
     def test_failures_stay_infinite_with_a_missing_denominator(self):
         distance = pd.Series([1.0, np.inf, np.inf, 2.0])
         denominator = pd.Series([2.0, 4.0, np.nan, np.nan])
-        ratio = merge_results.failure_aware_ratio(distance, denominator)
+        ratio = failure_aware_ratio(distance, denominator)
         self.assertEqual(ratio[0], 0.5)
         self.assertTrue(np.isinf(ratio[1]))
         self.assertTrue(np.isinf(ratio[2]))
@@ -224,7 +226,7 @@ class FailureAwareRatioTests(unittest.TestCase):
     def test_both_success_ratio_drops_failures_of_either_side(self):
         distance = pd.Series([1.0, np.inf, 3.0, np.inf])
         reference = pd.Series([2.0, 4.0, np.inf, np.inf])
-        ratio = merge_results.both_success_ratio(distance, reference)
+        ratio = both_success_ratio(distance, reference)
         self.assertEqual(list(ratio), [0.5])
 
 
@@ -389,9 +391,10 @@ class RecentredSummaryTests(unittest.TestCase):
     def test_raw_rows_are_compared_with_job_four(self):
         rows = self.rows()
         batch_one = rows[rows["variant"] == "raw_all"].drop(columns="variant").copy()
-        self.assertEqual(merge_results.compare_with_batch_one(rows, batch_one), 0.0)
+        repeats = {"raw_all": None}
+        self.assertEqual(merge_results.largest_repeat_difference(rows, batch_one, repeats), 0.0)
         batch_one["mdm_accuracy"] += 0.01
-        self.assertAlmostEqual(merge_results.compare_with_batch_one(rows, batch_one), 0.01)
+        self.assertAlmostEqual(merge_results.largest_repeat_difference(rows, batch_one, repeats), 0.01)
 
 
 class RankTwoHelperTests(unittest.TestCase):

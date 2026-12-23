@@ -279,9 +279,6 @@ class LeeSummaryTests(unittest.TestCase):
         p_value = lee2019_mi_summary.non_inferiority_p_value(result, 0.01)
         expected = stats.t.sf(2.5, 9)
         self.assertAlmostEqual(p_value, expected)
-        two_sided = lee2019_mi_summary.two_sided_p_value(result)
-        expected_two_sided = 2 * stats.t.sf(2.5, 9)
-        self.assertAlmostEqual(two_sided, expected_two_sided)
         constant = {"difference": 0.0, "standard_error": 0.0, "subjects": 10, "t_statistic": np.nan}
         self.assertTrue(np.isnan(lee2019_mi_summary.non_inferiority_p_value(constant, 0.01)))
 

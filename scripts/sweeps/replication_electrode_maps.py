@@ -54,10 +54,11 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-from scipy import stats
 
 from scripts.sweeps import datasets, electrode_map_summary
-from scripts.sweeps.causal_alignment_late_block_summary import holm_adjust, paired_test
+from scripts.sweeps.summary_statistics import (add_holm, failure_aware_ratio, mean_interval, paired_test,
+                                               quantiles, require_ok_status)
+from utilities.reporting import quantile
 
 MODELS = ("mdm", "spdnet")
 DATASET_JOBS = {
@@ -93,7 +94,6 @@ COMPARISONS = (
     ("c3_c4_energy_share", "pattern", "filter", PATTERN_FAMILY),
     ("right_minus_left_central_energy_share", "pattern", "none", LATERALITY_FAMILY),
 )
-CONFIDENCE = 0.95
 
 
 def rank_one_rows(trials: pd.DataFrame) -> pd.DataFrame:
@@ -189,17 +189,11 @@ def comparison_table(subjects: pd.DataFrame, dataset_names=None) -> pd.DataFrame
     table = pd.DataFrame(rows)
     if table.empty:
         return table
-    table["p_value_holm"] = np.nan
-    for _, group in table.groupby(["dataset", "holm_family"], sort=False):
-        adjusted = holm_adjust(group["p_value"].to_numpy())
-        table.loc[group.index, "p_value_holm"] = adjusted
-    return table
+    return add_holm(table, ["dataset", "holm_family"])
 
 
 def rank_one_trials(trials: pd.DataFrame, model: str) -> pd.DataFrame:
     """One row per trial: success and distances of each direction, and the ratios of the module docstring."""
-    from scripts.sweeps.merge_results import failure_aware_ratio
-
     keys = TRIAL_KEYS[model]
     wide = trials.pivot(index=keys, columns="direction", values=["success", "distance", "budget"])
     table = pd.DataFrame(index=wide.index)
@@ -239,8 +233,6 @@ def ratio_columns(model: str) -> list[str]:
 
 def rank_one_subject_table(trials_by_dataset: dict) -> pd.DataFrame:
     """One row per dataset, model and subject: flips and median distance ratios."""
-    from scripts.sweeps.merge_results import quantile
-
     rows = []
     for (dataset, model), trials in trials_by_dataset.items():
         per_trial = rank_one_trials(trials, model)
@@ -258,21 +250,8 @@ def rank_one_subject_table(trials_by_dataset: dict) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def mean_interval(values: pd.Series) -> dict:
-    """Mean over the subjects, standard error and 95 % Student interval."""
-    count = len(values)
-    mean = float(values.mean())
-    standard_error = float(values.std() / np.sqrt(count))
-    factor = float(stats.t.ppf(0.5 + CONFIDENCE / 2, count - 1))
-    margin = factor * standard_error
-    return {"subjects": count, "subject_mean": mean, "standard_error": standard_error,
-            "lower_95": mean - margin, "upper_95": mean + margin}
-
-
 def rank_one_summary(trials_by_dataset: dict, subjects: pd.DataFrame) -> pd.DataFrame:
     """One row per dataset and model: pooled flips and ratios, and the subject mean of the flip share."""
-    from scripts.sweeps.merge_results import quantiles
-
     rows = []
     for (dataset, model), trials in trials_by_dataset.items():
         per_trial = rank_one_trials(trials, model)
@@ -292,8 +271,8 @@ def rank_one_summary(trials_by_dataset: dict, subjects: pd.DataFrame) -> pd.Data
     return pd.DataFrame(rows)
 
 
-def compact_trials(trials: pd.DataFrame) -> pd.DataFrame:
-    """Trial rows without the columns per electrode and per coordinate, with the region shares added."""
+def drop_vector_columns(trials: pd.DataFrame) -> pd.DataFrame:
+    """Trial rows without the columns per electrode and per whitened coordinate."""
     names = electrode_map_summary.electrode_names(trials)
     coordinates = electrode_map_summary.axis_names(trials)
     removed = []
@@ -301,8 +280,13 @@ def compact_trials(trials: pd.DataFrame) -> pd.DataFrame:
         removed += [f"{prefix}_{name}" for name in names]
     for prefix in AXIS_PREFIXES:
         removed += [f"{prefix}_{label}" for label in coordinates]
-    compact = trials.drop(columns=removed)
-    names = np.asarray(names)
+    return trials.drop(columns=removed)
+
+
+def compact_trials(trials: pd.DataFrame) -> pd.DataFrame:
+    """`drop_vector_columns`, with the region shares added."""
+    compact = drop_vector_columns(trials)
+    names = np.asarray(electrode_map_summary.electrode_names(trials))
     for source, prefix in SOURCES.items():
         vectors = electrode_map_summary.electrode_matrix(trials, prefix, names)
         energy = vectors ** 2
@@ -320,8 +304,6 @@ def dataset_tables(dataset: str, model: str, trials: pd.DataFrame,
 
     ``job`` names the job of the rows in the error messages (default: the job of `DATASET_JOBS`).
     """
-    from scripts.sweeps.merge_results import require_ok_status
-
     prefix = datasets.settings(dataset).file_prefix
     if job is None:
         job = DATASET_JOBS[dataset][model]

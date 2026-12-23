@@ -43,11 +43,11 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from scripts.sweeps import datasets
 from scripts.sweeps import electrode_map_summary
-from scripts.sweeps import lee2019_mi_summary
 from scripts.sweeps import replication_electrode_maps as replication
 from scripts.sweeps import sensorimotor20_summary as sensorimotor
-from scripts.sweeps.causal_alignment_late_block_summary import add_holm, paired_test
+from scripts.sweeps.summary_statistics import add_holm, paired_test, require_ok_status
 
 LEE = "Lee2019_MI"
 CHO = "Cho2017"
@@ -144,57 +144,15 @@ NOT_SHOWN = "not_shown"
 NO_SENSORIMOTOR_EFFECT = "no_sensorimotor_effect"
 
 
-def compact_trials(trials: pd.DataFrame) -> pd.DataFrame:
-    """Trial rows without the columns per electrode and per whitened coordinate."""
-    names = electrode_map_summary.electrode_names(trials)
-    coordinates = electrode_map_summary.axis_names(trials)
-    removed = []
-    for prefix in replication.ELECTRODE_PREFIXES:
-        removed += [f"{prefix}_{name}" for name in names]
-    for prefix in replication.AXIS_PREFIXES:
-        removed += [f"{prefix}_{label}" for label in coordinates]
-    return trials.drop(columns=removed)
-
-
 def electrode_map_tables(dataset: str, model: str, trials: pd.DataFrame, job: str) -> dict[str, pd.DataFrame]:
     """Direction summary and compact trial table of one control dataset and model."""
-    from scripts.sweeps import datasets
-    from scripts.sweeps.merge_results import require_ok_status
-
     prefix = datasets.settings(dataset).file_prefix
     require_ok_status(trials, job)
     summary = electrode_map_summary.summarise_directions(trials, model)
     return {
-        f"{prefix}_{model}_electrode_maps_trials.csv.gz": compact_trials(trials),
+        f"{prefix}_{model}_electrode_maps_trials.csv.gz": replication.drop_vector_columns(trials),
         f"{prefix}_{model}_electrode_maps_summary.csv": summary,
     }
-
-
-def electrode_map_trials(loaded: dict) -> dict:
-    """Trial rows of the electrode map jobs by (dataset label, model), every montage.
-
-    When the Lee2019_MI control dataset keeps more subjects than batch 11,
-    the rows of the subjects of batch 11 also get the label
-    ``<dataset>-batch-11-subjects``.
-    """
-    from scripts.sweeps import datasets
-
-    batch_11_subjects = datasets.settings(LEE).subjects
-    trials_by_label = {}
-    for dataset, jobs in ELECTRODE_MAP_JOBS.items():
-        for model in MODELS:
-            trials = loaded.get(jobs[model])
-            if trials is None:
-                continue
-            trials_by_label[(dataset, model)] = trials
-            if dataset != LEE_CONTROL:
-                continue
-            subjects = set(trials["subject"].unique())
-            if subjects == set(batch_11_subjects):
-                continue
-            label = f"{dataset}{BATCH_11_SUFFIX}"
-            trials_by_label[(label, model)] = sensorimotor.batch_11_trials(trials, batch_11_subjects)
-    return trials_by_label
 
 
 def montage_measures(cross_validation: dict, causal_runs: dict, rank_one: pd.DataFrame) -> dict:
@@ -211,8 +169,6 @@ def montage_measures(cross_validation: dict, causal_runs: dict, rank_one: pd.Dat
 
 def common_subjects(dataset: str, measure: str, montages: dict) -> pd.Index:
     """Subjects that have ``measure`` for every montage that has it (and of batch 11 for Lee2019_MI)."""
-    from scripts.sweeps import datasets
-
     common = None
     for values in montages.values():
         if measure not in values:
@@ -346,35 +302,15 @@ def readings_table(comparisons: pd.DataFrame) -> pd.DataFrame:
 
 def merge_control20(loaded: dict) -> dict[str, pd.DataFrame]:
     """All the tables of batch 14 from the loaded jobs (no table when no job of batch 14 has results)."""
-    from scripts.sweeps.merge_results import summarise_cross_validation
-
     new_jobs = [CROSS_VALIDATION_JOBS[dataset] for dataset in NEW_CROSS_VALIDATION]
     new_jobs += [CAUSAL_ALIGNMENT_JOBS[dataset] for dataset in NEW_CAUSAL_ALIGNMENT]
     for dataset in NEW_ELECTRODE_MAPS:
         new_jobs += list(ELECTRODE_MAP_JOBS[dataset].values())
     if all(loaded.get(job) is None for job in new_jobs):
         return {}
-    tables = {}
-    cross_validation = {}
-    for dataset, job in CROSS_VALIDATION_JOBS.items():
-        folds = loaded.get(job)
-        if folds is None:
-            continue
-        cross_validation[dataset] = summarise_cross_validation(folds)
-        if dataset in NEW_CROSS_VALIDATION:
-            tables.update(sensorimotor.cross_validation_tables(dataset, folds))
-    causal_runs = {}
-    for dataset, job in CAUSAL_ALIGNMENT_JOBS.items():
-        rows = loaded.get(job)
-        if rows is None:
-            continue
-        if dataset in NEW_CAUSAL_ALIGNMENT:
-            dataset_tables, runs = sensorimotor.causal_alignment_tables(dataset, rows)
-            tables.update(dataset_tables)
-        else:
-            _, runs = lee2019_mi_summary.causal_runs(rows)
-        causal_runs[dataset] = runs
-    trials_by_label = electrode_map_trials(loaded)
+    tables, cross_validation, causal_runs = sensorimotor.subject_results(
+        loaded, CROSS_VALIDATION_JOBS, NEW_CROSS_VALIDATION, CAUSAL_ALIGNMENT_JOBS, NEW_CAUSAL_ALIGNMENT)
+    trials_by_label = sensorimotor.electrode_map_trials(loaded, ELECTRODE_MAP_JOBS, LEE_CONTROL)
     for (label, model), trials in trials_by_label.items():
         if label in NEW_ELECTRODE_MAPS:
             job = ELECTRODE_MAP_JOBS[label][model]

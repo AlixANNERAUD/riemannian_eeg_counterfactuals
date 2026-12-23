@@ -27,6 +27,10 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from scripts.sweeps.summary_statistics import (both_success_ratio, bootstrap_interval, quantiles,
+                                               require_ok_status, with_scopes)
+from utilities.reporting import quantile
+
 METHODS = ("gradient", "magnitude", "contribution")
 LIMITS = ("1x", "3x")
 CHECKED = tuple(f"{method}_kmin_{limit}" for method in METHODS for limit in LIMITS) + ("ascent",)
@@ -52,8 +56,6 @@ def rank_distances(trials: pd.DataFrame, method: str) -> pd.DataFrame:
 
 def rank_distribution(ranks: pd.Series, prefix: str) -> dict:
     """Median, quartiles and shares of a smallest-rank column (NaN = no rank, counted as infinite)."""
-    from scripts.sweeps.merge_results import quantiles
-
     values = ranks.astype(float).fillna(np.inf)
     row = {f"{prefix}_trials": len(values), **quantiles(values, prefix)}
     for label, low, high in RANK_CLASSES:
@@ -64,8 +66,6 @@ def rank_distribution(ranks: pd.Series, prefix: str) -> dict:
 
 def summarise_method(group: pd.DataFrame, method: str) -> dict:
     """Smallest ranks and distance ratios of one method."""
-    from scripts.sweeps.merge_results import both_success_ratio, quantile
-
     distances = rank_distances(group, method)
     full = distances.iloc[:, -1]
     budget = group["budget"].astype(float)
@@ -87,8 +87,6 @@ def summarise_method(group: pd.DataFrame, method: str) -> dict:
 
 def summarise_ascent(group: pd.DataFrame) -> dict:
     """The iterative counterfactual: distance, cost of the rank-one constraint, step-size check."""
-    from scripts.sweeps.merge_results import both_success_ratio, quantile, quantiles
-
     budget = group["budget"].astype(float)
     ascent = group["ascent_distance"].astype(float).where(group["ascent_success"].astype(bool)).fillna(np.inf)
     fine = group["ascent_fine_distance"].astype(float).where(group["ascent_fine_success"].astype(bool)).fillna(np.inf)
@@ -278,8 +276,6 @@ def _mean_rank_within_ten(group, method):
 
 
 def _median_log_cost(group, _method):
-    from scripts.sweeps.merge_results import both_success_ratio
-
     gradient = rank_distances(group, "gradient")
     ascent = group["ascent_distance"].astype(float).where(group["ascent_success"].astype(bool)).fillna(np.inf)
     return float(np.median(np.log(both_success_ratio(gradient.iloc[:, 0], ascent))))
@@ -300,8 +296,6 @@ def subject_comparisons(trials: pd.DataFrame) -> pd.DataFrame:
     seeds pooled). The trials of the network seeds of one split are the same
     test trials, so the subject is the unit of the interval.
     """
-    from scripts.sweeps.subject_comparison import bootstrap_interval
-
     rows = []
     for kappa, group in trials.groupby("minimum_margin"):
         for label, statistic, method_a, method_b in COMPARISONS:
@@ -331,8 +325,6 @@ def subject_comparisons(trials: pd.DataFrame) -> pd.DataFrame:
 
 def merge_minimal_rank(model: str, trials: pd.DataFrame, earlier: dict) -> dict[str, pd.DataFrame]:
     """All the tables of one model. ``earlier`` maps the earlier jobs to their rows (or None)."""
-    from scripts.sweeps.merge_results import require_ok_status, with_scopes
-
     job = f"{model}-minimal-rank"
     require_ok_status(trials, job)
     trials = trials.sort_values(TASK_KEYS[model] + ["trial_index"], kind="stable").reset_index(drop=True)

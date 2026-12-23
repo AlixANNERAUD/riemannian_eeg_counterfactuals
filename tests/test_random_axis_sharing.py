@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 
 from scripts.sweeps import random_axis_sharing
-from scripts.sweeps.causal_alignment_late_block_summary import paired_test
+from scripts.sweeps.summary_statistics import paired_test
 
 
 def synthetic_trials(seed: int, axis_scale: float, subjects=20, axes=15) -> pd.DataFrame:

@@ -24,12 +24,11 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 
+from scripts.sweeps.summary_statistics import bootstrap_interval
+
 MODELS = ("spdnet", "mdm")
-BOOTSTRAP_RESAMPLES = 10000
-BOOTSTRAP_SEED = 0
 
 
 def combine_runs(procrustes: pd.DataFrame, control: pd.DataFrame, riemann: pd.DataFrame | None = None) -> pd.DataFrame:
@@ -56,16 +55,6 @@ def subject_accuracy(runs: pd.DataFrame, model: str, variant: str) -> pd.Series:
     if selected.empty:
         raise ValueError(f"no row for the variant {variant!r}")
     return selected.groupby("test_subject")[f"{model}_balanced_accuracy"].mean()
-
-
-def bootstrap_interval(differences, resamples: int = BOOTSTRAP_RESAMPLES, seed: int = BOOTSTRAP_SEED,
-                       level: float = 0.95) -> tuple[float, float]:
-    """Percentile interval of the mean of ``differences``, resampled with replacement."""
-    values = np.asarray(differences, dtype=float)
-    rng = np.random.default_rng(seed)
-    means = values[rng.integers(0, len(values), size=(resamples, len(values)))].mean(axis=1)
-    tail = (1 - level) / 2
-    return float(np.quantile(means, tail)), float(np.quantile(means, 1 - tail))
 
 
 def compare(runs: pd.DataFrame, model: str, variant_a: str, variant_b: str, excluded_subject: int = 7) -> dict:

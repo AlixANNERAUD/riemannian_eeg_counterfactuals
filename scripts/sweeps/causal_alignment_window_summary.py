@@ -25,10 +25,10 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-from scipy import stats
 
 from scripts.sweeps import causal_alignment_summary as base
 from scripts.sweeps.causal_alignment import ALIGNED_MODELS, WINDOW_SIZES
+from scripts.sweeps.summary_statistics import paired_difference
 
 WINDOW_ALIGNMENTS = tuple(f"window_{size}" for size in WINDOW_SIZES)
 REFERENCE_ALIGNMENTS = ("block_40", "incremental_identity", "forgetting_0.05_identity",
@@ -37,7 +37,6 @@ KEPT_ALIGNMENTS = WINDOW_ALIGNMENTS + REFERENCE_ALIGNMENTS
 WINDOW_ALIGNMENT_COLUMNS = base.ALIGNMENT_COLUMNS + ["window_size"]
 WINDOW_TRIAL_COLUMNS = base.trial_columns(WINDOW_ALIGNMENT_COLUMNS)
 COMPARISON_START = 40
-CONFIDENCE = 0.95
 # (alignment, reference): the difference is alignment - reference.
 COMPARISON_PAIRS = (
     [(window, "block_40") for window in WINDOW_ALIGNMENTS]
@@ -48,25 +47,6 @@ COMPARISON_PAIRS = (
 )
 EARLIER_COLUMNS = ["label", "spdnet_prediction", "mdm_prediction", "stretch_power",
                    "mean_distance_to_session_mean"]
-
-
-def paired_difference(first: pd.Series, second: pd.Series) -> dict:
-    """Paired difference of two series indexed by subject: mean, standard error, t statistic, interval."""
-    difference = (first - second.reindex(first.index)).dropna()
-    count = len(difference)
-    mean = float(difference.mean())
-    standard_error = float(difference.std() / np.sqrt(count))
-    quantile = float(stats.t.ppf(0.5 + CONFIDENCE / 2, count - 1))
-    return {
-        "subjects": count,
-        "difference": mean,
-        "standard_error": standard_error,
-        "t_statistic": mean / standard_error if standard_error > 0 else np.nan,
-        "lower_95": mean - quantile * standard_error,
-        "upper_95": mean + quantile * standard_error,
-        "subjects_above": int((difference > 0).sum()),
-        "subjects_below": int((difference < 0).sum()),
-    }
 
 
 def comparison_table(runs: pd.DataFrame) -> pd.DataFrame:

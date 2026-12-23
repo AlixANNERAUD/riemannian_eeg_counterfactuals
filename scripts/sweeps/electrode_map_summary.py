@@ -44,6 +44,9 @@ import itertools
 import numpy as np
 import pandas as pd
 
+from scripts.sweeps.summary_statistics import quantiles, require_ok_status, spearman
+from utilities.reporting import quantile
+
 # Motor areas of the hands and their neighbours on the 22 electrodes of BNCI2014_001.
 LEFT_CENTRAL = ("C3", "FC3", "C1", "C5", "CP3")
 RIGHT_CENTRAL = ("C4", "FC4", "C2", "C6", "CP4")
@@ -100,9 +103,6 @@ def region_share(energy: np.ndarray, names, region) -> float:
 
 def summarise_directions(trials: pd.DataFrame, model: str) -> pd.DataFrame:
     """One row per scope, target class and direction: flips, diagonal share, Spearman correlations, checks."""
-    from scripts.sweeps.electrode_map_rows import spearman
-    from scripts.sweeps.merge_results import quantile, quantiles
-
     names = electrode_names(trials)
     rows = []
     for scope, target, group in groups(trials):
@@ -270,8 +270,6 @@ def trial_seed_cosines(rank_one: pd.DataFrame, prefix: str, names) -> pd.DataFra
 
 def summarise_agreement(trials: pd.DataFrame, model: str) -> pd.DataFrame:
     """Agreement of the leading patterns between splits, network seeds and subjects."""
-    from scripts.sweeps.merge_results import quantiles
-
     names = electrode_names(trials)
     rank_one = trials[(trials["direction"] == "gradient_rank1") & trials["success"].astype(bool)]
     keys = TASK_KEYS[model]
@@ -349,8 +347,6 @@ def compare_with_earlier(trials: pd.DataFrame, earlier: pd.DataFrame | None, mod
 
 def merge_electrode_maps(model: str, trials: pd.DataFrame, earlier: dict) -> dict[str, pd.DataFrame]:
     """All merged tables of one electrode-map job."""
-    from scripts.sweeps.merge_results import require_ok_status
-
     require_ok_status(trials, f"{model}-electrode-maps")
     agreement = compare_with_earlier(trials, earlier.get(EARLIER_JOBS[model]), model)
     if not agreement.empty:

@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 
 from scripts.sweeps import merge_results, tasks
+from scripts.sweeps.summary_statistics import with_scopes
 from tests.test_sweeps import shifted_subjects
 from tests.test_sweeps_batch_three import fake_train_and_predict
 
@@ -274,7 +275,7 @@ class SpdnetMarginLimitTests(unittest.TestCase):
                                    rtol=1e-2, atol=1e-3)
 
     def test_summary(self):
-        summary = merge_results.with_scopes(self.rows.assign(subject=1, split_seed=0, network_seed=0),
+        summary = with_scopes(self.rows.assign(subject=1, split_seed=0, network_seed=0),
                                             merge_results.summarise_spdnet_limit)
         overall = summary[summary["scope"] == "all"].set_index("direction")
         self.assertEqual(overall.loc["first_axis", "trials"], len(self.rows))

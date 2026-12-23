@@ -6,7 +6,7 @@ sessions mixed, 5 network seeds. Tables:
 
 - ``lee2019_mi_spdnet_cross_validation_folds.csv``: the task rows;
 - ``lee2019_mi_spdnet_cross_validation_subjects.csv``: one row per subject
-  (`merge_results.summarise_cross_validation`);
+  (`summary_statistics.summarise_cross_validation`);
 - ``lee2019_mi_spdnet_cross_validation_summary.csv``: the distribution over
   the subjects of the MDM accuracy and of the SPDNet accuracy (mean of the
   seeds), and the paired difference SPDNet - MDM over the subjects.
@@ -30,10 +30,10 @@ a subject, then over the subjects. Tables:
   the mean of the subject differences, its standard error (standard
   deviation with ``ddof=1`` divided by the square root of the number of
   subjects), the t statistic and the 95 % Student interval with n - 1
-  degrees of freedom (`causal_alignment_window_summary.paired_difference`).
+  degrees of freedom (`summary_statistics.paired_difference`).
   It also gives the two-sided p-value of the paired t test, with a Holm
   correction inside each dataset and ``holm_family``
-  (`causal_alignment_late_block_summary.holm_adjust`). The family
+  (`summary_statistics.holm_adjust`). The family
   ``causal_minus_offline`` holds the 6 comparisons of the question of batch
   11 (incremental minus offline alignment, 3 models x 2 classifiers). For
   this family only, the table also gives a non-inferiority test with the
@@ -53,8 +53,8 @@ from scipy import stats
 
 from scripts.sweeps import causal_alignment_summary as base
 from scripts.sweeps import datasets
-from scripts.sweeps.causal_alignment_late_block_summary import holm_adjust
-from scripts.sweeps.causal_alignment_window_summary import paired_difference
+from scripts.sweeps.summary_statistics import (FLOAT_FORMAT, add_holm, paired_difference, paired_test,
+                                               summarise_cross_validation)
 
 CROSS_VALIDATION_JOB = "lee2019-mi-spdnet-cross-validation"
 CAUSAL_ALIGNMENT_JOB = "lee2019-mi-causal-alignment"
@@ -108,14 +108,13 @@ def cross_validation_summary(subjects: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def merge_cross_validation(folds: pd.DataFrame) -> dict[str, pd.DataFrame]:
-    from scripts.sweeps.merge_results import summarise_cross_validation
-
+def merge_cross_validation(folds: pd.DataFrame, prefix: str = "lee2019_mi") -> dict[str, pd.DataFrame]:
+    """The three cross-validation tables of one dataset."""
     subjects = summarise_cross_validation(folds)
     return {
-        "lee2019_mi_spdnet_cross_validation_folds.csv": folds,
-        "lee2019_mi_spdnet_cross_validation_subjects.csv": subjects,
-        "lee2019_mi_spdnet_cross_validation_summary.csv": cross_validation_summary(subjects),
+        f"{prefix}_spdnet_cross_validation_folds.csv": folds,
+        f"{prefix}_spdnet_cross_validation_subjects.csv": subjects,
+        f"{prefix}_spdnet_cross_validation_summary.csv": cross_validation_summary(subjects),
     }
 
 
@@ -135,15 +134,6 @@ def subject_means(runs: pd.DataFrame, model: str, alignment: str, column: str) -
     return groups.mean()
 
 
-def two_sided_p_value(result: dict) -> float:
-    """Two-sided p-value of the paired t test of a `paired_difference` result."""
-    statistic = result["t_statistic"]
-    if np.isnan(statistic):
-        return np.nan
-    degrees_of_freedom = result["subjects"] - 1
-    return float(2 * stats.t.sf(abs(statistic), degrees_of_freedom))
-
-
 def non_inferiority_p_value(result: dict, margin: float) -> float:
     """One-sided p-value of the null hypothesis "mean difference at most -margin"."""
     standard_error = result["standard_error"]
@@ -152,18 +142,6 @@ def non_inferiority_p_value(result: dict, margin: float) -> float:
     statistic = (result["difference"] + margin) / standard_error
     degrees_of_freedom = result["subjects"] - 1
     return float(stats.t.sf(statistic, degrees_of_freedom))
-
-
-def add_tests(table: pd.DataFrame) -> pd.DataFrame:
-    """Add the Holm corrections of the p-values of `comparison_table`, inside each family."""
-    table = table.copy()
-    table["p_value_holm"] = np.nan
-    table["non_inferiority_p_value_holm"] = np.nan
-    for _, group in table.groupby("holm_family", sort=False):
-        table.loc[group.index, "p_value_holm"] = holm_adjust(group["p_value"].to_numpy())
-        p_values = group["non_inferiority_p_value"].to_numpy()
-        table.loc[group.index, "non_inferiority_p_value_holm"] = holm_adjust(p_values)
-    return table
 
 
 def comparison_table(runs: pd.DataFrame, dataset: str) -> pd.DataFrame:
@@ -185,16 +163,16 @@ def comparison_table(runs: pd.DataFrame, dataset: str) -> pd.DataFrame:
                    "holm_family": family, "first_evaluated_trial": COMPARISON_START,
                    "balanced_accuracy": float(first.mean()),
                    "reference_balanced_accuracy": float(second.mean())}
-            result = paired_difference(first, second)
+            result = paired_test(first, second)
             row.update(result)
-            row["p_value"] = two_sided_p_value(result)
             row["non_inferiority_margin"] = np.nan
             row["non_inferiority_p_value"] = np.nan
             if family == PRIMARY_FAMILY:
                 row["non_inferiority_margin"] = NON_INFERIORITY_MARGIN
                 row["non_inferiority_p_value"] = non_inferiority_p_value(result, NON_INFERIORITY_MARGIN)
             rows.append(row)
-    return add_tests(pd.DataFrame(rows))
+    table = add_holm(pd.DataFrame(rows), "holm_family")
+    return add_holm(table, "holm_family", "non_inferiority_p_value")
 
 
 def causal_runs(rows: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -207,20 +185,32 @@ def causal_runs(rows: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     return trials, runs
 
 
-def merge_causal_alignment(rows: pd.DataFrame, bnci_rows: pd.DataFrame | None) -> dict[str, pd.DataFrame]:
+def causal_alignment_tables(dataset: str, rows: pd.DataFrame) -> tuple[dict[str, pd.DataFrame], pd.DataFrame]:
+    """The causal alignment tables of ``dataset``, and the run scores."""
+    prefix = datasets.settings(dataset).file_prefix
     trials, runs = causal_runs(rows)
-    comparisons = [comparison_table(runs, "Lee2019_MI")]
+    kept_mask = trials["alignment"].isin(TRIAL_ALIGNMENTS)
+    kept_rows = trials[kept_mask]
+    kept_trials = kept_rows.reset_index(drop=True)
+    tables = {
+        f"{prefix}_causal_alignment_trials.csv.gz": kept_trials,
+        f"{prefix}_causal_alignment_runs.csv.gz": runs,
+        f"{prefix}_causal_alignment_summary.csv": base.summarise_runs(runs),
+        f"{prefix}_causal_alignment_trial_bins.csv": base.summarise_trial_bins(trials),
+        f"{prefix}_causal_alignment_comparisons.csv": comparison_table(runs, dataset),
+    }
+    return tables, runs
+
+
+def merge_causal_alignment(rows: pd.DataFrame, bnci_rows: pd.DataFrame | None) -> dict[str, pd.DataFrame]:
+    """The tables of Lee2019_MI, with the comparisons of BNCI2014_001 in the same comparison table."""
+    tables, _ = causal_alignment_tables("Lee2019_MI", rows)
     if bnci_rows is not None:
         _, bnci_runs = causal_runs(bnci_rows)
-        comparisons.append(comparison_table(bnci_runs, "BNCI2014_001"))
-    kept_trials = trials[trials["alignment"].isin(TRIAL_ALIGNMENTS)].reset_index(drop=True)
-    return {
-        "lee2019_mi_causal_alignment_trials.csv.gz": kept_trials,
-        "lee2019_mi_causal_alignment_runs.csv.gz": runs,
-        "lee2019_mi_causal_alignment_summary.csv": base.summarise_runs(runs),
-        "lee2019_mi_causal_alignment_trial_bins.csv": base.summarise_trial_bins(trials),
-        "lee2019_mi_causal_alignment_comparisons.csv": pd.concat(comparisons, ignore_index=True),
-    }
+        name = "lee2019_mi_causal_alignment_comparisons.csv"
+        comparisons = [tables[name], comparison_table(bnci_runs, "BNCI2014_001")]
+        tables[name] = pd.concat(comparisons, ignore_index=True)
+    return tables
 
 
 def trial_counts(data: dict) -> pd.DataFrame:
@@ -245,7 +235,6 @@ def main(arguments=None) -> None:
     import argparse
 
     from scripts.sweeps.common import load_covariances
-    from scripts.sweeps.merge_results import FLOAT_FORMAT
 
     parser = argparse.ArgumentParser(description="Trial counts of a covariance file")
     parser.add_argument("--covariances", required=True)

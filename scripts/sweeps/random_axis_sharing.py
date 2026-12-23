@@ -32,8 +32,8 @@ import pandas as pd
 from scipy import stats
 
 from scripts.sweeps import electrode_map_summary
-from scripts.sweeps.causal_alignment_late_block_summary import holm_adjust
-from scripts.sweeps.replication_electrode_maps import CONFIDENCE, REGIONS
+from scripts.sweeps.replication_electrode_maps import REGIONS
+from scripts.sweeps.summary_statistics import CONFIDENCE, holm_adjust
 
 COMPARISON_TABLES = ("replication_electrode_maps_comparisons.csv",
                      "sensorimotor20_electrode_maps_comparisons.csv")
