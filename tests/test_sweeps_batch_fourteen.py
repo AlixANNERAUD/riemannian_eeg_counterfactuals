@@ -11,31 +11,11 @@ import pandas as pd
 from scripts.sweeps import common, control_montage, datasets, merge_results, tasks
 from scripts.sweeps import control20_summary as summary
 from scripts.sweeps.summary_statistics import summarise_cross_validation
-from tests.test_sweeps import cached_copy, shifted_subjects
-from tests.test_sweeps_batch_eleven import causal_rows
-from tests.test_sweeps_batch_thirteen import cross_validation_folds, scratch_directory
-from tests.test_sweeps_batch_twelve import SPLITS, SUBJECTS, synthetic_trials
+from tests.helpers import causal_rows, cross_validation_folds, scratch_directory, synthetic_trials
 
 CONTROLS = ("Lee2019_MI-control20", "Lee2019_MI-control20-batch-11-subjects", "Cho2017-control20")
 # 12 control electrodes of the synthetic trials: no motor electrode.
 CONTROL_CHANNELS = ("Fp1", "Fp2", "AF3", "AF4", "F7", "Fz", "F8", "P7", "Pz", "P8", "O1", "O2")
-
-
-@cached_copy
-def control_trials(dataset: str) -> pd.DataFrame:
-    """Rows of the MDM electrode-map job on synthetic subjects with control electrode names."""
-    from scripts.sweeps import mdm_electrode_maps
-
-    channel_count = len(CONTROL_CHANNELS)
-    data = shifted_subjects(subjects=SUBJECTS, trials_per_session=20, n_channels=channel_count)
-    data["channel_names"] = np.asarray(CONTROL_CHANNELS)
-    data["dataset"] = np.asarray(dataset)
-    rows = []
-    for subject in SUBJECTS:
-        for split_seed in SPLITS:
-            for row in mdm_electrode_maps.compute(data, subject=subject, split_seed=split_seed):
-                rows.append({"subject": subject, "split_seed": split_seed, **row})
-    return pd.DataFrame(rows)
 
 
 class ControlMontageTests(unittest.TestCase):
@@ -211,7 +191,7 @@ def montage_setup() -> tuple[dict, dict]:
         "lee2019-mi-control20-batch-11-subjects-causal-alignment": causal,
         "lee2019-mi-mdm-electrode-maps": synthetic_trials("Lee2019_MI"),
         "lee2019-mi-sensorimotor20-mdm-electrode-maps": synthetic_trials("Lee2019_MI-sensorimotor20"),
-        "lee2019-mi-control20-mdm-electrode-maps": control_trials("Lee2019_MI-control20"),
+        "lee2019-mi-control20-mdm-electrode-maps": synthetic_trials("Lee2019_MI-control20", CONTROL_CHANNELS),
     }
     return loaded, summary.merge_control20(loaded)
 

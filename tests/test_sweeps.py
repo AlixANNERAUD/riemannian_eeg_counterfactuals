@@ -1,9 +1,7 @@
 """Synthetic checks of the sweep task grids and of the merge summaries (no EEG data)."""
 
-import functools
 import json
 import os
-import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -14,6 +12,8 @@ import pandas as pd
 from scripts.sweeps import merge_results, tasks
 from scripts.sweeps.summary_statistics import (both_success_ratio, failure_aware_ratio,
                                                summarise_cross_validation, with_scopes)
+from tests.helpers import (fake_train_and_predict, requires_torch, scratch_directory, shifted_subjects,
+                           synthetic_spdnet_task, two_class_dataset)
 
 
 class TaskGridTests(unittest.TestCase):
@@ -76,7 +76,7 @@ class TaskGridTests(unittest.TestCase):
                 tasks.resolve_task_index(None)
 
     def test_pending_tasks_skip_existing_results(self):
-        with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as directory:
+        with scratch_directory() as directory:
             path = tasks.result_path(directory, "leave-one-subject-out", 4)
             path.parent.mkdir(parents=True)
             path.write_text("done\n")
@@ -191,7 +191,7 @@ class SpdnetSummaryTests(unittest.TestCase):
 
 class ReadJobTests(unittest.TestCase):
     def test_missing_files_are_counted(self):
-        with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as directory:
+        with scratch_directory() as directory:
             for index in (0, 3):
                 path = tasks.result_path(directory, "leave-one-subject-out", index)
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -202,7 +202,7 @@ class ReadJobTests(unittest.TestCase):
             self.assertEqual(sorted(table["value"]), [0, 3])
 
     def test_empty_result_files_are_skipped(self):
-        with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as directory:
+        with scratch_directory() as directory:
             full = tasks.result_path(directory, "leave-one-subject-out", 0)
             full.parent.mkdir(parents=True, exist_ok=True)
             pd.DataFrame([{"value": 1}]).to_csv(full, index=False)
@@ -241,16 +241,6 @@ class StatusCheckTests(unittest.TestCase):
 # ---------------------------------------------------------------------------
 # Batch 2
 # ---------------------------------------------------------------------------
-
-try:
-    import torch  # noqa: F401
-    HAS_TORCH = True
-except ImportError:
-    HAS_TORCH = False
-
-
-def scratch_directory():
-    return tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR"))
 
 
 class ProvenanceTests(unittest.TestCase):
@@ -297,33 +287,6 @@ class ProvenanceTests(unittest.TestCase):
                 self.assertEqual(merge_results._output_job(name), job, name)
 
 
-def cached_copy(function):
-    """Compute the table of each argument list once and give each caller a copy, which it can change."""
-    cached = functools.cache(function)
-
-    @functools.wraps(function)
-    def copy_of_cached(*arguments):
-        return cached(*arguments).copy()
-
-    return copy_of_cached
-
-
-def shifted_subjects(seed=0, subjects=(1, 2, 3), trials_per_session=12, n_channels=4):
-    """Two-class covariances; each subject has its own congruence shift A C Aᵀ."""
-    from tests.test_counterfactuals import two_class_dataset
-
-    rng = np.random.default_rng(seed)
-    blocks = {"covariances": [], "labels": [], "subjects": [], "sessions": []}
-    for subject in subjects:
-        X, y = two_class_dataset(seed=seed + subject, n_per_class=trials_per_session, n_channels=n_channels)
-        shift = np.eye(n_channels) + 0.5 * rng.standard_normal((n_channels, n_channels))
-        blocks["covariances"].append(shift @ X @ shift.T)
-        blocks["labels"].append(np.where(y == "a", "left_hand", "right_hand"))
-        blocks["subjects"].append(np.full(len(y), subject))
-        blocks["sessions"].append(np.tile(["0train", "1test"], len(y) // 2))
-    return {name: np.concatenate(values) for name, values in blocks.items()}
-
-
 class RecentringTests(unittest.TestCase):
     def test_whitening_moves_the_riemannian_mean_to_the_identity(self):
         from scripts.sweeps.leave_one_subject_out_recentred import riemannian_mean, whiten
@@ -342,17 +305,10 @@ class RecentringTests(unittest.TestCase):
 
     def test_task_rows_and_label_free_test_recentring(self):
         from scripts.sweeps import leave_one_subject_out_recentred as job
-        from utilities.classification.mdm import evaluate_mdm
 
         calls = []
-
-        def fake_train_and_predict(X_train, y_train, X_test, network_seed):
-            calls.append(X_test)
-            _, predictions, _ = evaluate_mdm(X_train, y_train, X_test)
-            return predictions, [1.0, 0.5], 0.1
-
         data = shifted_subjects()
-        with patch.object(job, "train_and_predict", fake_train_and_predict):
+        with patch.object(job, "train_and_predict", fake_train_and_predict(calls)):
             rows = pd.DataFrame(job.compute(data, test_subject=3, network_seed=42))
             shuffled = dict(data, labels=data["labels"].copy())
             test = shuffled["subjects"] == 3
@@ -363,13 +319,13 @@ class RecentringTests(unittest.TestCase):
         # The fake network equals the MDM, so both models agree on every variant.
         np.testing.assert_allclose(rows["spdnet_accuracy"], rows["mdm_accuracy"])
         # The test labels do not change the recentred test matrices.
-        np.testing.assert_allclose(calls[1], calls[3])
+        np.testing.assert_allclose(calls[1]["X_test"], calls[3]["X_test"])
         # Calibration: the second session is whitened by the mean of the first session.
         covariances = data["covariances"][data["subjects"] == 3]
         sessions = data["sessions"][data["subjects"] == 3]
         expected = job.whiten(covariances[sessions == "1test"],
                               job.riemannian_mean(covariances[sessions == "0train"]))
-        np.testing.assert_allclose(calls[1][24:], expected)
+        np.testing.assert_allclose(calls[1]["X_test"][24:], expected)
 
 
 class RecentredSummaryTests(unittest.TestCase):
@@ -424,29 +380,7 @@ class RankTwoHelperTests(unittest.TestCase):
         self.assertAlmostEqual(match["cosine_plane"], 1.0)
 
 
-def synthetic_spdnet_task():
-    """Task dictionary of `prepare_spdnet_task` with an untrained network and synthetic trials."""
-    from pyriemann.classification import MDM
-    from sklearn.preprocessing import LabelEncoder
-
-    from tests.test_counterfactuals import two_class_dataset
-    from utilities.classification.spdnet import build_spdnet
-    from utilities.spdnet_counterfactuals import freeze_spdnet_float64, spdnet_logits
-
-    X, y = two_class_dataset(seed=1, n_per_class=8, n_channels=5)
-    encoder = LabelEncoder().fit(y)
-    y_int = encoder.transform(y)
-    model = freeze_spdnet_float64(build_spdnet(5, seed=3).eval())
-    mdm = MDM(metric="riemann").fit(X, y)
-    centres = {code: mdm.covmeans_[list(mdm.classes_).index(encoder.classes_[code])] for code in (0, 1)}
-    predictions = spdnet_logits(model, X).argmax(axis=1)
-    # Every trial is "correct" for the network, so that the job processes all of them.
-    return {"model": model, "mdm": mdm, "encoder": encoder, "X_test": X, "y_test": encoder.classes_[predictions],
-            "y_test_int": predictions, "test_index": np.arange(len(y)), "mdm_predictions": mdm.predict(X),
-            "float64_predictions": predictions, "centres": centres, "task_columns": {"spdnet_accuracy": 1.0}}
-
-
-@unittest.skipUnless(HAS_TORCH, "PyTorch extra not installed")
+@requires_torch
 class SpdnetBatchTwoJobTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -484,7 +418,6 @@ class MinimumMarginJobTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         from scripts.sweeps import mdm_minimum_margin as job
-        from tests.test_counterfactuals import two_class_dataset
 
         X, y = two_class_dataset(seed=2, n_per_class=20, n_channels=4)
         cls.data = {"covariances": X, "labels": y, "subjects": np.ones(len(y), dtype=int)}

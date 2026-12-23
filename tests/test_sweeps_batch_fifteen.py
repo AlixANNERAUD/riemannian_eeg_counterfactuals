@@ -5,8 +5,6 @@ import functools
 import hashlib
 import io
 import json
-import os
-import tempfile
 import types
 import unittest
 from pathlib import Path
@@ -19,6 +17,7 @@ from scripts.sweeps import common, datasets, explanation_check_rows as rows_modu
 from scripts.sweeps import explanation_checks_summary as summary, mdm_explanation_checks, merge_results
 from scripts.sweeps import prepare_covariances, spdnet_explanation_checks, tasks
 from scripts.sweeps.electrode_map_rows import airm_distance, without_electrode
+from tests.helpers import scratch_directory, shifted_subjects
 
 # The group electrodes of both sides and the four posterior electrodes.
 CHANNELS = ("C3", "FC3", "C5", "C1", "CP3", "C4", "FC4", "C2", "C6", "CP4", "P1", "Pz", "P2", "POz")
@@ -29,8 +28,6 @@ EARLIER_HASH = "d6a4222fc49477a8a78b3c14703522723662527a1f8b15e95b595ea3f24761d5
 
 def synthetic_data(n_channels=len(CHANNELS), trials_per_session=15) -> dict:
     """Two classes of covariances for subjects 1 to 3, with named electrodes."""
-    from tests.test_sweeps import shifted_subjects
-
     data = shifted_subjects(trials_per_session=trials_per_session, n_channels=n_channels)
     data["channel_names"] = np.asarray(CHANNELS[:n_channels])
     return data
@@ -267,7 +264,7 @@ class SummaryTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        scratch = tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR"))
+        scratch = scratch_directory()
         cls.addClassCleanup(scratch.cleanup)
         task_directory, cls.output = Path(scratch.name, "tasks"), Path(scratch.name, "output")
         data = synthetic_data()

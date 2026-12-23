@@ -2,7 +2,6 @@
 
 import functools
 import os
-import tempfile
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -13,17 +12,12 @@ import pandas as pd
 from scripts.sweeps import common, datasets, merge_results, prepare_covariances, select_channels, tasks
 from scripts.sweeps import sensorimotor20_summary as summary
 from scripts.sweeps.summary_statistics import summarise_cross_validation
-from tests.test_sweeps_batch_eleven import causal_rows
-from tests.test_sweeps_batch_twelve import synthetic_trials
+from tests.helpers import causal_rows, cross_validation_folds, scratch_directory, synthetic_trials
 
 SUBSETS = ("Lee2019_MI-sensorimotor20", "Lee2019_MI-sensorimotor20-batch-11-subjects",
            "Cho2017-sensorimotor20")
 FULL_CHANNELS = ("Fz", "FC5", "FC3", "FC1", "FC2", "FC4", "FC6", "T7", "C5", "C3", "C1", "Cz", "C2", "C4",
                  "C6", "T8", "CP5", "CP3", "CP1", "CPz", "CP2", "CP4", "CP6", "Pz")
-
-
-def scratch_directory():
-    return tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR"))
 
 
 def random_epochs(seed=0, trials=4, channels=len(FULL_CHANNELS), samples=300):
@@ -243,19 +237,6 @@ class SubjectFileTests(unittest.TestCase):
                 select_channels.compare(first, second)
         self.assertAlmostEqual(result["largest_absolute_difference"], 1e-6)
         self.assertAlmostEqual(result["largest_relative_difference"], 5e-7)
-
-
-def cross_validation_folds(accuracies: dict) -> pd.DataFrame:
-    """Fold rows: one fold and two network seeds per subject.
-
-    ``accuracies`` maps a subject to its (MDM, SPDNet) accuracies.
-    """
-    rows = []
-    for subject, (mdm, spdnet) in accuracies.items():
-        for seed in (42, 0):
-            rows.append({"subject": subject, "fold": 0, "network_seed": seed, "spdnet_accuracy": spdnet,
-                         "mdm_accuracy": mdm})
-    return pd.DataFrame(rows)
 
 
 @functools.cache

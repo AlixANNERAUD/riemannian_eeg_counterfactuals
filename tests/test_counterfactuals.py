@@ -8,6 +8,7 @@ from pyriemann.classification import MDM
 from pyriemann.geometry.base import sqrtm
 from pyriemann.geometry.distance import distance_riemann
 
+from tests.helpers import random_spd, two_class_dataset
 from utilities.counterfactuals import (
     compare_rank_one_directions,
     dominant_rank_one,
@@ -20,24 +21,6 @@ from utilities.counterfactuals import (
     tangent_ray,
     whitened_log,
 )
-
-
-def random_spd(rng, n_channels, scale=1.0):
-    A = rng.standard_normal((n_channels, 2 * n_channels))
-    return scale * (A @ A.T / (2 * n_channels) + 0.1 * np.eye(n_channels))
-
-
-def two_class_dataset(seed=0, n_per_class=30, n_channels=5):
-    """Two classes whose covariances differ in the variance of the first channels."""
-    rng = np.random.default_rng(seed)
-    gain = np.ones(n_channels)
-    gain[:2] = 3.0
-    class_1 = [random_spd(rng, n_channels) for _ in range(n_per_class)]
-    class_2 = [np.diag(gain) @ random_spd(rng, n_channels) @ np.diag(gain)
-               for _ in range(n_per_class)]
-    X = np.stack(class_1 + class_2)
-    y = np.array(['a'] * n_per_class + ['b'] * n_per_class)
-    return X, y
 
 
 class GeometryTests(unittest.TestCase):

@@ -4,23 +4,12 @@ import unittest
 
 import numpy as np
 
-try:
-    import torch  # noqa: F401
-    HAS_TORCH = True
-except ImportError:
-    HAS_TORCH = False
-
-from tests.test_spdnet_counterfactuals import random_spd
+from tests.helpers import random_spd, requires_torch, unit_tangent
 from utilities.covariances import is_positive_definite
-from utilities.rank_one_optimization import project_on_sphere_tangent, retract_on_sphere
+from utilities.rank_one_optimization import retract_on_sphere
 
 
-def unit_tangent(rng, u):
-    vector = project_on_sphere_tangent(u, rng.standard_normal(len(u)))
-    return vector / np.linalg.norm(vector)
-
-
-@unittest.skipUnless(HAS_TORCH, 'PyTorch extra not installed')
+@requires_torch
 class SpdnetRankOneOptimizationTests(unittest.TestCase):
     BUDGET = 4.0
 

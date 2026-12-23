@@ -8,25 +8,14 @@ import pandas as pd
 
 from scripts.sweeps import merge_results, tasks
 from scripts.sweeps.summary_statistics import with_scopes
-from tests.test_sweeps import shifted_subjects
-from tests.test_sweeps_batch_three import fake_train_and_predict
-
-try:
-    import torch  # noqa: F401
-    HAS_TORCH = True
-except ImportError:
-    HAS_TORCH = False
-
-
-def random_spd(rng, n):
-    A = rng.standard_normal((n, n))
-    return A @ A.T + 0.3 * n * np.eye(n)
+from tests.helpers import (fake_train_and_predict, random_well_conditioned_spd, requires_torch,
+                           shifted_subjects, two_class_dataset)
 
 
 def random_problem(seed=0, n=5):
     from utilities.rank_one_margin_limit import RankOneMarginProblem
     rng = np.random.default_rng(seed)
-    C, current, target = random_spd(rng, n), random_spd(rng, n), random_spd(rng, n)
+    C, current, target = [random_well_conditioned_spd(rng, n) for _ in range(3)]
     u = rng.standard_normal(n)
     return RankOneMarginProblem(C, current, target), C, current, target, u / np.linalg.norm(u)
 
@@ -75,7 +64,7 @@ class MarginLimitTests(unittest.TestCase):
         problem, C, current, target, _ = random_problem(seed=2)
         statistics = centre_statistics(current, target)
         rng = np.random.default_rng(3)
-        other = RankOneMarginProblem(random_spd(rng, len(C)), current, target)
+        other = RankOneMarginProblem(random_well_conditioned_spd(rng, len(C)), current, target)
         for sign, name in ((1, "best_limit_positive"), (-1, "best_limit_negative")):
             value, axis = problem.best_limit(sign)
             self.assertAlmostEqual(value, statistics[name], places=8)
@@ -108,7 +97,6 @@ class MarginLimitTests(unittest.TestCase):
     def test_ascent_never_decreases_the_supremum_and_approaches_the_best_limit(self):
         from pyriemann.classification import MDM
 
-        from tests.test_counterfactuals import two_class_dataset
         from utilities.rank_one_margin_limit import RankOneMarginProblem, maximise_supremum
         from utilities.rank_one_optimization import gradient_axis, prepare_rank_one_problem
         X, y = two_class_dataset(seed=2, n_per_class=20, n_channels=4)
@@ -128,7 +116,6 @@ class MarginLimitJobTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         from scripts.sweeps import mdm_margin_limit as job
-        from tests.test_counterfactuals import two_class_dataset
         X, y = two_class_dataset(seed=2, n_per_class=20, n_channels=4)
         data = {"covariances": X, "labels": y, "subjects": np.ones(len(y), dtype=int)}
         with patch.object(job, "ASCENT_ITERATIONS", 5), patch.object(job, "MAX_ITERATIONS", 5):
@@ -247,13 +234,12 @@ class ProcrustesRiemannMergeTests(unittest.TestCase):
         self.assertEqual(set(summary["variant"]), set(merge_results.RIEMANN_VARIANTS))
 
 
-@unittest.skipUnless(HAS_TORCH, "PyTorch is not installed")
+@requires_torch
 class SpdnetMarginLimitTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         from scripts.sweeps import common
         from scripts.sweeps import spdnet_margin_limit as job
-        from tests.test_counterfactuals import two_class_dataset
         X, y = two_class_dataset(seed=2, n_per_class=20, n_channels=4)
         data = {"covariances": X, "labels": np.where(y == "a", "left_hand", "right_hand"),
                 "subjects": np.ones(len(y), dtype=int)}
@@ -287,7 +273,7 @@ class SpdnetMarginLimitTests(unittest.TestCase):
         from scripts.sweeps.spdnet_margin_limit import ray_matrices
         from utilities.counterfactuals import tangent_ray
         rng = np.random.default_rng(0)
-        C = random_spd(rng, 4)
+        C = random_well_conditioned_spd(rng, 4)
         axes, _ = np.linalg.qr(rng.standard_normal((4, 2)))
         weights = [0.8, -0.6]
         direction = sum(w * np.outer(axes[:, i], axes[:, i]) for i, w in enumerate(weights))

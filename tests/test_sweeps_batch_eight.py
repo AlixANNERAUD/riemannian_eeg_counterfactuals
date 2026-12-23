@@ -8,13 +8,7 @@ import pandas as pd
 
 from scripts.sweeps import merge_results, rank_two_optimisation_rows, rank_two_optimisation_summary, tasks
 from scripts.sweeps.summary_statistics import failure_aware_ratio
-from tests.test_sweeps import shifted_subjects, synthetic_spdnet_task
-
-try:
-    import torch  # noqa: F401
-    HAS_TORCH = True
-except ImportError:
-    HAS_TORCH = False
+from tests.helpers import requires_torch, shifted_subjects, synthetic_spdnet_task
 
 
 class BatchEightGridTests(unittest.TestCase):
@@ -99,7 +93,7 @@ class MdmJobTests(unittest.TestCase):
                 "mdm", rows, {"mdm-minimum-margin": earlier})
 
 
-@unittest.skipUnless(HAS_TORCH, "PyTorch extra not installed")
+@requires_torch
 class SpdnetJobTests(unittest.TestCase):
     def test_rows(self):
         from scripts.sweeps import spdnet_rank_two_optimisation as job

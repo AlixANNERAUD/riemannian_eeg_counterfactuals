@@ -5,7 +5,7 @@ import unittest
 import numpy as np
 from pyriemann.classification import MDM
 
-from tests.test_counterfactuals import two_class_dataset
+from tests.helpers import two_class_dataset, unit_tangent
 from utilities.counterfactuals import (
     mdm_margin,
     search_target_on_ray,
@@ -26,12 +26,6 @@ from utilities.rank_one_optimization import (
     rank_one_ray_margin_derivatives,
     retract_on_sphere,
 )
-
-
-def unit_tangent(rng, u):
-    """Random unit vector orthogonal to ``u``."""
-    vector = project_on_sphere_tangent(u, rng.standard_normal(len(u)))
-    return vector / np.linalg.norm(vector)
 
 
 class SphereTests(unittest.TestCase):

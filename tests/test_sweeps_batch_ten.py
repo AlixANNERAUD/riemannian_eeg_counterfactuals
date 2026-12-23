@@ -1,7 +1,6 @@
 """Synthetic checks of the late block alignment of batch 10 and of its merge (no EEG data)."""
 
 import unittest
-from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
@@ -17,44 +16,17 @@ from scripts.sweeps import merge_results, tasks
 from scripts.sweeps.leave_one_subject_out_recentred import riemannian_mean, whiten
 from scripts.sweeps.procrustes_alignment import align_domain, stretch_power
 from scripts.sweeps.summary_statistics import add_holm, holm_adjust, paired_test
-from tests.test_sweeps import cached_copy, shifted_subjects
-from tests.test_sweeps_batch_three import fake_train_and_predict, shuffle_second_session_labels
+from tests.helpers import (TEST_SUBJECT, run_causal_job, second_session_positions,
+                           shuffle_second_session_labels, subjects_with_runs, unchanged_causal_rows)
 
-TEST_SUBJECT = 3
 # 144 trials per session as in the real data: the late block of 40 trials from trial 40 leaves 64 trials.
 TRIALS_PER_SESSION = 144
 LATE_NAME = "block_40_from_40"
 
 
-def synthetic_data():
-    """Three subjects; each session has 4 runs of 36 trials, in increasing run order."""
-    data = shifted_subjects(trials_per_session=TRIALS_PER_SESSION)
-    runs = np.empty(len(data["labels"]), dtype=object)
-    for subject in np.unique(data["subjects"]):
-        for session in np.unique(data["sessions"]):
-            positions = np.flatnonzero((data["subjects"] == subject) & (data["sessions"] == session))
-            runs[positions] = [str(number * 4 // len(positions)) for number in range(len(positions))]
-    return dict(data, runs=runs.astype(str))
-
-
-def second_session_positions(data, subject=TEST_SUBJECT):
-    return np.flatnonzero((data["subjects"] == subject) & (data["sessions"] == "1test"))
-
-
 def first_session(data, subject=TEST_SUBJECT):
     selection = (data["subjects"] == subject) & (data["sessions"] == "0train")
     return data["covariances"][selection]
-
-
-def run_job(module, data, subject=TEST_SUBJECT, calls=None):
-    with patch.object(base_job, "train_and_predict", fake_train_and_predict(calls)):
-        return pd.DataFrame(module.compute(data, test_subject=subject, network_seed=42))
-
-
-@cached_copy
-def unchanged_rows(module, subject: int) -> pd.DataFrame:
-    """Rows of one job on the unchanged synthetic data."""
-    return run_job(module, synthetic_data(), subject)
 
 
 def late_block():
@@ -101,7 +73,7 @@ class LateBlockGridTests(unittest.TestCase):
 
 class LateBlockStatisticsTests(unittest.TestCase):
     def test_every_trial_uses_the_mean_of_the_trials_41_to_80(self):
-        data = synthetic_data()
+        data = subjects_with_runs(TRIALS_PER_SESSION)
         second = data["covariances"][second_session_positions(data)]
         expected = riemannian_mean(second[40:80])
         for stretching in (False, True):
@@ -117,7 +89,7 @@ class LateBlockStatisticsTests(unittest.TestCase):
 
     def test_late_block_is_the_block_of_the_shifted_session(self):
         """The late block of 40 trials is the block of 40 trials of the session that starts at trial 41."""
-        data = synthetic_data()
+        data = subjects_with_runs(TRIALS_PER_SESSION)
         second = data["covariances"][second_session_positions(data)]
         first_trials = first_session(data)
         first_mean = riemannian_mean(first_trials)
@@ -132,7 +104,7 @@ class LateBlockStatisticsTests(unittest.TestCase):
             np.testing.assert_array_equal(powers[40:], shifted_powers)
 
     def test_block_that_does_not_fit_in_the_session_is_an_error(self):
-        data = synthetic_data()
+        data = subjects_with_runs(TRIALS_PER_SESSION)
         second = data["covariances"][second_session_positions(data)]
         first_trials = first_session(data)
         first_mean = riemannian_mean(first_trials)
@@ -149,7 +121,7 @@ class LateBlockStatisticsTests(unittest.TestCase):
 class LateBlockLeakageTests(unittest.TestCase):
     def test_statistics_of_the_trials_from_81_ignore_the_trials_from_81(self):
         """The mean and power of every trial must not depend on the trials 81 and later."""
-        data = synthetic_data()
+        data = subjects_with_runs(TRIALS_PER_SESSION)
         second = data["covariances"][second_session_positions(data)]
         for trial in (80, 81, 100, 143):
             changed = second.copy()
@@ -164,7 +136,7 @@ class LateBlockLeakageTests(unittest.TestCase):
 
     def test_statistics_depend_on_the_trials_41_to_80_only(self):
         """Control of the test above: a change inside the block moves the mean, a change outside does not."""
-        data = synthetic_data()
+        data = subjects_with_runs(TRIALS_PER_SESSION)
         second = data["covariances"][second_session_positions(data)]
         _, means, _ = aligned_late_block(data, second, False)
         for trial, moves in ((39, False), (40, True), (79, True), (80, False)):
@@ -175,7 +147,7 @@ class LateBlockLeakageTests(unittest.TestCase):
 
     def test_the_check_catches_a_block_that_reaches_trial_81(self):
         """Control of the test above: a block of the trials 42 to 81 must fail it."""
-        data = synthetic_data()
+        data = subjects_with_runs(TRIALS_PER_SESSION)
         second = data["covariances"][second_session_positions(data)]
         changed = second.copy()
         changed[80:] = 5.0 * changed[80:] + np.eye(changed.shape[1])
@@ -183,7 +155,7 @@ class LateBlockLeakageTests(unittest.TestCase):
         np.testing.assert_array_equal(riemannian_mean(second[40:80]), riemannian_mean(changed[40:80]))
 
     def test_the_trials_before_81_are_not_evaluated(self):
-        rows = unchanged_rows(job, TEST_SUBJECT)
+        rows = unchanged_causal_rows(job, TEST_SUBJECT, TRIALS_PER_SESSION)
         block = rows[(rows["alignment"] == LATE_NAME) & (rows["model_training"] == "recentred")]
         self.assertEqual(len(block), TRIALS_PER_SESSION)
         np.testing.assert_array_equal(block["evaluated"], np.arange(TRIALS_PER_SESSION) >= 80)
@@ -194,8 +166,8 @@ class LateBlockLeakageTests(unittest.TestCase):
 class LateBlockTaskTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.data = synthetic_data()
-        cls.rows = unchanged_rows(job, TEST_SUBJECT)
+        cls.data = subjects_with_runs(TRIALS_PER_SESSION)
+        cls.rows = unchanged_causal_rows(job, TEST_SUBJECT, TRIALS_PER_SESSION)
 
     def test_rows_cover_every_model_alignment_and_trial(self):
         aligned = len(job.job_alignments())
@@ -209,8 +181,8 @@ class LateBlockTaskTests(unittest.TestCase):
         self.assertTrue(late[late["model_training"] == "recentred"]["stretch_power"].isna().all())
 
     def test_batch_seven_and_batch_nine_rows_do_not_change(self):
-        earlier_seven = unchanged_rows(base_job, TEST_SUBJECT)
-        earlier_nine = unchanged_rows(window_job, TEST_SUBJECT)
+        earlier_seven = unchanged_causal_rows(base_job, TEST_SUBJECT, TRIALS_PER_SESSION)
+        earlier_nine = unchanged_causal_rows(window_job, TEST_SUBJECT, TRIALS_PER_SESSION)
         for earlier in (earlier_seven, earlier_nine):
             earlier_names = earlier["alignment"].unique()
             kept = self.rows[self.rows["alignment"].isin(earlier_names)].reset_index(drop=True)
@@ -221,7 +193,7 @@ class LateBlockTaskTests(unittest.TestCase):
 
     def test_one_training_per_model(self):
         calls = []
-        run_job(job, self.data, calls=calls)
+        run_causal_job(job, self.data, calls)
         self.assertEqual(len(calls), len(base_job.MODEL_TRAININGS))
 
     def test_later_trials_do_not_change_the_late_block_predictions_before_them(self):
@@ -230,7 +202,7 @@ class LateBlockTaskTests(unittest.TestCase):
         cut = 100
         changed = data["covariances"].copy()
         changed[positions[cut:]] = 5.0 * changed[positions[cut:]] + np.eye(changed.shape[1])
-        changed_rows = run_job(job, dict(data, covariances=changed))
+        changed_rows = run_causal_job(job, dict(data, covariances=changed))
         early = (self.rows["alignment"] == LATE_NAME) & (self.rows["trial_index"] < cut)
         evaluated = early & self.rows["evaluated"]
         self.assertTrue(evaluated.any())
@@ -241,7 +213,7 @@ class LateBlockTaskTests(unittest.TestCase):
 
     def test_labels_of_the_second_session_do_not_change_late_block_rows(self):
         shuffled = dict(self.data, labels=shuffle_second_session_labels(self.data, TEST_SUBJECT))
-        shuffled_rows = run_job(job, shuffled)
+        shuffled_rows = run_causal_job(job, shuffled)
         columns = ("spdnet_prediction", "mdm_prediction", "stretch_power", "mean_distance_to_session_mean")
         for column in columns:
             np.testing.assert_array_equal(self.rows[column], shuffled_rows[column], err_msg=column)
@@ -288,7 +260,7 @@ class LateBlockSummaryTests(unittest.TestCase):
             for key, module, provenance in (("late", job, "causal-alignment-late-block"),
                                             ("seven", base_job, "causal-alignment"),
                                             ("nine", window_job, "causal-alignment-window")):
-                frame = unchanged_rows(module, subject)
+                frame = unchanged_causal_rows(module, subject, TRIALS_PER_SESSION)
                 frame["test_subject"] = subject
                 frame["network_seed"] = 42
                 frame["job"] = provenance

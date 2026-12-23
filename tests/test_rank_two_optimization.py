@@ -6,7 +6,7 @@ import numpy as np
 from pyriemann.classification import MDM
 from pyriemann.geometry.distance import distance_riemann
 
-from tests.test_counterfactuals import two_class_dataset
+from tests.helpers import random_stiefel, two_class_dataset, unit_stiefel_tangent
 from utilities.counterfactuals import mdm_margin, mdm_margin_gradient, search_target_on_ray, whitened_log
 from utilities.rank_one_optimization import prepare_rank_one_problem, rank_one_ray_margin
 from utilities.rank_two import rank_two_directions, verify_counterfactual
@@ -25,18 +25,6 @@ from utilities.rank_two_optimization import (
     rank_two_ray_margin_derivatives,
     retract_on_stiefel,
 )
-
-
-def random_stiefel(rng, n_channels):
-    """Random n x 2 matrix with orthonormal columns."""
-    matrix, _ = np.linalg.qr(rng.standard_normal((n_channels, 2)))
-    return matrix
-
-
-def unit_stiefel_tangent(rng, U):
-    """Random tangent vector of St(n, 2) at ``U``, with Frobenius norm 1."""
-    tangent = project_on_stiefel_tangent(U, rng.standard_normal(U.shape))
-    return tangent / np.linalg.norm(tangent)
 
 
 def descend(model, C, target, budget, initial_U, initial_angle, max_iterations):

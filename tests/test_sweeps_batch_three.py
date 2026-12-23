@@ -8,40 +8,14 @@ import pandas as pd
 
 from scripts.sweeps import merge_results, tasks
 from scripts.sweeps.summary_statistics import bootstrap_interval
-from tests.test_sweeps import shifted_subjects
-
-try:
-    import torch  # noqa: F401
-    HAS_TORCH = True
-except ImportError:
-    HAS_TORCH = False
+from tests.helpers import (fake_train_and_predict, requires_torch, shifted_subjects,
+                           shuffle_second_session_labels, two_class_dataset)
 
 CHANNELS = np.array(["C3", "C4", "Cz", "Fz"])
 
 
-def fake_train_and_predict(calls=None):
-    """Replacement of `train_and_predict` that fits an MDM instead of a network."""
-    from utilities.classification.mdm import evaluate_mdm
-
-    def train_and_predict(X_train, y_train, X_test, network_seed):
-        if calls is not None:
-            calls.append({"X_train": X_train, "X_test": X_test})
-        _, predictions, _ = evaluate_mdm(X_train, y_train, X_test)
-        return predictions, [1.0, 0.5], 0.1
-
-    return train_and_predict
-
-
 def with_channels(data):
     return dict(data, channel_names=CHANNELS)
-
-
-def shuffle_second_session_labels(data, test_subject: int, seed: int = 7) -> np.ndarray:
-    """Labels with a random permutation of the second-session labels of one subject (others unchanged)."""
-    labels = data["labels"].copy()
-    second = np.flatnonzero((data["subjects"] == test_subject) & (data["sessions"] == "1test"))
-    labels[second] = np.random.default_rng(seed).permutation(labels[second])
-    return labels
 
 
 class BatchThreeTaskGridTests(unittest.TestCase):
@@ -408,7 +382,6 @@ class BudgetJobTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         from scripts.sweeps import mdm_minimum_margin as job
-        from tests.test_counterfactuals import two_class_dataset
 
         X, y = two_class_dataset(seed=2, n_per_class=20, n_channels=4)
         data = {"covariances": X, "labels": y, "subjects": np.ones(len(y), dtype=int)}
@@ -437,7 +410,6 @@ class BudgetJobTests(unittest.TestCase):
 
     def test_a_multiplier_below_one_is_rejected(self):
         from scripts.sweeps import mdm_minimum_margin as job
-        from tests.test_counterfactuals import two_class_dataset
         X, y = two_class_dataset(seed=2, n_per_class=5, n_channels=3)
         data = {"covariances": X, "labels": y, "subjects": np.ones(len(y), dtype=int)}
         with self.assertRaises(ValueError):
@@ -570,7 +542,7 @@ class ShuffledCosineTests(unittest.TestCase):
         self.assertAlmostEqual(columns["pattern_minus_shuffled_median"], 0.9 - 1 / np.sqrt(2))
 
 
-@unittest.skipUnless(HAS_TORCH, "PyTorch extra not installed")
+@requires_torch
 class SpdnetAxesJobTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

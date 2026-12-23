@@ -9,18 +9,7 @@ import pandas as pd
 from scripts.sweeps import electrode_map_rows as rows_module
 from scripts.sweeps import electrode_map_summary, tasks
 from scripts.sweeps.summary_statistics import spearman
-from tests.test_sweeps import shifted_subjects
-
-try:
-    import torch  # noqa: F401
-    HAS_TORCH = True
-except ImportError:
-    HAS_TORCH = False
-
-
-def random_spd(rng, n):
-    A = rng.standard_normal((n, n))
-    return A @ A.T + 0.3 * n * np.eye(n)
+from tests.helpers import random_well_conditioned_spd, requires_torch, shifted_subjects
 
 
 def rank_one_counterfactual(C, u, sign, distance):
@@ -39,10 +28,10 @@ class ElectrodeMapTests(unittest.TestCase):
     def setUp(self):
         rng = np.random.default_rng(3)
         self.n = 6
-        self.C = random_spd(rng, self.n)
+        self.C = random_well_conditioned_spd(rng, self.n)
         self.u = rng.standard_normal(self.n)
         self.u /= np.linalg.norm(self.u)
-        self.X_full = random_spd(rng, self.n)
+        self.X_full = random_well_conditioned_spd(rng, self.n)
 
     def test_airm_distance_matches_whitened_log(self):
         from utilities.counterfactuals import whitened_log
@@ -159,7 +148,7 @@ class MdmJobTests(unittest.TestCase):
         self.assertIn("method_1_axis", set(agreement["source"]))
 
 
-@unittest.skipUnless(HAS_TORCH, "PyTorch is not installed")
+@requires_torch
 class SpdnetJobTests(unittest.TestCase):
     def test_flip_distances_are_those_of_job_three(self):
         from scripts.sweeps import common, spdnet_directions, spdnet_electrode_maps
