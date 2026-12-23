@@ -531,7 +531,7 @@ class MdmAxesJobTests(unittest.TestCase):
         rows = self.rows
         self.assertFalse(rows.empty)
         self.assertTrue(rows["status"].eq("ok").all())
-        self.assertEqual(set(rows["protocol"]), set(merge_results.AXIS_PROTOCOLS))
+        self.assertEqual(set(rows["protocol"]), {"other_session", "split_0"})
         for column in ("cosine_axis", "cosine_pattern", "cosine_axis_without_mapping"):
             self.assertTrue(rows[column].between(0, 1 + 1e-12).all())
         self.assertLess(rows["rotation_orthogonality_error"].max(), 1e-8)

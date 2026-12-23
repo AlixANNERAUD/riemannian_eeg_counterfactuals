@@ -756,7 +756,6 @@ def merge_budget(trials: pd.DataFrame, minimum_margin: pd.DataFrame | None) -> d
 # Jobs 12 and 13: rank-one axes of the cross-subject and within-subject models
 # ---------------------------------------------------------------------------
 
-AXIS_PROTOCOLS = ("other_session", "split_0")
 SPDNET_AXES = ("first", "positive", "negative")
 REGION_NAMES = ("c3", "c4", "cz", "other")
 

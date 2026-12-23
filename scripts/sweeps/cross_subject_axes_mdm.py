@@ -73,7 +73,6 @@ REGIONS = {
     "cz": ("FC1", "FCz", "FC2", "Cz", "CP1", "CPz", "CP2"),
     "other": ("Fz", "P1", "Pz", "P2", "POz"),
 }
-PROTOCOLS = ("other_session", "split_0")
 SPLIT_SEED = 0
 
 
