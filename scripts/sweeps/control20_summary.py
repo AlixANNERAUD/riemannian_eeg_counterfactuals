@@ -45,11 +45,9 @@ import pandas as pd
 
 from scripts.sweeps import datasets
 from scripts.sweeps import electrode_map_summary
-from scripts.sweeps import lee2019_mi_summary
 from scripts.sweeps import replication_electrode_maps as replication
 from scripts.sweeps import sensorimotor20_summary as sensorimotor
-from scripts.sweeps.summary_statistics import (add_holm, paired_test, require_ok_status,
-                                               summarise_cross_validation)
+from scripts.sweeps.summary_statistics import add_holm, paired_test, require_ok_status
 
 LEE = "Lee2019_MI"
 CHO = "Cho2017"
@@ -310,26 +308,8 @@ def merge_control20(loaded: dict) -> dict[str, pd.DataFrame]:
         new_jobs += list(ELECTRODE_MAP_JOBS[dataset].values())
     if all(loaded.get(job) is None for job in new_jobs):
         return {}
-    tables = {}
-    cross_validation = {}
-    for dataset, job in CROSS_VALIDATION_JOBS.items():
-        folds = loaded.get(job)
-        if folds is None:
-            continue
-        cross_validation[dataset] = summarise_cross_validation(folds)
-        if dataset in NEW_CROSS_VALIDATION:
-            tables.update(sensorimotor.cross_validation_tables(dataset, folds))
-    causal_runs = {}
-    for dataset, job in CAUSAL_ALIGNMENT_JOBS.items():
-        rows = loaded.get(job)
-        if rows is None:
-            continue
-        if dataset in NEW_CAUSAL_ALIGNMENT:
-            dataset_tables, runs = sensorimotor.causal_alignment_tables(dataset, rows)
-            tables.update(dataset_tables)
-        else:
-            _, runs = lee2019_mi_summary.causal_runs(rows)
-        causal_runs[dataset] = runs
+    tables, cross_validation, causal_runs = sensorimotor.subject_results(
+        loaded, CROSS_VALIDATION_JOBS, NEW_CROSS_VALIDATION, CAUSAL_ALIGNMENT_JOBS, NEW_CAUSAL_ALIGNMENT)
     trials_by_label = sensorimotor.electrode_map_trials(loaded, ELECTRODE_MAP_JOBS, LEE_CONTROL)
     for (label, model), trials in trials_by_label.items():
         if label in NEW_ELECTRODE_MAPS:

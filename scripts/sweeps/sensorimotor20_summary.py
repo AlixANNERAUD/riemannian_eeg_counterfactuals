@@ -14,7 +14,8 @@ dataset:
   (`lee2019_mi_summary.merge_cross_validation`), also for Cho2017 with all
   its electrodes (``cho2017_spdnet_cross_validation_*``);
 - ``<prefix>_causal_alignment_*``: the tables of the causal alignment of
-  batch 11 (`lee2019_mi_summary`), for the two Lee2019_MI subsets;
+  batch 11 (`lee2019_mi_summary.causal_alignment_tables`), for the two
+  Lee2019_MI subsets;
 - ``<prefix>_<model>_electrode_maps_*`` and ``<prefix>_<model>_pattern_*``:
   the tables of batch 12 (`replication_electrode_maps.dataset_tables`).
 
@@ -112,34 +113,6 @@ MONTAGE_COMPARISONS = (
 ALIGNMENTS = {"offline": "offline_session_two", "incremental": "incremental_identity"}
 
 
-def cross_validation_tables(dataset: str, folds: pd.DataFrame) -> dict[str, pd.DataFrame]:
-    """The three cross-validation tables of batch 11, with the prefix of ``dataset``."""
-    prefix = datasets.settings(dataset).file_prefix
-    tables = lee2019_mi_summary.merge_cross_validation(folds)
-    renamed = {}
-    for name, table in tables.items():
-        new_name = name.replace("lee2019_mi_", f"{prefix}_", 1)
-        renamed[new_name] = table
-    return renamed
-
-
-def causal_alignment_tables(dataset: str, rows: pd.DataFrame) -> tuple[dict[str, pd.DataFrame], pd.DataFrame]:
-    """The causal alignment tables of batch 11 for ``dataset``, and the run scores."""
-    prefix = datasets.settings(dataset).file_prefix
-    trials, runs = lee2019_mi_summary.causal_runs(rows)
-    kept_mask = trials["alignment"].isin(lee2019_mi_summary.TRIAL_ALIGNMENTS)
-    kept_rows = trials[kept_mask]
-    kept_trials = kept_rows.reset_index(drop=True)
-    tables = {
-        f"{prefix}_causal_alignment_trials.csv.gz": kept_trials,
-        f"{prefix}_causal_alignment_runs.csv.gz": runs,
-        f"{prefix}_causal_alignment_summary.csv": causal_base.summarise_runs(runs),
-        f"{prefix}_causal_alignment_trial_bins.csv": causal_base.summarise_trial_bins(trials),
-        f"{prefix}_causal_alignment_comparisons.csv": lee2019_mi_summary.comparison_table(runs, dataset),
-    }
-    return tables, runs
-
-
 def electrode_map_trials(loaded: dict, electrode_map_jobs: dict, lee_subset: str) -> dict:
     """Trial rows of the electrode map jobs by (dataset label, model).
 
@@ -164,6 +137,37 @@ def electrode_map_trials(loaded: dict, electrode_map_jobs: dict, lee_subset: str
             kept = trials["subject"].isin(batch_11_subjects)
             trials_by_label[(label, model)] = trials[kept].reset_index(drop=True)
     return trials_by_label
+
+
+def subject_results(loaded: dict, cross_validation_jobs: dict, new_cross_validation: tuple,
+                    causal_alignment_jobs: dict, new_causal_alignment: tuple) -> tuple[dict, dict, dict]:
+    """Cross-validation and causal alignment results of the loaded jobs (a job without results is skipped).
+
+    Returns the tables of the new datasets, and by dataset the subject table
+    of the cross-validation and the run scores of the causal alignment.
+    """
+    tables = {}
+    cross_validation = {}
+    for dataset, job in cross_validation_jobs.items():
+        folds = loaded.get(job)
+        if folds is None:
+            continue
+        cross_validation[dataset] = summarise_cross_validation(folds)
+        if dataset in new_cross_validation:
+            prefix = datasets.settings(dataset).file_prefix
+            tables.update(lee2019_mi_summary.merge_cross_validation(folds, prefix))
+    causal_runs = {}
+    for dataset, job in causal_alignment_jobs.items():
+        rows = loaded.get(job)
+        if rows is None:
+            continue
+        if dataset in new_causal_alignment:
+            dataset_tables, runs = lee2019_mi_summary.causal_alignment_tables(dataset, rows)
+            tables.update(dataset_tables)
+        else:
+            _, runs = lee2019_mi_summary.causal_runs(rows)
+        causal_runs[dataset] = runs
+    return tables, cross_validation, causal_runs
 
 
 def rotation_measures(runs: pd.DataFrame) -> dict[str, pd.Series]:
@@ -234,26 +238,8 @@ def montage_comparisons(cross_validation: dict, causal_runs: dict, rank_one: pd.
 
 def merge_sensorimotor20(loaded: dict) -> dict[str, pd.DataFrame]:
     """All the tables of batch 13 from the loaded jobs (a job without results is skipped)."""
-    tables = {}
-    cross_validation = {}
-    for dataset, job in CROSS_VALIDATION_JOBS.items():
-        folds = loaded.get(job)
-        if folds is None:
-            continue
-        cross_validation[dataset] = summarise_cross_validation(folds)
-        if dataset in NEW_CROSS_VALIDATION:
-            tables.update(cross_validation_tables(dataset, folds))
-    causal_runs = {}
-    for dataset, job in CAUSAL_ALIGNMENT_JOBS.items():
-        rows = loaded.get(job)
-        if rows is None:
-            continue
-        if dataset in NEW_CAUSAL_ALIGNMENT:
-            dataset_tables, runs = causal_alignment_tables(dataset, rows)
-            tables.update(dataset_tables)
-        else:
-            _, runs = lee2019_mi_summary.causal_runs(rows)
-        causal_runs[dataset] = runs
+    tables, cross_validation, causal_runs = subject_results(
+        loaded, CROSS_VALIDATION_JOBS, NEW_CROSS_VALIDATION, CAUSAL_ALIGNMENT_JOBS, NEW_CAUSAL_ALIGNMENT)
     trials_by_label = electrode_map_trials(loaded, ELECTRODE_MAP_JOBS, LEE_SUBSET)
     for (label, model), trials in trials_by_label.items():
         if label in NEW_ELECTRODE_MAPS:

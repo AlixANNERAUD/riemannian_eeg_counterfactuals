@@ -108,12 +108,13 @@ def cross_validation_summary(subjects: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def merge_cross_validation(folds: pd.DataFrame) -> dict[str, pd.DataFrame]:
+def merge_cross_validation(folds: pd.DataFrame, prefix: str = "lee2019_mi") -> dict[str, pd.DataFrame]:
+    """The three cross-validation tables of one dataset."""
     subjects = summarise_cross_validation(folds)
     return {
-        "lee2019_mi_spdnet_cross_validation_folds.csv": folds,
-        "lee2019_mi_spdnet_cross_validation_subjects.csv": subjects,
-        "lee2019_mi_spdnet_cross_validation_summary.csv": cross_validation_summary(subjects),
+        f"{prefix}_spdnet_cross_validation_folds.csv": folds,
+        f"{prefix}_spdnet_cross_validation_subjects.csv": subjects,
+        f"{prefix}_spdnet_cross_validation_summary.csv": cross_validation_summary(subjects),
     }
 
 
@@ -184,20 +185,32 @@ def causal_runs(rows: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     return trials, runs
 
 
-def merge_causal_alignment(rows: pd.DataFrame, bnci_rows: pd.DataFrame | None) -> dict[str, pd.DataFrame]:
+def causal_alignment_tables(dataset: str, rows: pd.DataFrame) -> tuple[dict[str, pd.DataFrame], pd.DataFrame]:
+    """The causal alignment tables of ``dataset``, and the run scores."""
+    prefix = datasets.settings(dataset).file_prefix
     trials, runs = causal_runs(rows)
-    comparisons = [comparison_table(runs, "Lee2019_MI")]
+    kept_mask = trials["alignment"].isin(TRIAL_ALIGNMENTS)
+    kept_rows = trials[kept_mask]
+    kept_trials = kept_rows.reset_index(drop=True)
+    tables = {
+        f"{prefix}_causal_alignment_trials.csv.gz": kept_trials,
+        f"{prefix}_causal_alignment_runs.csv.gz": runs,
+        f"{prefix}_causal_alignment_summary.csv": base.summarise_runs(runs),
+        f"{prefix}_causal_alignment_trial_bins.csv": base.summarise_trial_bins(trials),
+        f"{prefix}_causal_alignment_comparisons.csv": comparison_table(runs, dataset),
+    }
+    return tables, runs
+
+
+def merge_causal_alignment(rows: pd.DataFrame, bnci_rows: pd.DataFrame | None) -> dict[str, pd.DataFrame]:
+    """The tables of Lee2019_MI, with the comparisons of BNCI2014_001 in the same comparison table."""
+    tables, _ = causal_alignment_tables("Lee2019_MI", rows)
     if bnci_rows is not None:
         _, bnci_runs = causal_runs(bnci_rows)
-        comparisons.append(comparison_table(bnci_runs, "BNCI2014_001"))
-    kept_trials = trials[trials["alignment"].isin(TRIAL_ALIGNMENTS)].reset_index(drop=True)
-    return {
-        "lee2019_mi_causal_alignment_trials.csv.gz": kept_trials,
-        "lee2019_mi_causal_alignment_runs.csv.gz": runs,
-        "lee2019_mi_causal_alignment_summary.csv": base.summarise_runs(runs),
-        "lee2019_mi_causal_alignment_trial_bins.csv": base.summarise_trial_bins(trials),
-        "lee2019_mi_causal_alignment_comparisons.csv": pd.concat(comparisons, ignore_index=True),
-    }
+        name = "lee2019_mi_causal_alignment_comparisons.csv"
+        comparisons = [tables[name], comparison_table(bnci_runs, "BNCI2014_001")]
+        tables[name] = pd.concat(comparisons, ignore_index=True)
+    return tables
 
 
 def trial_counts(data: dict) -> pd.DataFrame:
