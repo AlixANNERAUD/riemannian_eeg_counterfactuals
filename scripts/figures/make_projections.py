@@ -12,38 +12,26 @@ import matplotlib.pyplot as plt
 import mne
 import numpy as np
 from matplotlib.colors import LinearSegmentedColormap, TwoSlopeNorm
-from moabb.datasets import BNCI2014_001
-from pyriemann.classification import MDM
 from pyriemann.geometry.base import expm, sqrtm
 from pyriemann.geometry.mean import mean_riemann
 from pyriemann.geometry.tangentspace import tangent_space
 from sklearn.decomposition import PCA
-from sklearn.preprocessing import LabelEncoder
 from figure_tools import (
-    REPORT_STYLE, TEXT_PRIMARY, TEXT_SECONDARY, french, parse_output_directory, save, source_note,
+    CLASS_NAMES, REPORT_STYLE, TEXT_PRIMARY, TEXT_SECONDARY, french, load_reference_trials,
+    parse_output_directory, save, source_note, train_reference_spdnet,
 )
 
 OUTPUT = parse_output_directory(__doc__)
 warnings.filterwarnings("ignore")
 mne.set_log_level("WARNING")
 
-from utilities.classification.spdnet import build_spdnet, train_spdnet
 from utilities.counterfactuals import (
     dominant_rank_one, mdm_margin_gradient, search_target_on_ray, tangent_ray, whitened_log,
 )
-from utilities.covariances import compute_covariances
-from utilities.preprocessing import load_motor_imagery_epochs, split_stratified
 from utilities.spdnet_counterfactuals import (
-    freeze_spdnet_float64, spdnet_logits, spdnet_margin_gradient, search_target_on_ray_spdnet,
+    spdnet_logits, spdnet_margin_gradient, search_target_on_ray_spdnet,
 )
 
-SUBJECT_ID = 1
-FILTER_BAND = (7, 35)
-EVENTS = {"left_hand": 1, "right_hand": 2}
-TEST_SIZE = 0.2
-SPLIT_SEED = 0
-SPDNET_SEED = 42
-TRIALS_PER_CLASS = 2
 RANK_ONE_BUDGET_FACTOR = 3
 RAY_POINTS = 120
 GRID_POINTS = 121
@@ -52,7 +40,6 @@ RANK_ONE = "#257de0"
 REFERENCE = "#f47230"
 GRADIENT = "#00b894"
 DIVERGING = LinearSegmentedColormap.from_list("diverging", ["#ec4647", "#efefef", "#257de0"])
-CLASS_NAMES = {"left_hand": "main gauche", "right_hand": "main droite"}
 CLASS_MARKERS = {"left_hand": "o", "right_hand": "^"}
 
 plt.rcParams.update(REPORT_STYLE)
@@ -73,21 +60,10 @@ def slice_matrices(C, first, second, a_values, b_values):
 
 
 # Données et modèles, comme aux notebooks 05 et 07 --------------------------
-epochs, labels, metadata = load_motor_imagery_epochs(
-    BNCI2014_001(), subjects=[SUBJECT_ID], filters=[FILTER_BAND], events=EVENTS)
-covariances = compute_covariances(epochs.get_data())
-del epochs
-train_index, test_index = split_stratified(labels, test_size=TEST_SIZE, random_state=SPLIT_SEED)
-X_train, X_test = covariances[train_index], covariances[test_index]
-y_train, y_test = labels[train_index], labels[test_index]
-mdm = MDM(metric="riemann").fit(X_train, y_train)
-prediction = mdm.predict(X_test)
-correct = np.flatnonzero(prediction == y_test)
+trials = load_reference_trials()
+X_train, X_test, y_train, y_test = trials.X_train, trials.X_test, trials.y_train, trials.y_test
+mdm, prediction, chosen = trials.mdm, trials.prediction, trials.chosen
 print("MDM accuracy", (prediction == y_test).mean())
-
-chosen = []
-for class_name in mdm.classes_:
-    chosen.extend([index for index in correct if prediction[index] == class_name][:TRIALS_PER_CLASS])
 
 
 def target_of(class_name):
@@ -233,14 +209,11 @@ axis = slice_figure(
     [(tuple(budget * np.array(reference_coordinates)), "centre " + CLASS_NAMES[example_target])])
 
 # P3. Coupe exacte, SPDNet, plan des deux axes principaux du gradient --------
-encoder = LabelEncoder().fit(y_train)
-spdnet = build_spdnet(input_dim=X_train.shape[1], n_outputs=2, seed=SPDNET_SEED)
-spdnet, _, seconds = train_spdnet(spdnet, X_train, encoder.transform(y_train), seed=SPDNET_SEED, device="cpu")
-network = freeze_spdnet_float64(spdnet)
-network_prediction = spdnet_logits(network, X_test).argmax(axis=1)
-print("SPDNet accuracy", (network_prediction == encoder.transform(y_test)).mean(), "training seconds", seconds)
-network_correct = np.flatnonzero(network_prediction == encoder.transform(y_test))
-network_example = example if example in network_correct else int(network_correct[0])
+reference = train_reference_spdnet(trials)
+encoder, network = reference.encoder, reference.network
+network_prediction, network_example = reference.prediction, reference.example
+accuracy = (network_prediction == encoder.transform(y_test)).mean()
+print("SPDNet accuracy", accuracy, "training seconds", reference.seconds)
 network_C = X_test[network_example]
 network_target = 1 - int(network_prediction[network_example])
 network_gradient = spdnet_margin_gradient(network, network_C, network_target)
