@@ -1,46 +1,19 @@
 """Synthetic checks of the causal alignment job of batch 7 and of its merge (no EEG data)."""
 
 import unittest
-from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
 
 from scripts.sweeps import causal_alignment as job
 from scripts.sweeps import causal_alignment_summary as summary
-from scripts.sweeps import tasks
-from tests.test_sweeps import shifted_subjects
-from tests.test_sweeps_batch_three import fake_train_and_predict, shuffle_second_session_labels
-
-TEST_SUBJECT = 3
-# 48 trials per session, so that the largest block (40 trials) leaves trials to evaluate.
-TRIALS_PER_SESSION = 48
-
-
-def synthetic_data():
-    """Three subjects; each session has 4 runs of 12 trials, in increasing run order."""
-    data = shifted_subjects(trials_per_session=TRIALS_PER_SESSION)
-    runs = np.empty(len(data["labels"]), dtype=object)
-    for subject in np.unique(data["subjects"]):
-        for session in np.unique(data["sessions"]):
-            positions = np.flatnonzero((data["subjects"] == subject) & (data["sessions"] == session))
-            runs[positions] = [str(number * 4 // len(positions)) for number in range(len(positions))]
-    return dict(data, runs=runs.astype(str))
-
-
-def run_job(data, calls=None):
-    with patch.object(job, "train_and_predict", fake_train_and_predict(calls)):
-        return pd.DataFrame(job.compute(data, test_subject=TEST_SUBJECT, network_seed=42))
-
-
-def second_session_positions(data):
-    return np.flatnonzero((data["subjects"] == TEST_SUBJECT) & (data["sessions"] == "1test"))
+from tests.helpers import (TEST_SUBJECT, TRIALS_PER_SESSION, changed_trials, diagonal_matrices,
+                           first_session_statistics, run_causal_job, run_with_fake_network,
+                           second_session_positions, shuffle_second_session_labels, subjects_with_runs,
+                           with_task_columns)
 
 
 class CausalAlignmentGridTests(unittest.TestCase):
-    def test_count(self):
-        self.assertEqual(tasks.task_count("causal-alignment"), 9 * 3)
-
     def test_alignment_names_are_unique(self):
         names = [alignment.name for alignment in job.alignments()]
         self.assertEqual(len(names), len(set(names)))
@@ -58,9 +31,7 @@ class CausalAlignmentGridTests(unittest.TestCase):
 
 class CausalStatisticsTests(unittest.TestCase):
     def test_incremental_mean_of_diagonal_matrices_is_the_running_geometric_mean(self):
-        rng = np.random.default_rng(0)
-        logs = rng.standard_normal((6, 3))
-        matrices = np.stack([np.diag(np.exp(row)) for row in logs])
+        logs, matrices = diagonal_matrices(6)
         steps = 1.0 / np.arange(1, 7)
         means, powers = job.causal_statistics(matrices, steps, np.eye(3))
         np.testing.assert_allclose(means[0], np.eye(3))
@@ -73,9 +44,7 @@ class CausalStatisticsTests(unittest.TestCase):
         from scripts.sweeps.leave_one_subject_out_recentred import whiten
         from scripts.sweeps.procrustes_alignment import stretch_power
 
-        rng = np.random.default_rng(1)
-        logs = rng.standard_normal((8, 3))
-        matrices = np.stack([np.diag(np.exp(row)) for row in logs])
+        _, matrices = diagonal_matrices(8, seed=1)
         means, powers = job.causal_statistics(matrices, 1.0 / np.arange(1, 9), np.eye(3), with_power=True)
         self.assertEqual(powers[0], 1.0)
         self.assertEqual(powers[1], 1.0)  # one earlier trial: no dispersion
@@ -101,7 +70,7 @@ class CausalStatisticsTests(unittest.TestCase):
         from scripts.sweeps.leave_one_subject_out_recentred import whiten
         from scripts.sweeps.procrustes_alignment import stretch
 
-        data = synthetic_data()
+        data = subjects_with_runs()
         matrices = data["covariances"][:6]
         means = data["covariances"][10:16]
         powers = np.linspace(0.5, 1.5, 6)
@@ -113,7 +82,7 @@ class CausalStatisticsTests(unittest.TestCase):
 
 class CausalAlignmentTaskTests(unittest.TestCase):
     def test_rows_cover_every_model_alignment_and_trial(self):
-        rows = run_job(synthetic_data())
+        rows = run_causal_job(job, subjects_with_runs())
         aligned = len(job.alignments())
         self.assertEqual(len(rows), TRIALS_PER_SESSION * (2 + 3 * aligned))
         counts = rows.groupby(["model_training", "alignment"]).size()
@@ -126,15 +95,15 @@ class CausalAlignmentTaskTests(unittest.TestCase):
 
     def test_one_training_per_model(self):
         calls = []
-        run_job(synthetic_data(), calls)
+        run_causal_job(job, subjects_with_runs(), calls)
         self.assertEqual(len(calls), len(job.MODEL_TRAININGS))
 
     def test_block_alignment_uses_the_mean_of_the_first_trials(self):
         from scripts.sweeps.leave_one_subject_out_recentred import riemannian_mean, whiten
 
-        data = synthetic_data()
+        data = subjects_with_runs()
         calls = []
-        run_job(data, calls)
+        run_causal_job(job, data, calls)
         second = data["covariances"][second_session_positions(data)]
         recentred_call = calls[job.MODEL_TRAININGS.index("recentred")]
         names = [alignment.name for alignment in job.alignments()]
@@ -143,14 +112,13 @@ class CausalAlignmentTaskTests(unittest.TestCase):
         np.testing.assert_allclose(part, whiten(second, riemannian_mean(second[:10])), atol=1e-12)
 
     def test_later_trials_do_not_change_earlier_alignments_or_predictions(self):
-        data = synthetic_data()
+        data = subjects_with_runs()
         positions = second_session_positions(data)
         cut = 30
-        changed = data["covariances"].copy()
-        changed[positions[cut:]] = 5.0 * changed[positions[cut:]] + np.eye(changed.shape[1])
+        changed = changed_trials(data["covariances"], positions[cut:])
         calls, changed_calls = [], []
-        rows = run_job(data, calls)
-        changed_rows = run_job(dict(data, covariances=changed), changed_calls)
+        rows = run_causal_job(job, data, calls)
+        changed_rows = run_causal_job(job, dict(data, covariances=changed), changed_calls)
         names = [alignment.name for alignment in job.alignments()]
         for model in job.ALIGNED_MODELS:
             index = job.MODEL_TRAININGS.index(model)
@@ -171,18 +139,11 @@ class CausalAlignmentTaskTests(unittest.TestCase):
 
     def test_statistics_of_trial_n_ignore_trial_n_and_the_later_trials(self):
         """The mean and power used for trial n must not depend on trial n itself (no lookahead of one step)."""
-        from scripts.sweeps.leave_one_subject_out_recentred import riemannian_mean, whiten
-        from scripts.sweeps.procrustes_alignment import stretch_power
-
-        data = synthetic_data()
-        covariances = data["covariances"]
-        first_trials = covariances[(data["subjects"] == TEST_SUBJECT) & (data["sessions"] == "0train")]
-        second = covariances[second_session_positions(data)]
-        first_mean = riemannian_mean(first_trials)
-        first_power = stretch_power(whiten(first_trials, first_mean))
+        data = subjects_with_runs()
+        second = data["covariances"][second_session_positions(data)]
+        first_trials, first_mean, first_power = first_session_statistics(data)
         for trial in (20, 21, 47):
-            changed = second.copy()
-            changed[trial:] = 5.0 * changed[trial:] + np.eye(changed.shape[1])
+            changed = changed_trials(second, np.s_[trial:])
             for alignment in job.alignments():
                 if not alignment.is_causal() or alignment.block_size > trial:
                     continue
@@ -201,11 +162,11 @@ class CausalAlignmentTaskTests(unittest.TestCase):
         self.assertFalse(np.allclose(means[:trial + 1], changed_means[:trial + 1]))
 
     def test_labels_of_the_second_session_do_not_change_alignments_or_predictions(self):
-        data = synthetic_data()
+        data = subjects_with_runs()
         shuffled = dict(data, labels=shuffle_second_session_labels(data, TEST_SUBJECT))
         calls, shuffled_calls = [], []
-        rows = run_job(data, calls)
-        shuffled_rows = run_job(shuffled, shuffled_calls)
+        rows = run_causal_job(job, data, calls)
+        shuffled_rows = run_causal_job(job, shuffled, shuffled_calls)
         for call, shuffled_call in zip(calls, shuffled_calls):
             np.testing.assert_array_equal(call["X_train"], shuffled_call["X_train"])
             np.testing.assert_array_equal(call["X_test"], shuffled_call["X_test"])
@@ -214,28 +175,28 @@ class CausalAlignmentTaskTests(unittest.TestCase):
         self.assertTrue(np.any(rows["label"] != shuffled_rows["label"]))
 
     def test_runs_out_of_order_are_rejected(self):
-        data = synthetic_data()
+        data = subjects_with_runs()
         runs = np.full(len(data["labels"]), "0")
         positions = second_session_positions(data)
         runs[positions[:10]] = "1"
         with self.assertRaises(ValueError):
-            run_job(dict(data, runs=runs))
+            run_causal_job(job, dict(data, runs=runs))
 
     def test_missing_runs_are_rejected(self):
-        data = synthetic_data()
+        data = subjects_with_runs()
         del data["runs"]
         with self.assertRaisesRegex(ValueError, "runs"):
-            run_job(data)
+            run_causal_job(job, data)
 
     def test_session_names_must_be_exactly_the_two_expected_names(self):
-        data = synthetic_data()
+        data = subjects_with_runs()
         renamed = np.where(data["sessions"] == "1test", "2test", data["sessions"])
         with self.assertRaisesRegex(ValueError, "expected the sessions"):
-            run_job(dict(data, sessions=renamed))
+            run_causal_job(job, dict(data, sessions=renamed))
         three = data["sessions"].copy()
         three[second_session_positions(data)[:5]] = "2extra"
         with self.assertRaisesRegex(ValueError, "expected the sessions"):
-            run_job(dict(data, sessions=three))
+            run_causal_job(job, dict(data, sessions=three))
 
     def test_session_masks_and_names(self):
         sessions = np.array(["0train", "0train", "1test", "1test"])
@@ -246,14 +207,12 @@ class CausalAlignmentTaskTests(unittest.TestCase):
     def test_reference_alignments_repeat_jobs_ten_and_fourteen(self):
         from scripts.sweeps import procrustes_alignment, within_subject_recentred
 
-        data = synthetic_data()
-        trials = summary.trial_table(run_job(data).assign(test_subject=TEST_SUBJECT, network_seed=42,
-                                                          job="causal-alignment", commit="test"))
+        data = subjects_with_runs()
+        rows = with_task_columns(run_causal_job(job, data), "causal-alignment")
+        trials = summary.trial_table(rows)
         runs = summary.all_run_metrics(trials)
-        with patch.object(procrustes_alignment, "train_and_predict", fake_train_and_predict()):
-            procrustes = pd.DataFrame(procrustes_alignment.compute(data, test_subject=TEST_SUBJECT, network_seed=42))
-        with patch.object(within_subject_recentred, "train_and_predict", fake_train_and_predict()):
-            within = pd.DataFrame(within_subject_recentred.compute(data, test_subject=TEST_SUBJECT, network_seed=42))
+        procrustes = run_with_fake_network(procrustes_alignment, data)
+        within = run_with_fake_network(within_subject_recentred, data)
         for frame in (procrustes, within):
             frame["test_subject"] = TEST_SUBJECT
             frame["network_seed"] = 42

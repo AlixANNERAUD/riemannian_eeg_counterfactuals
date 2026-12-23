@@ -3,11 +3,10 @@
 import unittest
 
 import numpy as np
-from pyriemann.classification import MDM
 from pyriemann.geometry.distance import distance_riemann
 
-from tests.test_counterfactuals import two_class_dataset
-from utilities.counterfactuals import mdm_margin, mdm_margin_gradient, search_target_on_ray, whitened_log
+from tests.helpers import mdm_flip_cases, random_stiefel, unit_stiefel_tangent
+from utilities.counterfactuals import mdm_margin, mdm_margin_gradient, search_target_on_ray
 from utilities.rank_one_optimization import prepare_rank_one_problem, rank_one_ray_margin
 from utilities.rank_two import rank_two_directions, verify_counterfactual
 from utilities.rank_two_optimization import (
@@ -25,18 +24,6 @@ from utilities.rank_two_optimization import (
     rank_two_ray_margin_derivatives,
     retract_on_stiefel,
 )
-
-
-def random_stiefel(rng, n_channels):
-    """Random n x 2 matrix with orthonormal columns."""
-    matrix, _ = np.linalg.qr(rng.standard_normal((n_channels, 2)))
-    return matrix
-
-
-def unit_stiefel_tangent(rng, U):
-    """Random tangent vector of St(n, 2) at ``U``, with Frobenius norm 1."""
-    tangent = project_on_stiefel_tangent(U, rng.standard_normal(U.shape))
-    return tangent / np.linalg.norm(tangent)
 
 
 def descend(model, C, target, budget, initial_U, initial_angle, max_iterations):
@@ -144,17 +131,7 @@ class StiefelTests(unittest.TestCase):
 class MdmRankTwoOptimizationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.X, cls.y = two_class_dataset()
-        cls.model = MDM(metric="riemann").fit(cls.X, cls.y)
-        predictions = cls.model.predict(cls.X)
-        correct = np.flatnonzero(predictions == cls.y)
-        cls.cases = []
-        for index in correct[:: max(1, len(correct) // 6)]:
-            target = "b" if predictions[index] == "a" else "a"
-            C = cls.X[index]
-            target_position = list(cls.model.classes_).index(target)
-            budget = float(np.linalg.norm(whitened_log(C, cls.model.covmeans_[target_position])))
-            cls.cases.append((C, target, budget))
+        cls.X, cls.y, cls.model, cls.cases = mdm_flip_cases()
 
     def test_closed_form_margin_matches_the_model(self):
         rng = np.random.default_rng(10)

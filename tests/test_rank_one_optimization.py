@@ -3,9 +3,8 @@
 import unittest
 
 import numpy as np
-from pyriemann.classification import MDM
 
-from tests.test_counterfactuals import two_class_dataset
+from tests.helpers import mdm_flip_cases, unit_tangent
 from utilities.counterfactuals import (
     mdm_margin,
     search_target_on_ray,
@@ -26,12 +25,6 @@ from utilities.rank_one_optimization import (
     rank_one_ray_margin_derivatives,
     retract_on_sphere,
 )
-
-
-def unit_tangent(rng, u):
-    """Random unit vector orthogonal to ``u``."""
-    vector = project_on_sphere_tangent(u, rng.standard_normal(len(u)))
-    return vector / np.linalg.norm(vector)
 
 
 class SphereTests(unittest.TestCase):
@@ -58,18 +51,7 @@ class SphereTests(unittest.TestCase):
 class RankOneOptimizationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.X, cls.y = two_class_dataset()
-        cls.model = MDM(metric='riemann').fit(cls.X, cls.y)
-        predictions = cls.model.predict(cls.X)
-        correct = np.flatnonzero(predictions == cls.y)
-        cls.cases = []
-        for index in correct[:: max(1, len(correct) // 6)]:
-            initial = predictions[index]
-            target = 'b' if initial == 'a' else 'a'
-            C = cls.X[index]
-            target_position = list(cls.model.classes_).index(target)
-            budget = float(np.linalg.norm(whitened_log(C, cls.model.covmeans_[target_position])))
-            cls.cases.append((C, target, budget))
+        cls.X, cls.y, cls.model, cls.cases = mdm_flip_cases()
 
     def test_closed_form_margin_matches_model(self):
         rng = np.random.default_rng(2)

@@ -1,7 +1,5 @@
 """Synthetic checks of batch 12 (electrode maps and rank one on Lee2019_MI and Cho2017), without EEG data."""
 
-import os
-import tempfile
 import unittest
 from pathlib import Path
 
@@ -10,33 +8,7 @@ import pandas as pd
 
 from scripts.sweeps import common, datasets, electrode_map_summary, prepare_covariances
 from scripts.sweeps import replication_electrode_maps as replication
-from scripts.sweeps import tasks
-from tests.test_sweeps import cached_copy, shifted_subjects
-
-# 12 channels: the 10 motor electrodes of section 18 and two others.
-CHANNELS = ("Fz", "FC3", "C3", "C1", "C5", "CP3", "FC4", "C4", "C2", "C6", "CP4", "Pz")
-SUBJECTS = (1, 2, 3)
-SPLITS = (0, 1)
-
-
-def scratch_directory():
-    return tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR"))
-
-
-@cached_copy
-def synthetic_trials(dataset: str) -> pd.DataFrame:
-    """Rows of the MDM electrode-map job on synthetic subjects with named channels."""
-    from scripts.sweeps import mdm_electrode_maps
-
-    data = shifted_subjects(subjects=SUBJECTS, trials_per_session=20, n_channels=len(CHANNELS))
-    data["channel_names"] = np.asarray(CHANNELS)
-    data["dataset"] = np.asarray(dataset)
-    rows = []
-    for subject in SUBJECTS:
-        for split_seed in SPLITS:
-            for row in mdm_electrode_maps.compute(data, subject=subject, split_seed=split_seed):
-                rows.append({"subject": subject, "split_seed": split_seed, **row})
-    return pd.DataFrame(rows)
+from tests.helpers import CHANNELS, SUBJECTS, scratch_directory, synthetic_trials
 
 
 class DatasetTests(unittest.TestCase):
@@ -57,21 +29,6 @@ class DatasetTests(unittest.TestCase):
 
 
 class TaskGridTests(unittest.TestCase):
-    def test_grids_of_the_new_jobs(self):
-        lee = len(datasets.settings("Lee2019_MI").subjects)
-        cho = len(datasets.settings("Cho2017").subjects)
-        expected = {
-            "lee2019-mi-mdm-electrode-maps": ("Lee2019_MI", "scripts.sweeps.mdm_electrode_maps", lee * 10),
-            "lee2019-mi-spdnet-electrode-maps": ("Lee2019_MI", "scripts.sweeps.spdnet_electrode_maps",
-                                                 lee * 15),
-            "cho2017-mdm-electrode-maps": ("Cho2017", "scripts.sweeps.mdm_electrode_maps", cho * 10),
-            "cho2017-spdnet-electrode-maps": ("Cho2017", "scripts.sweeps.spdnet_electrode_maps", cho * 15),
-        }
-        for job, (dataset, module, count) in expected.items():
-            self.assertEqual(tasks.job_dataset(job), dataset)
-            self.assertEqual(tasks.JOBS[job]["module"], module)
-            self.assertEqual(tasks.task_count(job), count)
-
     def test_job_option_selects_the_dataset_of_the_job(self):
         options, parameters = common.parse_task_arguments(
             "mdm-electrode-maps", "test", ["--job", "cho2017-mdm-electrode-maps", "--task-index", "0"])

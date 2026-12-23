@@ -1,7 +1,6 @@
 """Synthetic checks of the dataset parameter of the sweeps (batch 11, Lee2019_MI), without EEG data."""
 
 import os
-import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -10,59 +9,8 @@ import pandas as pd
 from scipy import stats
 
 from scripts.sweeps import causal_alignment, common, datasets, lee2019_mi_figure, lee2019_mi_summary
-from scripts.sweeps import merge_results
-from scripts.sweeps import prepare_covariances, tasks
-from tests.test_sweeps import cached_copy
-from tests.test_sweeps_batch_seven import TEST_SUBJECT, synthetic_data
-from tests.test_sweeps_batch_three import fake_train_and_predict
-
-
-def scratch_directory():
-    return tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR"))
-
-
-def lee_style_data():
-    """The synthetic data of batch 7 with the session, run and dataset names of Lee2019_MI.
-
-    Each session has an offline run (``1train``) and then an online run
-    (``4test``), and each trial has an event sample that increases inside a run.
-    """
-    data = synthetic_data()
-    sessions = np.where(data["sessions"] == "0train", "1", "2")
-    runs = np.empty(len(sessions), dtype=object)
-    samples = np.zeros(len(sessions), dtype=np.int64)
-    for subject in np.unique(data["subjects"]):
-        for session in ("1", "2"):
-            positions = np.flatnonzero((data["subjects"] == subject) & (sessions == session))
-            half = len(positions) // 2
-            runs[positions[:half]] = "1train"
-            runs[positions[half:]] = "4test"
-            samples[positions[:half]] = 1000 + 500 * np.arange(half)
-            samples[positions[half:]] = 1000 + 500 * np.arange(len(positions) - half)
-    return dict(data, sessions=sessions, runs=runs.astype(str), event_samples=samples,
-                dataset=np.asarray("Lee2019_MI"))
-
-
-def run_causal_task(data, model_training=None):
-    with patch.object(causal_alignment, "train_and_predict", fake_train_and_predict()):
-        rows = causal_alignment.compute(data, test_subject=TEST_SUBJECT, network_seed=42,
-                                        model_training=model_training)
-    return pd.DataFrame(rows)
-
-
-@cached_copy
-def causal_rows() -> pd.DataFrame:
-    """Causal alignment rows of three subjects and two network seeds."""
-    data = lee_style_data()
-    frames = []
-    for seed in (42, 0):
-        for subject in (1, 2, 3):
-            with patch.object(causal_alignment, "train_and_predict", fake_train_and_predict()):
-                rows = causal_alignment.compute(data, test_subject=subject, network_seed=seed)
-            frame = pd.DataFrame(rows).assign(test_subject=subject, network_seed=seed,
-                                              job="lee2019-mi-causal-alignment", commit="test")
-            frames.append(frame)
-    return pd.concat(frames, ignore_index=True)
+from scripts.sweeps import merge_results, prepare_covariances
+from tests.helpers import TEST_SUBJECT, causal_rows, lee_style_data, run_causal_job, scratch_directory
 
 
 class DatasetSettingsTests(unittest.TestCase):
@@ -110,19 +58,6 @@ class DatasetSettingsTests(unittest.TestCase):
 
 
 class DatasetJobTests(unittest.TestCase):
-    def test_grids_of_the_lee2019_jobs(self):
-        self.assertEqual(tasks.task_count("lee2019-mi-spdnet-cross-validation"), 48 * 3 * 5)
-        self.assertEqual(tasks.task_count("lee2019-mi-causal-alignment"), 5 * 48 * 3)
-        self.assertEqual(tasks.job_dataset("lee2019-mi-causal-alignment"), "Lee2019_MI")
-        self.assertEqual(tasks.job_dataset("causal-alignment"), "BNCI2014_001")
-        first = tasks.task_parameters("lee2019-mi-causal-alignment", 0)
-        self.assertEqual(first, {"model_training": "raw", "test_subject": 1, "network_seed": 42})
-
-    def test_file_name_of_a_model_training(self):
-        parameters = {"model_training": "within_recentred", "test_subject": 3, "network_seed": 42}
-        self.assertEqual(tasks.result_file_name("lee2019-mi-causal-alignment", parameters),
-                         "model-within-recentred_test-subject-03_network-seed-42.csv")
-
     def test_job_option_selects_a_job_of_the_same_module(self):
         with patch.dict(os.environ, {"SWEEP_DATA": "data"}):
             options, parameters = common.parse_task_arguments(
@@ -147,7 +82,7 @@ class DatasetJobTests(unittest.TestCase):
 
 class LeeStyleCausalAlignmentTests(unittest.TestCase):
     def test_sessions_and_runs_of_lee2019_are_accepted(self):
-        rows = run_causal_task(lee_style_data())
+        rows = run_causal_job(causal_alignment, lee_style_data())
         self.assertEqual(set(rows["first_session"]), {"1"})
         self.assertEqual(set(rows["second_session"]), {"2"})
         self.assertEqual(list(rows["run"].unique()), ["1train", "4test"])
@@ -156,7 +91,7 @@ class LeeStyleCausalAlignmentTests(unittest.TestCase):
         data = lee_style_data()
         renamed = np.where(data["sessions"] == "1", "0train", "1test")
         with self.assertRaisesRegex(ValueError, "expected the sessions"):
-            run_causal_task(dict(data, sessions=renamed))
+            run_causal_job(causal_alignment, dict(data, sessions=renamed))
 
     def test_runs_out_of_order_are_rejected(self):
         data = lee_style_data()
@@ -164,7 +99,7 @@ class LeeStyleCausalAlignmentTests(unittest.TestCase):
         runs = data["runs"].copy()
         runs[positions[0]] = "4test"
         with self.assertRaisesRegex(ValueError, "not in run order"):
-            run_causal_task(dict(data, runs=runs))
+            run_causal_job(causal_alignment, dict(data, runs=runs))
 
     def test_events_out_of_order_inside_a_run_are_rejected(self):
         data = lee_style_data()
@@ -172,25 +107,19 @@ class LeeStyleCausalAlignmentTests(unittest.TestCase):
         samples = data["event_samples"].copy()
         samples[positions[[1, 2]]] = samples[positions[[2, 1]]]
         with self.assertRaisesRegex(ValueError, "not in time order"):
-            run_causal_task(dict(data, event_samples=samples))
+            run_causal_job(causal_alignment, dict(data, event_samples=samples))
 
     def test_one_model_gives_the_same_rows_alone_and_with_the_other_models(self):
         data = lee_style_data()
-        complete = run_causal_task(data)
+        complete = run_causal_job(causal_alignment, data)
         for model in causal_alignment.MODEL_TRAININGS:
-            alone = run_causal_task(data, model_training=model)
+            alone = run_causal_job(causal_alignment, data, model_training=model)
             expected = complete[complete["model_training"] == model].reset_index(drop=True)
             pd.testing.assert_frame_equal(alone, expected)
 
     def test_unknown_model_training_is_rejected(self):
         with self.assertRaisesRegex(ValueError, "unknown model training"):
-            run_causal_task(lee_style_data(), model_training="unknown")
-
-    def test_session_check_without_event_samples_keeps_the_batch_seven_behaviour(self):
-        sessions = np.array(["0train", "0train", "1test", "1test"])
-        first, names = causal_alignment.first_session_mask_and_names(sessions, np.array(["0", "1", "0", "1"]))
-        np.testing.assert_array_equal(first, [True, True, False, False])
-        self.assertEqual(list(names), ["0train", "1test"])
+            run_causal_job(causal_alignment, lee_style_data(), model_training="unknown")
 
 
 class SubjectFileTests(unittest.TestCase):

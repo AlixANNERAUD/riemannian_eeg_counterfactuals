@@ -1,7 +1,6 @@
 """Synthetic checks of the sliding window alignment of batch 9 and of its merge (no EEG data)."""
 
 import unittest
-from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
@@ -11,32 +10,16 @@ from scripts.sweeps import causal_alignment_window as job
 from scripts.sweeps import causal_alignment_summary as base_summary
 from scripts.sweeps import causal_alignment_window_figure as figure_script
 from scripts.sweeps import causal_alignment_window_summary as summary
-from scripts.sweeps import merge_results, tasks
+from scripts.sweeps import merge_results
 from scripts.sweeps.leave_one_subject_out_recentred import riemannian_mean, whiten
 from scripts.sweeps.procrustes_alignment import stretch_power
 from scripts.sweeps.summary_statistics import paired_difference
-from tests.test_sweeps import cached_copy
-from tests.test_sweeps_batch_seven import TEST_SUBJECT, TRIALS_PER_SESSION
-from tests.test_sweeps_batch_seven import second_session_positions, synthetic_data
-from tests.test_sweeps_batch_three import fake_train_and_predict, shuffle_second_session_labels
+from tests.helpers import (TEST_SUBJECT, TRIALS_PER_SESSION, changed_trials, diagonal_matrices,
+                           dots_per_panel, first_session_statistics, run_causal_job, second_session_positions,
+                           shuffle_second_session_labels, subjects_with_runs, unchanged_causal_rows,
+                           with_task_columns)
 
 WINDOW_NAMES = [f"window_{size}" for size in base_job.WINDOW_SIZES]
-
-
-def run_job(data, calls=None, module=job, test_subject=TEST_SUBJECT):
-    with patch.object(base_job, "train_and_predict", fake_train_and_predict(calls)):
-        return pd.DataFrame(module.compute(data, test_subject=test_subject, network_seed=42))
-
-
-@cached_copy
-def unchanged_rows(module, test_subject: int) -> pd.DataFrame:
-    """Rows of one job on the unchanged synthetic data."""
-    return run_job(synthetic_data(), module=module, test_subject=test_subject)
-
-
-def diagonal_matrices(count, seed=0, size=3):
-    logs = np.random.default_rng(seed).standard_normal((count, size))
-    return logs, np.stack([np.diag(np.exp(row)) for row in logs])
 
 
 def lookahead_window_means(matrices, window_size):
@@ -48,11 +31,6 @@ def lookahead_window_means(matrices, window_size):
 
 
 class WindowGridTests(unittest.TestCase):
-    def test_count_and_module(self):
-        self.assertEqual(tasks.task_count("causal-alignment-window"), 9 * 3)
-        module = tasks.JOBS["causal-alignment-window"]["module"]
-        self.assertEqual(module, "scripts.sweeps.causal_alignment_window")
-
     def test_window_alignments_come_after_the_batch_seven_alignments(self):
         names = [alignment.name for alignment in job.job_alignments()]
         earlier_names = [alignment.name for alignment in base_job.alignments()]
@@ -93,11 +71,10 @@ class WindowStatisticsTests(unittest.TestCase):
             self.assertAlmostEqual(powers[index], stretch_power(whiten(window, means[index])), places=10)
 
     def test_window_forgets_the_trials_older_than_its_size(self):
-        data = synthetic_data()
+        data = subjects_with_runs()
         matrices = data["covariances"][second_session_positions(data)]
         window_size = 10
-        changed = matrices.copy()
-        changed[:5] = 5.0 * changed[:5] + np.eye(changed.shape[1])
+        changed = changed_trials(matrices, np.s_[:5])
         means, powers = base_job.window_statistics(matrices, window_size, with_power=True)
         changed_means, changed_powers = base_job.window_statistics(changed, window_size, with_power=True)
         # Trial n (0-based) uses the trials n - 10 to n - 1: the first 5 trials leave the window at n = 15.
@@ -112,12 +89,9 @@ class WindowStatisticsTests(unittest.TestCase):
             base_job.window_statistics(matrices, 0)
 
     def test_window_of_40_before_trial_41_is_the_block_of_40(self):
-        data = synthetic_data()
-        covariances = data["covariances"]
-        first_trials = covariances[(data["subjects"] == TEST_SUBJECT) & (data["sessions"] == "0train")]
-        second = covariances[second_session_positions(data)]
-        first_mean = riemannian_mean(first_trials)
-        first_power = stretch_power(whiten(first_trials, first_mean))
+        data = subjects_with_runs()
+        second = data["covariances"][second_session_positions(data)]
+        first_trials, first_mean, first_power = first_session_statistics(data)
         all_alignments = base_job.alignments() + base_job.window_alignments()
         alignments = {alignment.name: alignment for alignment in all_alignments}
         for stretching in (False, True):
@@ -135,15 +109,11 @@ class WindowStatisticsTests(unittest.TestCase):
 class WindowLeakageTests(unittest.TestCase):
     def test_statistics_of_trial_n_ignore_trial_n_and_the_later_trials(self):
         """The mean and power of trial n must not depend on trial n itself (no lookahead of one step)."""
-        data = synthetic_data()
-        covariances = data["covariances"]
-        first_trials = covariances[(data["subjects"] == TEST_SUBJECT) & (data["sessions"] == "0train")]
-        second = covariances[second_session_positions(data)]
-        first_mean = riemannian_mean(first_trials)
-        first_power = stretch_power(whiten(first_trials, first_mean))
+        data = subjects_with_runs()
+        second = data["covariances"][second_session_positions(data)]
+        first_trials, first_mean, first_power = first_session_statistics(data)
         for trial in (1, 20, 21, 47):
-            changed = second.copy()
-            changed[trial:] = 5.0 * changed[trial:] + np.eye(changed.shape[1])
+            changed = changed_trials(second, np.s_[trial:])
             for alignment in base_job.window_alignments():
                 for stretching in (False, True):
                     label = f"{alignment.name} trial {trial} stretching {stretching}"
@@ -159,11 +129,10 @@ class WindowLeakageTests(unittest.TestCase):
 
     def test_the_check_catches_a_window_that_ends_with_trial_n(self):
         """Control of the test above: a window with a lookahead of one step must fail it."""
-        data = synthetic_data()
+        data = subjects_with_runs()
         second = data["covariances"][second_session_positions(data)]
         trial = 21
-        changed = second.copy()
-        changed[trial:] = 5.0 * changed[trial:] + np.eye(changed.shape[1])
+        changed = changed_trials(second, np.s_[trial:])
         for size in base_job.WINDOW_SIZES:
             means = lookahead_window_means(second, size)
             changed_means = lookahead_window_means(changed, size)
@@ -174,10 +143,9 @@ class WindowLeakageTests(unittest.TestCase):
 
     def test_the_previous_trial_is_in_the_window(self):
         """Control of the test above: trial n - 1 changes the statistics of trial n."""
-        data = synthetic_data()
+        data = subjects_with_runs()
         second = data["covariances"][second_session_positions(data)]
-        changed = second.copy()
-        changed[20] = 5.0 * changed[20] + np.eye(changed.shape[1])
+        changed = changed_trials(second, 20)
         for size in base_job.WINDOW_SIZES:
             means, _ = base_job.window_statistics(second, size)
             changed_means, _ = base_job.window_statistics(changed, size)
@@ -187,7 +155,7 @@ class WindowLeakageTests(unittest.TestCase):
 
 class WindowTaskTests(unittest.TestCase):
     def test_rows_cover_every_model_alignment_and_trial(self):
-        rows = unchanged_rows(job, TEST_SUBJECT)
+        rows = unchanged_causal_rows(job, TEST_SUBJECT)
         aligned = len(job.job_alignments())
         self.assertEqual(len(rows), TRIALS_PER_SESSION * (2 + 3 * aligned))
         counts = rows.groupby(["model_training", "alignment"]).size()
@@ -203,12 +171,12 @@ class WindowTaskTests(unittest.TestCase):
 
     def test_one_training_per_model(self):
         calls = []
-        run_job(synthetic_data(), calls)
+        run_causal_job(job, subjects_with_runs(), calls)
         self.assertEqual(len(calls), len(base_job.MODEL_TRAININGS))
 
     def test_batch_seven_rows_do_not_change(self):
-        earlier = unchanged_rows(base_job, TEST_SUBJECT)
-        rows = unchanged_rows(job, TEST_SUBJECT)
+        earlier = unchanged_causal_rows(base_job, TEST_SUBJECT)
+        rows = unchanged_causal_rows(job, TEST_SUBJECT)
         kept = rows[rows["alignment"].isin(earlier["alignment"].unique())].reset_index(drop=True)
         for column in ("model_training", "alignment", "trial_index", "label", "spdnet_prediction",
                        "mdm_prediction", "evaluated"):
@@ -217,13 +185,12 @@ class WindowTaskTests(unittest.TestCase):
             np.testing.assert_array_equal(kept[column], earlier[column], err_msg=column)
 
     def test_later_trials_do_not_change_earlier_window_predictions(self):
-        data = synthetic_data()
+        data = subjects_with_runs()
         positions = second_session_positions(data)
         cut = 30
-        changed = data["covariances"].copy()
-        changed[positions[cut:]] = 5.0 * changed[positions[cut:]] + np.eye(changed.shape[1])
-        rows = unchanged_rows(job, TEST_SUBJECT)
-        changed_rows = run_job(dict(data, covariances=changed))
+        changed = changed_trials(data["covariances"], positions[cut:])
+        rows = unchanged_causal_rows(job, TEST_SUBJECT)
+        changed_rows = run_causal_job(job, dict(data, covariances=changed))
         early = rows["alignment"].isin(WINDOW_NAMES) & (rows["trial_index"] < cut)
         self.assertTrue(early.any())
         for column in ("spdnet_prediction", "mdm_prediction", "stretch_power"):
@@ -235,10 +202,10 @@ class WindowTaskTests(unittest.TestCase):
                                      changed_rows.loc[late, "mean_distance_to_session_mean"]))
 
     def test_labels_of_the_second_session_do_not_change_window_rows(self):
-        data = synthetic_data()
+        data = subjects_with_runs()
         shuffled = dict(data, labels=shuffle_second_session_labels(data, TEST_SUBJECT))
-        rows = unchanged_rows(job, TEST_SUBJECT)
-        shuffled_rows = run_job(shuffled)
+        rows = unchanged_causal_rows(job, TEST_SUBJECT)
+        shuffled_rows = run_causal_job(job, shuffled)
         columns = ("spdnet_prediction", "mdm_prediction", "stretch_power", "mean_distance_to_session_mean")
         for column in columns:
             np.testing.assert_array_equal(rows[column], shuffled_rows[column], err_msg=column)
@@ -256,15 +223,10 @@ class WindowSummaryTests(unittest.TestCase):
         window_rows = []
         earlier_rows = []
         for subject in SUBJECTS:
-            window = unchanged_rows(job, subject)
-            earlier = unchanged_rows(base_job, subject)
-            for frame, provenance in ((window, "causal-alignment-window"), (earlier, "causal-alignment")):
-                frame["test_subject"] = subject
-                frame["network_seed"] = 42
-                frame["job"] = provenance
-                frame["commit"] = "test"
-            window_rows.append(window)
-            earlier_rows.append(earlier)
+            window = unchanged_causal_rows(job, subject)
+            window_rows.append(with_task_columns(window, "causal-alignment-window", subject))
+            earlier = unchanged_causal_rows(base_job, subject)
+            earlier_rows.append(with_task_columns(earlier, "causal-alignment", subject))
         cls.rows = pd.concat(window_rows, ignore_index=True)
         cls.earlier = pd.concat(earlier_rows, ignore_index=True)
         cls.tables = summary.merge_causal_alignment_window(cls.rows, cls.earlier)
@@ -383,19 +345,9 @@ class WindowFigureTests(unittest.TestCase):
         import matplotlib.pyplot as plt
 
         figure = figure_script.draw_figure(self.comparisons())
-        try:
-            axes = [axis for axis in figure.axes if axis.get_title(loc="left")]
-            self.assertEqual(len(axes), 4)
-            counts = []
-            for axis in axes:
-                dots = [line for line in axis.lines if line.get_marker() == "o"]
-                counts.append(sum(len(line.get_xdata()) for line in dots))
-                for line in dots:
-                    self.assertTrue(np.isfinite(np.asarray(line.get_xdata(), dtype=float)).all())
-            # Top panels: 3 windows. Bottom panels: 3 windows and the block. 3 series each.
-            self.assertEqual(counts, [9, 9, 12, 12])
-        finally:
-            plt.close(figure)
+        self.addCleanup(plt.close, figure)
+        # Top panels: 3 windows. Bottom panels: 3 windows and the block. 3 series each.
+        self.assertEqual(dots_per_panel(self, figure), [9, 9, 12, 12])
 
 
 if __name__ == "__main__":

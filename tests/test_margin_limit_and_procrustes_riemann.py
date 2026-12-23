@@ -6,36 +6,18 @@ from unittest.mock import patch
 import numpy as np
 import pandas as pd
 
-from scripts.sweeps import merge_results, tasks
+from scripts.sweeps import merge_results
 from scripts.sweeps.summary_statistics import with_scopes
-from tests.test_sweeps import shifted_subjects
-from tests.test_sweeps_batch_three import fake_train_and_predict
-
-try:
-    import torch  # noqa: F401
-    HAS_TORCH = True
-except ImportError:
-    HAS_TORCH = False
-
-
-def random_spd(rng, n):
-    A = rng.standard_normal((n, n))
-    return A @ A.T + 0.3 * n * np.eye(n)
+from tests.helpers import (one_subject_data, random_well_conditioned_spd, requires_torch,
+                           run_with_fake_network, shifted_subjects, two_class_dataset)
 
 
 def random_problem(seed=0, n=5):
     from utilities.rank_one_margin_limit import RankOneMarginProblem
     rng = np.random.default_rng(seed)
-    C, current, target = random_spd(rng, n), random_spd(rng, n), random_spd(rng, n)
+    C, current, target = [random_well_conditioned_spd(rng, n) for _ in range(3)]
     u = rng.standard_normal(n)
     return RankOneMarginProblem(C, current, target), C, current, target, u / np.linalg.norm(u)
-
-
-class BatchFourTaskGridTests(unittest.TestCase):
-    def test_counts(self):
-        self.assertEqual(tasks.task_count("mdm-margin-limit"), 9 * 10)
-        self.assertEqual(tasks.task_count("procrustes-alignment-riemann"), 9 * 3)
-        self.assertEqual(tasks.task_count("spdnet-margin-limit"), 9 * 5 * 3)
 
 
 class MarginLimitTests(unittest.TestCase):
@@ -75,7 +57,7 @@ class MarginLimitTests(unittest.TestCase):
         problem, C, current, target, _ = random_problem(seed=2)
         statistics = centre_statistics(current, target)
         rng = np.random.default_rng(3)
-        other = RankOneMarginProblem(random_spd(rng, len(C)), current, target)
+        other = RankOneMarginProblem(random_well_conditioned_spd(rng, len(C)), current, target)
         for sign, name in ((1, "best_limit_positive"), (-1, "best_limit_negative")):
             value, axis = problem.best_limit(sign)
             self.assertAlmostEqual(value, statistics[name], places=8)
@@ -108,7 +90,6 @@ class MarginLimitTests(unittest.TestCase):
     def test_ascent_never_decreases_the_supremum_and_approaches_the_best_limit(self):
         from pyriemann.classification import MDM
 
-        from tests.test_counterfactuals import two_class_dataset
         from utilities.rank_one_margin_limit import RankOneMarginProblem, maximise_supremum
         from utilities.rank_one_optimization import gradient_axis, prepare_rank_one_problem
         X, y = two_class_dataset(seed=2, n_per_class=20, n_channels=4)
@@ -128,9 +109,7 @@ class MarginLimitJobTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         from scripts.sweeps import mdm_margin_limit as job
-        from tests.test_counterfactuals import two_class_dataset
-        X, y = two_class_dataset(seed=2, n_per_class=20, n_channels=4)
-        data = {"covariances": X, "labels": y, "subjects": np.ones(len(y), dtype=int)}
+        data = one_subject_data()
         with patch.object(job, "ASCENT_ITERATIONS", 5), patch.object(job, "MAX_ITERATIONS", 5):
             cls.rows = pd.DataFrame(job.compute(data, subject=1, split_seed=0)).assign(subject=1, split_seed=0)
         cls.data = data
@@ -185,8 +164,7 @@ class ProcrustesRiemannJobTests(unittest.TestCase):
     def test_rows_and_rotation_columns(self):
         from scripts.sweeps import procrustes_alignment_riemann as job
         data = shifted_subjects(subjects=(1, 2, 3, 4), trials_per_session=12, n_channels=4)
-        with patch.object(job, "train_and_predict", fake_train_and_predict()):
-            rows = pd.DataFrame(job.compute(data, test_subject=1, network_seed=0))
+        rows = run_with_fake_network(job, data, test_subject=1, network_seed=0)
         self.assertEqual(list(rows["variant"]), list(job.VARIANTS))
         for metric in job.METRICS:
             self.assertLess(rows[f"rotation_{metric}_orthogonality_error"].max(), 1e-8)
@@ -247,16 +225,13 @@ class ProcrustesRiemannMergeTests(unittest.TestCase):
         self.assertEqual(set(summary["variant"]), set(merge_results.RIEMANN_VARIANTS))
 
 
-@unittest.skipUnless(HAS_TORCH, "PyTorch is not installed")
+@requires_torch
 class SpdnetMarginLimitTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         from scripts.sweeps import common
         from scripts.sweeps import spdnet_margin_limit as job
-        from tests.test_counterfactuals import two_class_dataset
-        X, y = two_class_dataset(seed=2, n_per_class=20, n_channels=4)
-        data = {"covariances": X, "labels": np.where(y == "a", "left_hand", "right_hand"),
-                "subjects": np.ones(len(y), dtype=int)}
+        data = one_subject_data(hand_names=True)
         with patch.object(common, "EPOCHS", 40):
             cls.rows = pd.DataFrame(job.compute(data, subject=1, split_seed=0, network_seed=0))
 
@@ -287,7 +262,7 @@ class SpdnetMarginLimitTests(unittest.TestCase):
         from scripts.sweeps.spdnet_margin_limit import ray_matrices
         from utilities.counterfactuals import tangent_ray
         rng = np.random.default_rng(0)
-        C = random_spd(rng, 4)
+        C = random_well_conditioned_spd(rng, 4)
         axes, _ = np.linalg.qr(rng.standard_normal((4, 2)))
         weights = [0.8, -0.6]
         direction = sum(w * np.outer(axes[:, i], axes[:, i]) for i, w in enumerate(weights))

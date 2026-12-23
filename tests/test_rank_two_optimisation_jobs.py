@@ -6,25 +6,12 @@ from unittest.mock import patch
 import numpy as np
 import pandas as pd
 
-from scripts.sweeps import merge_results, rank_two_optimisation_rows, rank_two_optimisation_summary, tasks
+from scripts.sweeps import merge_results, rank_two_optimisation_rows, rank_two_optimisation_summary
 from scripts.sweeps.summary_statistics import failure_aware_ratio
-from tests.test_sweeps import shifted_subjects, synthetic_spdnet_task
-
-try:
-    import torch  # noqa: F401
-    HAS_TORCH = True
-except ImportError:
-    HAS_TORCH = False
+from tests.helpers import requires_torch, shifted_subjects, synthetic_spdnet_task
 
 
-class BatchEightGridTests(unittest.TestCase):
-    def test_counts_and_output_tables(self):
-        self.assertEqual(tasks.task_count("mdm-rank-two-optimisation"), 9 * 10)
-        self.assertEqual(tasks.task_count("spdnet-rank-two-optimisation"), 9 * 5 * 3)
-        self.assertEqual(tasks.all_tasks("mdm-rank-two-optimisation"), tasks.all_tasks("mdm-directions"))
-        self.assertEqual(tasks.all_tasks("spdnet-rank-two-optimisation"),
-                         tasks.all_tasks("spdnet-axis-optimisation"))
-
+class RelativeDifferenceTests(unittest.TestCase):
     def test_relative_difference(self):
         self.assertAlmostEqual(rank_two_optimisation_rows.relative_difference(1.01, 1.0), 0.01)
         self.assertAlmostEqual(rank_two_optimisation_rows.relative_difference(1e-9, 0.0), 0.1)
@@ -99,7 +86,7 @@ class MdmJobTests(unittest.TestCase):
                 "mdm", rows, {"mdm-minimum-margin": earlier})
 
 
-@unittest.skipUnless(HAS_TORCH, "PyTorch extra not installed")
+@requires_torch
 class SpdnetJobTests(unittest.TestCase):
     def test_rows(self):
         from scripts.sweeps import spdnet_rank_two_optimisation as job

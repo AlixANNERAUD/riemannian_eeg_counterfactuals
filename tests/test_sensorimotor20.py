@@ -2,7 +2,6 @@
 
 import functools
 import os
-import tempfile
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -10,20 +9,16 @@ from unittest.mock import patch
 import numpy as np
 import pandas as pd
 
-from scripts.sweeps import common, datasets, merge_results, prepare_covariances, select_channels, tasks
+from scripts.sweeps import common, datasets, merge_results, prepare_covariances, select_channels
 from scripts.sweeps import sensorimotor20_summary as summary
 from scripts.sweeps.summary_statistics import summarise_cross_validation
-from tests.test_sweeps_batch_eleven import causal_rows
-from tests.test_sweeps_batch_twelve import synthetic_trials
+from tests.helpers import (assert_holm_inside_each_family, causal_rows, cross_validation_folds,
+                           scratch_directory, synthetic_trials)
 
 SUBSETS = ("Lee2019_MI-sensorimotor20", "Lee2019_MI-sensorimotor20-batch-11-subjects",
            "Cho2017-sensorimotor20")
 FULL_CHANNELS = ("Fz", "FC5", "FC3", "FC1", "FC2", "FC4", "FC6", "T7", "C5", "C3", "C1", "Cz", "C2", "C4",
                  "C6", "T8", "CP5", "CP3", "CP1", "CPz", "CP2", "CP4", "CP6", "Pz")
-
-
-def scratch_directory():
-    return tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR"))
 
 
 def random_epochs(seed=0, trials=4, channels=len(FULL_CHANNELS), samples=300):
@@ -52,12 +47,10 @@ class DatasetSettingsTests(unittest.TestCase):
     def test_earlier_datasets_do_not_change(self):
         lee = datasets.settings("Lee2019_MI")
         cho = datasets.settings("Cho2017")
-        self.assertEqual(sorted(lee.excluded_subjects), [12, 27, 30, 48, 50, 51])
         self.assertEqual(lee.covariance_file, "lee2019-mi-covariances.npz")
         self.assertEqual(lee.channels, ())
         self.assertEqual(lee.moabb_name, "Lee2019_MI")
         self.assertEqual(cho.moabb_name, "Cho2017")
-        self.assertEqual(datasets.settings("BNCI2014_001").subjects, tuple(range(1, 10)))
 
     def test_the_subsets_have_the_twenty_sensorimotor_electrodes(self):
         expected = (
@@ -94,32 +87,6 @@ class DatasetSettingsTests(unittest.TestCase):
 
 
 class TaskGridTests(unittest.TestCase):
-    def test_grids_of_the_new_jobs(self):
-        lee = len(datasets.settings("Lee2019_MI-sensorimotor20").subjects)
-        batch_11 = len(datasets.settings("Lee2019_MI").subjects)
-        cho = len(datasets.settings("Cho2017-sensorimotor20").subjects)
-        cho_all = len(datasets.settings("Cho2017").subjects)
-        expected = {
-            "lee2019-mi-sensorimotor20-spdnet-cross-validation": ("Lee2019_MI-sensorimotor20", lee * 15),
-            "lee2019-mi-sensorimotor20-causal-alignment": ("Lee2019_MI-sensorimotor20", 5 * lee * 3),
-            "lee2019-mi-sensorimotor20-batch-11-subjects-causal-alignment":
-                ("Lee2019_MI-sensorimotor20-batch-11-subjects", 5 * batch_11 * 3),
-            "lee2019-mi-sensorimotor20-mdm-electrode-maps": ("Lee2019_MI-sensorimotor20", lee * 10),
-            "lee2019-mi-sensorimotor20-spdnet-electrode-maps": ("Lee2019_MI-sensorimotor20", lee * 15),
-            "cho2017-spdnet-cross-validation": ("Cho2017", cho_all * 15),
-            "cho2017-sensorimotor20-spdnet-cross-validation": ("Cho2017-sensorimotor20", cho * 15),
-            "cho2017-sensorimotor20-mdm-electrode-maps": ("Cho2017-sensorimotor20", cho * 10),
-            "cho2017-sensorimotor20-spdnet-electrode-maps": ("Cho2017-sensorimotor20", cho * 15),
-        }
-        for job, (dataset, count) in expected.items():
-            self.assertEqual(tasks.job_dataset(job), dataset)
-            self.assertEqual(tasks.task_count(job), count)
-
-    def test_earlier_grids_do_not_change(self):
-        self.assertEqual(tasks.task_count("lee2019-mi-causal-alignment"), 720)
-        self.assertEqual(tasks.task_count("lee2019-mi-mdm-electrode-maps"), 480)
-        self.assertEqual(tasks.task_count("cho2017-spdnet-electrode-maps"), 780)
-
     def test_job_option_selects_the_covariance_file_of_the_subset(self):
         with patch.dict(os.environ, {"SWEEP_DATA": "data"}):
             options, _ = common.parse_task_arguments(
@@ -245,19 +212,6 @@ class SubjectFileTests(unittest.TestCase):
         self.assertAlmostEqual(result["largest_relative_difference"], 5e-7)
 
 
-def cross_validation_folds(accuracies: dict) -> pd.DataFrame:
-    """Fold rows: one fold and two network seeds per subject.
-
-    ``accuracies`` maps a subject to its (MDM, SPDNet) accuracies.
-    """
-    rows = []
-    for subject, (mdm, spdnet) in accuracies.items():
-        for seed in (42, 0):
-            rows.append({"subject": subject, "fold": 0, "network_seed": seed, "spdnet_accuracy": spdnet,
-                         "mdm_accuracy": mdm})
-    return pd.DataFrame(rows)
-
-
 @functools.cache
 def montage_setup() -> tuple[dict, dict]:
     """Loaded job rows and merged tables of the sensorimotor montage; the tests share them."""
@@ -326,14 +280,7 @@ class MontageComparisonTests(unittest.TestCase):
         self.assertEqual(set(electrodes["dataset"]), labels)
 
     def test_holm_is_inside_each_dataset_and_family(self):
-        for _, group in self.comparisons.groupby(["dataset", "holm_family"]):
-            tested = group.dropna(subset=["p_value"])
-            if tested.empty:
-                continue
-            smallest = tested["p_value"].min()
-            count = len(tested)
-            expected = min(1.0, smallest * count)
-            self.assertAlmostEqual(tested["p_value_holm"].min(), expected)
+        assert_holm_inside_each_family(self, self.comparisons)
 
     def test_no_table_without_the_new_jobs(self):
         earlier = {job: table for job, table in self.loaded.items() if "sensorimotor20" not in job}

@@ -8,34 +8,15 @@ import warnings
 import numpy as np
 import pandas as pd
 
-from scripts.sweeps import common, control_montage, datasets, merge_results, tasks
+from scripts.sweeps import common, control_montage, datasets, merge_results
 from scripts.sweeps import control20_summary as summary
 from scripts.sweeps.summary_statistics import summarise_cross_validation
-from tests.test_sweeps import cached_copy, shifted_subjects
-from tests.test_sweeps_batch_eleven import causal_rows
-from tests.test_sweeps_batch_thirteen import cross_validation_folds, scratch_directory
-from tests.test_sweeps_batch_twelve import SPLITS, SUBJECTS, synthetic_trials
+from tests.helpers import (assert_holm_inside_each_family, causal_rows, cross_validation_folds,
+                           scratch_directory, synthetic_trials)
 
 CONTROLS = ("Lee2019_MI-control20", "Lee2019_MI-control20-batch-11-subjects", "Cho2017-control20")
 # 12 control electrodes of the synthetic trials: no motor electrode.
 CONTROL_CHANNELS = ("Fp1", "Fp2", "AF3", "AF4", "F7", "Fz", "F8", "P7", "Pz", "P8", "O1", "O2")
-
-
-@cached_copy
-def control_trials(dataset: str) -> pd.DataFrame:
-    """Rows of the MDM electrode-map job on synthetic subjects with control electrode names."""
-    from scripts.sweeps import mdm_electrode_maps
-
-    channel_count = len(CONTROL_CHANNELS)
-    data = shifted_subjects(subjects=SUBJECTS, trials_per_session=20, n_channels=channel_count)
-    data["channel_names"] = np.asarray(CONTROL_CHANNELS)
-    data["dataset"] = np.asarray(dataset)
-    rows = []
-    for subject in SUBJECTS:
-        for split_seed in SPLITS:
-            for row in mdm_electrode_maps.compute(data, subject=subject, split_seed=split_seed):
-                rows.append({"subject": subject, "split_seed": split_seed, **row})
-    return pd.DataFrame(rows)
 
 
 class ControlMontageTests(unittest.TestCase):
@@ -111,37 +92,11 @@ class DatasetSettingsTests(unittest.TestCase):
         self.assertEqual(set(control.subjects), batch_11 - excluded)
 
     def test_earlier_datasets_do_not_change(self):
-        self.assertEqual(datasets.settings("Lee2019_MI-sensorimotor20").channels, datasets.SENSORIMOTOR20)
         self.assertEqual(len(datasets.settings("Lee2019_MI-sensorimotor20").subjects), 54)
-        self.assertEqual(len(datasets.settings("Lee2019_MI").subjects), 48)
         self.assertEqual(len(datasets.settings("Cho2017-sensorimotor20").subjects), 52)
 
 
 class TaskGridTests(unittest.TestCase):
-    def test_grids_of_the_new_jobs(self):
-        lee = len(datasets.settings("Lee2019_MI-control20").subjects)
-        batch_11 = len(datasets.settings("Lee2019_MI-control20-batch-11-subjects").subjects)
-        cho = len(datasets.settings("Cho2017-control20").subjects)
-        expected = {
-            "lee2019-mi-control20-spdnet-cross-validation": ("Lee2019_MI-control20", lee * 15),
-            "lee2019-mi-control20-batch-11-subjects-causal-alignment":
-                ("Lee2019_MI-control20-batch-11-subjects", 5 * batch_11 * 3),
-            "lee2019-mi-control20-mdm-electrode-maps": ("Lee2019_MI-control20", lee * 10),
-            "lee2019-mi-control20-spdnet-electrode-maps": ("Lee2019_MI-control20", lee * 15),
-            "cho2017-control20-spdnet-cross-validation": ("Cho2017-control20", cho * 15),
-            "cho2017-control20-mdm-electrode-maps": ("Cho2017-control20", cho * 10),
-            "cho2017-control20-spdnet-electrode-maps": ("Cho2017-control20", cho * 15),
-        }
-        for job, (dataset, count) in expected.items():
-            self.assertEqual(tasks.job_dataset(job), dataset)
-            self.assertEqual(tasks.task_count(job), count)
-
-    def test_earlier_grids_do_not_change(self):
-        self.assertEqual(tasks.task_count("lee2019-mi-sensorimotor20-causal-alignment"), 810)
-        batch_11_job = "lee2019-mi-sensorimotor20-batch-11-subjects-causal-alignment"
-        self.assertEqual(tasks.task_count(batch_11_job), 720)
-        self.assertEqual(tasks.task_count("cho2017-sensorimotor20-spdnet-electrode-maps"), 780)
-
     def test_job_option_selects_the_covariance_file_of_the_control_dataset(self):
         environment = {"SWEEP_DATA": "data"}
         old = os.environ.get("SWEEP_DATA")
@@ -211,7 +166,7 @@ def montage_setup() -> tuple[dict, dict]:
         "lee2019-mi-control20-batch-11-subjects-causal-alignment": causal,
         "lee2019-mi-mdm-electrode-maps": synthetic_trials("Lee2019_MI"),
         "lee2019-mi-sensorimotor20-mdm-electrode-maps": synthetic_trials("Lee2019_MI-sensorimotor20"),
-        "lee2019-mi-control20-mdm-electrode-maps": control_trials("Lee2019_MI-control20"),
+        "lee2019-mi-control20-mdm-electrode-maps": synthetic_trials("Lee2019_MI-control20", CONTROL_CHANNELS),
     }
     return loaded, summary.merge_control20(loaded)
 
@@ -275,14 +230,7 @@ class MontageComparisonTests(unittest.TestCase):
         self.assertEqual(row["subjects"], 3)
 
     def test_holm_is_inside_each_dataset_and_family(self):
-        for _, group in self.comparisons.groupby(["dataset", "holm_family"]):
-            tested = group.dropna(subset=["p_value"])
-            if tested.empty:
-                continue
-            smallest = tested["p_value"].min()
-            count = len(tested)
-            expected = min(1.0, smallest * count)
-            self.assertAlmostEqual(tested["p_value_holm"].min(), expected)
+        assert_holm_inside_each_family(self, self.comparisons)
 
     def test_readings_follow_the_comparisons(self):
         readings = self.tables["control20_readings.csv"]

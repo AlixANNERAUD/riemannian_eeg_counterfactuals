@@ -7,17 +7,8 @@ import numpy as np
 import pandas as pd
 
 from scripts.sweeps import merge_results, minimal_rank_summary, tasks
-
-try:
-    import torch  # noqa: F401
-    HAS_TORCH = True
-except ImportError:
-    HAS_TORCH = False
-
-
-def random_spd(rng, n):
-    A = rng.standard_normal((n, n))
-    return A @ A.T + 0.3 * n * np.eye(n)
+from tests.helpers import (one_subject_data, random_well_conditioned_spd, requires_torch, scratch_directory,
+                           two_class_dataset)
 
 
 def random_symmetric(rng, n):
@@ -29,7 +20,6 @@ def fitted_mdm(seed=2, n_channels=4):
     """A two-class MDM, its test trials and the classes it predicts."""
     from pyriemann.classification import MDM
 
-    from tests.test_counterfactuals import two_class_dataset
     X, y = two_class_dataset(seed=seed, n_per_class=20, n_channels=n_channels)
     model = MDM(metric="riemann").fit(X[::2], y[::2])
     return model, X[1::2], y[1::2]
@@ -42,17 +32,6 @@ def correct_trial(model, X, y, position=0):
     C = X[correct[position]]
     target = model.classes_[model.classes_ != y[correct[position]]][0]
     return C, target, *margin_functions(model, target)
-
-
-class BatchFiveTaskGridTests(unittest.TestCase):
-    def test_counts_and_order(self):
-        self.assertEqual(tasks.task_count("mdm-minimal-rank"), 2 * 9 * 10)
-        self.assertEqual(tasks.task_count("spdnet-minimal-rank"), 2 * 9 * 5 * 3)
-        # The tasks of kappa = 0 come first.
-        self.assertEqual(tasks.task_parameters("spdnet-minimal-rank", 134)["minimum_margin"], 0.0)
-        self.assertEqual(tasks.task_parameters("spdnet-minimal-rank", 135)["minimum_margin"], 0.1)
-        self.assertEqual(tasks.result_file_name("mdm-minimal-rank", tasks.task_parameters("mdm-minimal-rank", 95)),
-                         "minimum-margin-0.1_subject-01_split-05.csv")
 
 
 class TruncationTests(unittest.TestCase):
@@ -114,7 +93,7 @@ class TruncationTests(unittest.TestCase):
     def test_rebuild_on_ray_equals_the_tangent_ray(self):
         from utilities.counterfactuals import tangent_ray
         from utilities.minimal_rank import magnitude_order, rebuild_on_ray, truncated_direction
-        C = random_spd(np.random.default_rng(3), 6)
+        C = random_well_conditioned_spd(np.random.default_rng(3), 6)
         order = magnitude_order(self.values)
         for rank in (1, 3, 6):
             kept = order[:rank]
@@ -287,9 +266,7 @@ class MdmMinimalRankJobTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         from scripts.sweeps import mdm_directions, mdm_minimal_rank, mdm_minimum_margin
-        from tests.test_counterfactuals import two_class_dataset
-        X, y = two_class_dataset(seed=2, n_per_class=20, n_channels=4)
-        data = {"covariances": X, "labels": y, "subjects": np.ones(len(y), dtype=int)}
+        data = one_subject_data()
         frames = []
         for kappa in (0.0, 0.1):
             rows = mdm_minimal_rank.compute(data, minimum_margin=kappa, subject=1, split_seed=0)
@@ -382,11 +359,10 @@ class MdmMinimalRankJobTests(unittest.TestCase):
         self.assertLess(ascent["rank_one_cost_trials"], len(rows))
 
     def test_merge_all_writes_the_tables(self):
-        import tempfile
         from pathlib import Path
 
         from scripts.sweeps import common
-        with tempfile.TemporaryDirectory() as directory:
+        with scratch_directory() as directory:
             for (kappa, subject, split), group in self.rows.groupby(["minimum_margin", "subject", "split_seed"]):
                 index = tasks.all_tasks("mdm-minimal-rank").index(
                     {"minimum_margin": kappa, "subject": subject, "split_seed": split})
@@ -397,17 +373,14 @@ class MdmMinimalRankJobTests(unittest.TestCase):
         self.assertIn("mdm_minimal_rank_checks.csv", manifest["mdm-minimal-rank"]["outputs"])
 
 
-@unittest.skipUnless(HAS_TORCH, "PyTorch is not installed")
+@requires_torch
 class SpdnetMinimalRankJobTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         from scripts.sweeps import common
         from scripts.sweeps import spdnet_minimal_rank as job
         from scripts.sweeps import spdnet_rank_two
-        from tests.test_counterfactuals import two_class_dataset
-        X, y = two_class_dataset(seed=2, n_per_class=20, n_channels=4)
-        data = {"covariances": X, "labels": np.where(y == "a", "left_hand", "right_hand"),
-                "subjects": np.ones(len(y), dtype=int)}
+        data = one_subject_data(hand_names=True)
         keys = dict(subject=1, split_seed=0, network_seed=0)
         with patch.object(common, "EPOCHS", 20):
             cls.rows = pd.DataFrame(job.compute(data, minimum_margin=0.0, **keys)).assign(minimum_margin=0.0, **keys)

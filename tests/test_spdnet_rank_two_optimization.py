@@ -4,14 +4,7 @@ import unittest
 
 import numpy as np
 
-try:
-    import torch  # noqa: F401
-    HAS_TORCH = True
-except ImportError:
-    HAS_TORCH = False
-
-from tests.test_rank_two_optimization import random_stiefel, unit_stiefel_tangent
-from tests.test_spdnet_counterfactuals import random_spd
+from tests.helpers import random_spd, random_stiefel, requires_torch, unit_stiefel_tangent
 from utilities.rank_two_optimization import (
     descend_on_rank_two,
     gradient_plane,
@@ -21,7 +14,7 @@ from utilities.rank_two_optimization import (
 )
 
 
-@unittest.skipUnless(HAS_TORCH, "PyTorch extra not installed")
+@requires_torch
 class SpdnetRankTwoOptimizationTests(unittest.TestCase):
     BUDGET = 4.0
 

@@ -4,21 +4,11 @@ import unittest
 
 import numpy as np
 
-try:
-    import torch  # noqa: F401
-    HAS_TORCH = True
-except ImportError:
-    HAS_TORCH = False
-
+from tests.helpers import random_spd, requires_torch
 from utilities.counterfactuals import dominant_rank_one, whitened_log
 
 
-def random_spd(rng, n_channels):
-    A = rng.standard_normal((n_channels, 2 * n_channels))
-    return A @ A.T / (2 * n_channels) + 0.1 * np.eye(n_channels)
-
-
-@unittest.skipUnless(HAS_TORCH, 'PyTorch extra not installed')
+@requires_torch
 class SpdnetCounterfactualTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
