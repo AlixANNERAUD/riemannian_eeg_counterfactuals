@@ -1,11 +1,22 @@
 # Related work
 
-This file lists external work that is related to the project: EEG foundation models, self-supervised and Riemannian EEG networks. It records what each work does, how it relates to the counterfactuals of this project, and what we can reuse.
+This file lists external work that is related to the project: the work that the project continues, EEG foundation models, self-supervised and Riemannian EEG networks. It records what each work does, how it relates to the counterfactuals of this project, and what we can reuse.
 
 Status on 15 December 2026:
 
-- For the arXiv papers, we read the abstracts only, not the full texts. A statement marked "(search summary)" comes from a search engine summary of the full text and is not verified.
+- For the arXiv papers of the sections on foundation models and networks, we read the abstracts only, not the full texts. A statement marked "(search summary)" comes from a search engine summary of the full text and is not verified.
 - For the two GitHub repositories, we read the README, the configuration files and part of the code. We did not run them.
+
+## Work that this project continues
+
+Status on 23 December 2026: we read the texts of this section, except Kobler et al. 2021 (abstract only) and Xu et al. (abstract, introduction and part of the method). The section "Related work" of the memo cites them.
+
+- de Surrel, Venot, Corsi and Yger, "Interpretability of Riemannian tools used in brain computer interfaces", MLSP 2025: <https://hal.science/hal-05245110>. They remove one electrode at a time and measure the Riemannian variance or the accuracy. The electrode-removal map of the project uses this principle. On BNCI2014_001, the MDM loses accuracy without P2, Pz or POz on the subjects with a good accuracy. They suggest an effect of the visual cue.
+- Timoz, de Surrel and Yger, "Riemannian adversarial attacks on Symmetric Positive Definite matrices", ICASSP 2026: <https://hal.science/hal-05516788>. Projected gradient descent in an AIRM ball, on an SPDNet, and reconstruction of a signal from the attacked covariance. The attack limits the distance, not the rank.
+- Yger, de Surrel, Corsi and Lotte, "Toward Trustworthy Riemannian BCI: Interpreting and Stress-Testing Model Sensitivity", AI4BCI 2026: <https://hal.science/hal-05886228>. A review of the interpretability and of the attacks. One open question is the stability of the explanations.
+- Mille, `Counterfactual_SPD` (software): <https://github.com/oceanemille/Counterfactual_SPD>. Counterfactual of the MDM along the geodesic to the mean of the other class, and changes of the variances and covariances electrode by electrode.
+- Xu, Grosse-Wentrup and Jayaram, "Tangent space spatial filters for interpretable and efficient Riemannian classification", Journal of Neural Engineering 2020: <https://arxiv.org/abs/1909.10567>. Spatial filters from a linear function in the tangent space.
+- Kobler et al., "On the interpretation of linear Riemannian tangent space model parameters in M/EEG", EMBC 2021: <https://doi.org/10.1109/EMBC46164.2021.9630144>. Patterns from the parameters of a linear model in the tangent space.
 
 ## EEG foundation models
 
