@@ -1,6 +1,6 @@
 # Riemannian EEG counterfactuals
 
-Research code for exploring counterfactual explanations of Riemannian classifiers applied to EEG covariance matrices. The classifiers are the minimum distance to mean classifier (MDM) and SPDNet. The main question is what a rank-one change of the covariance explains about one decision.
+Research code for exploring counterfactual explanations of Riemannian classifiers applied to EEG covariance matrices. The classifiers are the minimum distance to mean classifier (MDM) and SPDNet. The main question: which small change of the covariance of a trial, of rank one, changes the decision of the classifier?
 
 ## Environment setup
 
@@ -69,7 +69,7 @@ Deliberate differences: no extra softmax before the cross-entropy loss, no early
 | `RESULTS.md` | Results and their interpretation (in French) |
 | `results/sweeps/README.md` | Protocol, criteria, tables and commands of the computations on the cluster |
 | `memo/` | Project memo (Typst); `memo/README.md` gives the build command |
-| `docs/related-work.md` | Earlier work of the group and related external work |
+| `docs/related-work.md` | Work that the project continues and related external work |
 | `scripts/figures/README.md` | Figures of the supervisor report and their commands |
 
 ## Notebooks
@@ -90,8 +90,14 @@ Notebooks 06, 07 and 09 need an extra with PyTorch and SPD Learn.
 
 ## Code
 
-- `utilities/`: loading, covariances, classifiers, counterfactual searches and plots. The notebooks and the scripts use these modules.
+- `utilities/`: the library of the notebooks and the scripts.
+  - `preprocessing.py`, `subject_data.py`: loading with MOABB, splits.
+  - `covariances.py`: covariances and SPD checks.
+  - `classification/`: MDM, SPDNet and metrics.
+  - `counterfactuals.py`, `spdnet_counterfactuals.py`: margins, gradients and searches along a ray.
+  - `rank_one_*.py`, `rank_two*.py`, `minimal_rank.py` and their `spdnet_*` versions: optimised axes, margin limit, rank two and combinations of components.
+  - `plotting.py`, `riemannian_visualization.py`, `reporting.py`, `notebook_setup.py`: figures and text of the notebooks.
 - `scripts/sweeps/`: the same protocols on all the subjects, several splits and several network seeds, on a Slurm cluster. One task writes one CSV file. `merge_results.py` merges these files into the tables of `results/sweeps/`.
-- `scripts/figures/`: the figures of the supervisor report, in `figures/`.
+- `scripts/figures/`: figures 01 to 18 of `figures/`. The figure modules of `scripts/sweeps/` make the others.
 - `scripts/baselines/`: comparison with the code of the earlier works.
 - `tests/`: checks on synthetic data, without a download. Run them with `uv run python -m unittest discover -s tests`.

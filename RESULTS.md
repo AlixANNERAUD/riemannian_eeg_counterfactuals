@@ -482,7 +482,7 @@ Notations : X = C + a v vᵀ pour un contrefactuel de rang 1, avec a = e^(sr) �
 
 **Ce qui est montré** : pour le rang 1, retirer une électrode mesure le filtre, pas le motif ; l'essentiel d'un changement de rang 1 passe par les covariances ; les motifs de la méthode 1 sont stables pour un sujet et différents d'un sujet à l'autre, et ils sont le plus souvent sur l'aire motrice droite.
 
-**Ce qui n'est pas montré** : que la méthode du papier de de Surrel et al. (variance riemannienne d'un jeu de données) a le même défaut que notre carte par contrefactuel : le principe est le même, la quantité est différente ; un test de signification contre les axes au hasard (comparaison descriptive, 9 sujets, paires non indépendantes entre tirages et graines ; 8.22 donne ce test par sujet, et l'écart n'est pas significatif) ; l'effet d'une autre normalisation du motif.
+**Ce qui n'est pas montré** : que la méthode du papier de de Surrel et al. (variance riemannienne d'un jeu de données) a le même défaut que notre carte par contrefactuel : le principe est le même, la quantité est différente ; un test de signification contre les axes au hasard (comparaison descriptive, 9 sujets, paires non indépendantes entre tirages et graines ; 8.22 donne ce test par sujet : sur BNCI2014_001, l'écart n'est pas significatif) ; l'effet d'une autre normalisation du motif.
 
 ### 8.18 Alignement entre sujets sans regarder le futur (septième lot)
 
