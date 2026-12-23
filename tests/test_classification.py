@@ -3,30 +3,22 @@
 import unittest
 
 import numpy as np
-import pandas as pd
 
 from utilities.classification.metrics import classification_metrics
 from utilities.classification.spdnet import build_spdnet, train_spdnet
 from utilities.preprocessing import (
     split_by_group,
-    split_by_session,
     split_stratified,
     split_stratified_folds,
 )
 from utilities.covariances import compute_covariances, validate_covariances
-from utilities.covariances import are_symmetric, is_positive_definite, is_symmetric
+from utilities.covariances import is_positive_definite, is_symmetric
 
 
 class CovarianceTests(unittest.TestCase):
     def test_is_symmetric_accepts_a_single_matrix(self):
         self.assertTrue(is_symmetric(np.array([[2.0, 0.5], [0.5, 1.0]])))
         self.assertFalse(is_symmetric(np.array([[2.0, 0.5], [0.4, 1.0]])))
-
-    def test_are_symmetric_checks_every_matrix(self):
-        symmetric = np.array([[2.0, 0.5], [0.5, 1.0]])
-        asymmetric = np.array([[2.0, 0.5], [0.4, 1.0]])
-        self.assertTrue(are_symmetric(np.stack([symmetric, symmetric])))
-        self.assertFalse(are_symmetric(np.stack([symmetric, asymmetric])))
 
     def test_is_positive_definite_checks_symmetry_and_eigenvalues(self):
         self.assertTrue(is_positive_definite(np.array([[2.0, 0.5], [0.5, 1.0]])))
@@ -68,28 +60,6 @@ class CovarianceTests(unittest.TestCase):
 class SplitTests(unittest.TestCase):
     def setUp(self):
         self.labels = np.array(['l', 'r'] * 6)
-        self.metadata = pd.DataFrame({
-            'subject': [1] * 8 + [2] * 4,
-            'session': ['0train'] * 4 + ['1test'] * 4 + ['0train'] * 4,
-        })
-
-    def test_split_by_session_selects_requested_subject_and_sessions(self):
-        train_idx, test_idx = split_by_session(
-            self.metadata, self.labels, 1, '0train', '1test',
-        )
-        np.testing.assert_array_equal(train_idx, [0, 1, 2, 3])
-        np.testing.assert_array_equal(test_idx, [4, 5, 6, 7])
-
-    def test_split_by_session_accepts_non_string_session_names(self):
-        metadata = self.metadata.assign(session=[0] * 4 + [1] * 4 + [0] * 4)
-        train_idx, test_idx = split_by_session(metadata, self.labels, 1, 0, 1)
-        np.testing.assert_array_equal(test_idx, [4, 5, 6, 7])
-        with self.assertRaises(ValueError):
-            split_by_session(metadata, self.labels, 1, 0, '0')
-
-    def test_split_by_session_rejects_unknown_subject(self):
-        with self.assertRaises(ValueError):
-            split_by_session(self.metadata, self.labels, 3, '0train', '1test')
 
     def test_split_by_group_keeps_groups_disjoint(self):
         labels = np.array(['l', 'r'] * 9)

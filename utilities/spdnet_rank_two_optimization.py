@@ -35,8 +35,6 @@ from utilities.rank_two_optimization import (
     check_angle,
     angle_eigenvalues,
     check_stiefel_point,
-    descend_on_rank_two,
-    gradient_plane,
     implicit_gradient,
 )
 from utilities.spdnet_rank_one_optimization import batched_first_flip_on_ray
@@ -107,13 +105,6 @@ class SpdnetRankTwoProblem:
         }
 
 
-def spdnet_gradient_plane(model, C, target: int) -> tuple[np.ndarray, float, np.ndarray]:
-    """Start point of the SPDNet: `gradient_plane` of `spdnet_margin_gradient`."""
-    from utilities.spdnet_counterfactuals import spdnet_margin_gradient
-
-    return gradient_plane(spdnet_margin_gradient(model, C, target))
-
-
 def spdnet_rank_two_flip_distance(
     problem: SpdnetRankTwoProblem, U, angle, max_distance: float, *,
     grid_size: int = 65, tolerance: float = 1e-6, minimum_margin: float = 0.0,
@@ -137,33 +128,3 @@ def spdnet_rank_two_flip_distance_gradient(problem: SpdnetRankTwoProblem, U, ang
     U = check_stiefel_point(U, len(problem.C))
     derivatives = problem.margin_derivatives(U, angle, distance)
     return implicit_gradient(derivatives, U)
-
-
-def optimize_spdnet_rank_two_direction(
-    model, C, target: int, max_distance: float, *,
-    initial_U=None, initial_angle=None, max_iterations: int = 30,
-    initial_step: float = 0.1, max_step: float = 0.5, max_halvings: int = 10,
-    armijo: float = 1e-4, gradient_tolerance: float = 1e-6,
-    grid_size: int = 65, tolerance: float = 1e-6, minimum_margin: float = 0.0,
-    refinement_points: int = 16,
-) -> dict:
-    """Rank-two direction S(U, theta) whose ray flips the SPDNet first.
-
-    Same rules and same result keys as `optimize_rank_two_direction` (MDM).
-    The start is `spdnet_gradient_plane` when ``initial_U`` is not given.
-    """
-    problem = SpdnetRankTwoProblem(model, C, target)
-    if initial_U is None:
-        initial_U, default_angle, _ = spdnet_gradient_plane(model, problem.C, target)
-        if initial_angle is None:
-            initial_angle = default_angle
-    if initial_angle is None:
-        raise ValueError("initial_angle is required when initial_U is given")
-    search = dict(grid_size=grid_size, tolerance=tolerance, minimum_margin=minimum_margin,
-                  refinement_points=refinement_points)
-    return descend_on_rank_two(
-        lambda U, angle: spdnet_rank_two_flip_distance(problem, U, angle, max_distance, **search),
-        lambda U, angle, distance: spdnet_rank_two_flip_distance_gradient(problem, U, angle, distance),
-        initial_U, initial_angle, max_iterations=max_iterations, initial_step=initial_step,
-        max_step=max_step, max_halvings=max_halvings, armijo=armijo, gradient_tolerance=gradient_tolerance,
-    )
