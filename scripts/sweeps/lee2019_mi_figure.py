@@ -20,27 +20,24 @@ Usage, from the repository root::
 
 from __future__ import annotations
 
-import argparse
 import textwrap
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-REPOSITORY = Path(__file__).resolve().parents[2]
-RESULTS = REPOSITORY / "results" / "sweeps"
-DEFAULT_OUTPUT = REPOSITORY / "figures" / "29-replication-lee2019-mi.png"
+from scripts.sweeps.figure_tools import (
+    CLASSIFIERS, FIGURES, REPORT_DPI, RESULTS, TEXT_PRIMARY, TEXT_SECONDARY, dot_whiskers, parse_paths,
+    style_axis, title_and_note, top_legend, write_figure,
+)
+
+DEFAULT_OUTPUT = FIGURES / "29-replication-lee2019-mi.png"
 DATASETS = (("BNCI2014_001", "BNCI2014_001"), ("Lee2019_MI", "Lee2019_MI"))
 DATASET_COLOURS = {"BNCI2014_001": "#257de0", "Lee2019_MI": "#f47230"}
-CLASSIFIERS = (("spdnet", "SPDNet"), ("mdm", "MDM"))
 MODELS = (
     ("recentred", "entre sujets,\nrecentrage"),
     ("rotated", "entre sujets,\nProcrustes"),
     ("within_recentred", "intra-sujet (session 1),\nrecentrage"),
 )
-TEXT = "#191919"
-SECONDARY = "#666666"
-GRID = "#e6e6e6"
 BAND = "#f0f0f0"
 
 
@@ -67,20 +64,21 @@ def draw_accuracy_panel(axis, accuracies: dict) -> None:
             colour = DATASET_COLOURS[dataset]
             axis.scatter(position + jitter, values, s=18, color=colour, alpha=0.7, edgecolor="none", zorder=3)
             mean = float(values.mean())
-            axis.plot([position - 0.3, position + 0.3], [mean, mean], color=TEXT, linewidth=2, zorder=4)
+            axis.plot([position - 0.3, position + 0.3], [mean, mean], color=TEXT_PRIMARY, linewidth=2,
+                      zorder=4)
             subject_count = len(values)
             mean_text = f"{mean:.1f} %"
-            axis.text(position + 0.34, mean, mean_text, color=TEXT, fontsize=9, va="center")
+            axis.text(position + 0.34, mean, mean_text, color=TEXT_PRIMARY, fontsize=9, va="center")
             positions.append(position)
             labels.append(f"{classifier_title}\n{dataset_title} ({subject_count} sujets)")
             position += 1
         position += 0.5
-    axis.axhline(50, color=SECONDARY, linewidth=1, linestyle=":")
-    axis.set_xticks(positions, labels, color=TEXT, fontsize=9)
-    axis.set_ylabel("précision intra-sujet (%)", color=SECONDARY)
+    axis.axhline(50, color=TEXT_SECONDARY, linewidth=1, linestyle=":")
+    axis.set_xticks(positions, labels, color=TEXT_PRIMARY, fontsize=9)
+    axis.set_ylabel("précision intra-sujet (%)", color=TEXT_SECONDARY)
     axis.set_title("Validation croisée à 3 plis par sujet (protocole de 8.2) : un point par sujet, "
-                   "trait = moyenne", color=TEXT, fontsize=11, loc="left")
-    style_axis(axis, "y")
+                   "trait = moyenne", color=TEXT_PRIMARY, fontsize=11, loc="left")
+    style_axis(axis, "y", left_spine=True)
 
 
 def draw_difference_panel(axis, comparisons: pd.DataFrame, classifier: str, classifier_title: str) -> None:
@@ -103,24 +101,14 @@ def draw_difference_panel(axis, comparisons: pd.DataFrame, classifier: str, clas
             upper.append(100 * float(row["upper_95"]) - difference)
             ys.append(position + offsets[dataset])
         colour = DATASET_COLOURS[dataset]
-        axis.errorbar(xs, ys, xerr=[lower, upper], fmt="o", markersize=7, color=colour, ecolor=colour,
-                      elinewidth=1.5, capsize=0, markeredgecolor="white", markeredgewidth=1.5,
-                      label=dataset_title, zorder=3)
-    axis.axvline(0, color=SECONDARY, linewidth=1, linestyle=":")
-    axis.set_yticks(range(len(MODELS)), [label for _, label in MODELS], color=TEXT, fontsize=9)
+        dot_whiskers(axis, xs, ys, [lower, upper], colour, dataset_title)
+    axis.axvline(0, color=TEXT_SECONDARY, linewidth=1, linestyle=":")
+    axis.set_yticks(range(len(MODELS)), [label for _, label in MODELS], color=TEXT_PRIMARY, fontsize=9)
     axis.invert_yaxis()
-    axis.set_title(f"{classifier_title} : incrémental - hors ligne", color=TEXT, fontsize=11, loc="left")
-    axis.set_xlabel("écart apparié de précision équilibrée (points)", color=SECONDARY)
-    style_axis(axis, "x")
-
-
-def style_axis(axis, grid_axis: str) -> None:
-    axis.grid(axis=grid_axis, color=GRID, linewidth=1)
-    axis.tick_params(colors=SECONDARY, length=0)
-    for side in ("top", "right"):
-        axis.spines[side].set_visible(False)
-    axis.spines["left"].set_color(GRID)
-    axis.spines["bottom"].set_color(GRID)
+    axis.set_title(f"{classifier_title} : incrémental - hors ligne", color=TEXT_PRIMARY, fontsize=11,
+                   loc="left")
+    axis.set_xlabel("écart apparié de précision équilibrée (points)", color=TEXT_SECONDARY)
+    style_axis(axis, "x", left_spine=True)
 
 
 def draw_figure(bnci_subjects: pd.DataFrame, lee_subjects: pd.DataFrame, comparisons: pd.DataFrame):
@@ -139,11 +127,7 @@ def draw_figure(bnci_subjects: pd.DataFrame, lee_subjects: pd.DataFrame, compari
     for axis, (classifier, classifier_title) in zip(bottom_axes, CLASSIFIERS):
         draw_difference_panel(axis, comparisons, classifier, classifier_title)
     bottom_axes[1].tick_params(labelleft=False)
-    handles, labels = bottom_axes[0].get_legend_handles_labels()
-    figure.legend(handles, labels, loc="upper center", ncol=2, frameon=False, fontsize=10,
-                  bbox_to_anchor=(0.5, 0.995))
-    figure.suptitle("Réplication sur Lee2019_MI : précision intra-sujet et alignement causal entre sujets",
-                    color=TEXT, fontsize=14, y=1.03)
+    top_legend(figure, bottom_axes[0], columns=2)
     subject_counts = comparisons.groupby("dataset")["subjects"].max()
     bnci_degrees_of_freedom = int(subject_counts["BNCI2014_001"]) - 1
     lee_degrees_of_freedom = int(subject_counts["Lee2019_MI"]) - 1
@@ -157,26 +141,19 @@ def draw_figure(bnci_subjects: pd.DataFrame, lee_subjects: pd.DataFrame, compari
             "sont non inférieurs (marge 1 point). "
             "Bande grise : plus ou moins 1 point. Tous les essais de la session 2 sont évalués "
             "(144 pour BNCI2014_001, 200 pour Lee2019_MI). RESULTS.md section 8.21.")
-    figure.text(0.01, -0.02, textwrap.fill(note, 150), color=SECONDARY, fontsize=9, ha="left", va="top")
-    figure.tight_layout()
+    title = "Réplication sur Lee2019_MI : précision intra-sujet et alignement causal entre sujets"
+    title_and_note(figure, title, 1.03, textwrap.fill(note, 150), -0.02)
     return figure
 
 
 def main(arguments=None) -> None:
-    import matplotlib.pyplot as plt
-
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--results-directory", type=Path, default=RESULTS)
-    parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
-    options = parser.parse_args(arguments)
+    options = parse_paths(__doc__, arguments, results_directory=RESULTS, output=DEFAULT_OUTPUT)
     directory = options.results_directory
     bnci_subjects = pd.read_csv(directory / "spdnet_cross_validation_subjects.csv")
     lee_subjects = pd.read_csv(directory / "lee2019_mi_spdnet_cross_validation_subjects.csv")
     comparisons = pd.read_csv(directory / "lee2019_mi_causal_alignment_comparisons.csv")
     figure = draw_figure(bnci_subjects, lee_subjects, comparisons)
-    options.output.parent.mkdir(parents=True, exist_ok=True)
-    figure.savefig(options.output, dpi=150, bbox_inches="tight", facecolor="white")
-    plt.close(figure)
+    write_figure(figure, options.output, dpi=REPORT_DPI)
     print(f"written {options.output}")
 
 

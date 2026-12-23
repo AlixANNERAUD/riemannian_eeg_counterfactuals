@@ -98,7 +98,8 @@ def motor_energy_figure(subjects: pd.DataFrame, path: Path) -> None:
             "budget (vecteurs x de norme 1), part sur FC3, C1, C3, C5, CP3, FC4, C2, C4, C6, CP4.\n"
             "Trait gris : même sujet. Point noir : moyenne des sujets et intervalle à 95 % "
             "(loi de Student). Tirets : part d'une énergie répartie également sur les électrodes.")
-    save(figure, path, "Méthode 1 (axe le plus fort du gradient) : énergie sur les aires motrices, par sujet", note)
+    title = "Méthode 1 (axe le plus fort du gradient) : énergie sur les aires motrices, par sujet"
+    save(figure, path, title, note)
 
 
 def pooled_map(electrodes: pd.DataFrame, column: str) -> tuple[list, np.ndarray, int]:
@@ -179,8 +180,8 @@ def rank_one_figure(rank_one: pd.DataFrame, path: Path) -> None:
                 values = selected[column].to_numpy(dtype=float)
                 x = position + shift + rng.uniform(-0.06, 0.06, len(values))
                 name = MODEL_NAMES[model]
-                axis.scatter(x, values, s=POINT_SIZE, color=MODEL_COLOURS[model], alpha=0.75, edgecolors="none",
-                             label=name if position == 0 else None)
+                axis.scatter(x, values, s=POINT_SIZE, color=MODEL_COLOURS[model], alpha=0.75,
+                             edgecolors="none", label=name if position == 0 else None)
                 median = float(np.median(values))
                 axis.hlines(median, position + shift - 0.12, position + shift + 0.12, color=TEXT_PRIMARY,
                             linewidth=1.5)
