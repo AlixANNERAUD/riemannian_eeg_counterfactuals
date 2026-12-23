@@ -16,7 +16,10 @@ p-value::
 
     python -m scripts.sweeps.random_axis_sharing --results-directory results/sweeps
 
-The command reads the merged tables and writes ``random_axis_sharing.csv``.
+The command reads the merged tables and writes ``random_axis_sharing.csv``, with
+one row per comparison of these families. A comparison with the filter keeps its
+published p-value: its corrected standard error and interval are empty, and only
+its Holm p-value can change.
 """
 
 from __future__ import annotations
@@ -97,7 +100,7 @@ def rank_one_trials(path) -> pd.DataFrame:
 
 
 def corrected_table(published: pd.DataFrame, trials_by_dataset: dict) -> pd.DataFrame:
-    """The comparisons with random axes: published p-values and corrected values."""
+    """All the comparisons of the family: published p-values and corrected values."""
     table = published[published["holm_family"] == FAMILY].reset_index(drop=True)
     corrections = {}
     for index, row in table[table["reference_source"] == "random"].iterrows():
@@ -115,10 +118,12 @@ def corrected_table(published: pd.DataFrame, trials_by_dataset: dict) -> pd.Data
     for _, group in table.groupby("dataset", sort=False):
         holm[group.index] = holm_adjust(corrected[group.index].to_numpy())
     rows = []
-    for index, found in corrections.items():
-        row = table.loc[index]
+    for index, row in table.iterrows():
+        unchanged = {"subjects": row["subjects"], "difference": row["difference"],
+                     "corrected_p_value": row["p_value"]}
         rows.append({
-            "dataset": row["dataset"], "model": row["model"], "measure": row["measure"], **found,
+            "dataset": row["dataset"], "model": row["model"], "measure": row["measure"],
+            "reference_source": row["reference_source"], **corrections.get(index, unchanged),
             "published_p_value": row["p_value"], "published_p_value_holm": row["p_value_holm"],
             "corrected_p_value_holm": holm[index],
         })

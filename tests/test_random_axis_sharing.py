@@ -47,11 +47,14 @@ class TwoWayTests(unittest.TestCase):
         trials["pattern_central_energy_share"] = trials["difference"] + 0.2
         mean = trials["pattern_central_energy_share"].mean()
         common = {"dataset": "data", "model": "mdm", "measure": "central_energy_share",
-                  "holm_family": random_axis_sharing.FAMILY, "difference": mean, "p_value_holm": 0.5}
+                  "holm_family": random_axis_sharing.FAMILY, "difference": mean, "p_value_holm": 0.5,
+                  "subjects": 20}
         published = pd.DataFrame([{**common, "reference_source": "random", "p_value": 0.5},
                                   {**common, "reference_source": "filter", "p_value": 0.9}])
         table = random_axis_sharing.corrected_table(published, {("data", "mdm"): trials})
-        self.assertEqual(len(table), 1)
+        self.assertEqual(list(table["reference_source"]), ["random", "filter"])
+        self.assertEqual(table["corrected_p_value"][1], 0.9)
+        self.assertEqual(table["corrected_p_value_holm"][1], 0.9)
         self.assertAlmostEqual(table["corrected_p_value_holm"][0], 2 * table["corrected_p_value"][0])
 
 
