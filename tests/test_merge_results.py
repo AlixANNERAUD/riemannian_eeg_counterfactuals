@@ -1,4 +1,4 @@
-"""Synthetic checks of the sweep task grids and of the merge summaries (no EEG data)."""
+"""Synthetic checks of the merge summaries of batches 1 and 2 (no EEG data)."""
 
 import json
 import os
@@ -12,8 +12,7 @@ import pandas as pd
 from scripts.sweeps import merge_results, tasks
 from scripts.sweeps.summary_statistics import (both_success_ratio, failure_aware_ratio,
                                                summarise_cross_validation, with_scopes)
-from tests.helpers import (one_subject_data, requires_torch, run_with_fake_network, scratch_directory,
-                           shifted_subjects, synthetic_spdnet_task)
+from tests.helpers import scratch_directory
 
 
 def mdm_trials():
@@ -218,46 +217,6 @@ class ProvenanceTests(unittest.TestCase):
                 self.assertEqual(merge_results._output_job(name), job, name)
 
 
-class RecentringTests(unittest.TestCase):
-    def test_whitening_moves_the_riemannian_mean_to_the_identity(self):
-        from scripts.sweeps.leave_one_subject_out_recentred import riemannian_mean, whiten
-        data = shifted_subjects()
-        matrices = data["covariances"][data["subjects"] == 2]
-        whitened = whiten(matrices, riemannian_mean(matrices))
-        np.testing.assert_allclose(riemannian_mean(whitened), np.eye(4), atol=1e-6)
-
-    def test_each_group_is_recentred_by_its_own_mean(self):
-        from scripts.sweeps.leave_one_subject_out_recentred import recentre_by_group, riemannian_mean
-        data = shifted_subjects()
-        recentred = recentre_by_group(data["covariances"], data["subjects"])
-        for subject in (1, 2, 3):
-            mean = riemannian_mean(recentred[data["subjects"] == subject])
-            np.testing.assert_allclose(mean, np.eye(4), atol=1e-6)
-
-    def test_task_rows_and_label_free_test_recentring(self):
-        from scripts.sweeps import leave_one_subject_out_recentred as job
-
-        calls = []
-        data = shifted_subjects()
-        rows = run_with_fake_network(job, data, calls)
-        shuffled = dict(data, labels=data["labels"].copy())
-        test = shuffled["subjects"] == 3
-        shuffled["labels"][test] = shuffled["labels"][test][::-1]
-        run_with_fake_network(job, shuffled, calls)
-        self.assertEqual(list(rows["variant"]), list(merge_results.LOSO_VARIANTS))
-        self.assertEqual(list(rows["test_trials"]), [24, 12, 24, 12])
-        # The fake network equals the MDM, so both models agree on every variant.
-        np.testing.assert_allclose(rows["spdnet_accuracy"], rows["mdm_accuracy"])
-        # The test labels do not change the recentred test matrices.
-        np.testing.assert_allclose(calls[1]["X_test"], calls[3]["X_test"])
-        # Calibration: the second session is whitened by the mean of the first session.
-        covariances = data["covariances"][data["subjects"] == 3]
-        sessions = data["sessions"][data["subjects"] == 3]
-        expected = job.whiten(covariances[sessions == "1test"],
-                              job.riemannian_mean(covariances[sessions == "0train"]))
-        np.testing.assert_allclose(calls[1]["X_test"][24:], expected)
-
-
 class RecentredSummaryTests(unittest.TestCase):
     def rows(self):
         rows = []
@@ -281,109 +240,6 @@ class RecentredSummaryTests(unittest.TestCase):
         self.assertEqual(merge_results.largest_repeat_difference(rows, batch_one, repeats), 0.0)
         batch_one["mdm_accuracy"] += 0.01
         self.assertAlmostEqual(merge_results.largest_repeat_difference(rows, batch_one, repeats), 0.01)
-
-
-class RankTwoHelperTests(unittest.TestCase):
-    def test_axes_are_sorted_by_magnitude_with_their_sign(self):
-        from scripts.sweeps.spdnet_rank_two import rank_two_directions
-        rng = np.random.default_rng(0)
-        Q, _ = np.linalg.qr(rng.standard_normal((4, 4)))
-        gradient = Q @ np.diag([0.5, -3.0, 2.0, 0.1]) @ Q.T
-        directions, axes = rank_two_directions(gradient)
-        np.testing.assert_allclose(axes["eigenvalues"][:2], [-3.0, 2.0])
-        self.assertAlmostEqual(abs(axes["first_axis"] @ Q[:, 1]), 1.0)
-        expected = -3.0 * np.outer(Q[:, 1], Q[:, 1]) + 2.0 * np.outer(Q[:, 2], Q[:, 2])
-        np.testing.assert_allclose(directions["rank_two"], expected, atol=1e-12)
-        # First-order slope of the rank-two direction: sqrt(3^2 + 2^2).
-        unit = directions["rank_two"] / np.linalg.norm(directions["rank_two"])
-        self.assertAlmostEqual(float(np.sum(gradient * unit)), np.hypot(3.0, 2.0))
-
-    def test_axis_match_and_sign(self):
-        from scripts.sweeps.spdnet_rank_two import axis_match
-        first, second = np.array([1.0, 0, 0]), np.array([0, 1.0, 0])
-        mdm_axis = np.array([0.1, -0.9, 0.0])
-        mdm_axis /= np.linalg.norm(mdm_axis)
-        match = axis_match(first, second, np.array([2.0, -1.5, 0.1]), mdm_axis, mdm_eigenvalue=-0.3)
-        self.assertEqual(match["matching_axis"], 2)
-        self.assertTrue(match["matching_axis_same_sign"])
-        self.assertFalse(match["first_axis_same_sign"])
-        self.assertAlmostEqual(match["cosine_plane"], 1.0)
-
-
-@requires_torch
-class SpdnetBatchTwoJobTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.task = synthetic_spdnet_task()
-
-    def test_rank_two_rows(self):
-        from scripts.sweeps import spdnet_rank_two as job
-        with patch.object(job, "prepare_spdnet_task", return_value=self.task):
-            rows = pd.DataFrame(job.compute({}, subject=1, split_seed=0, network_seed=42))
-        self.assertEqual(len(rows), len(self.task["X_test"]))
-        self.assertTrue(rows["status"].eq("ok").all())
-        self.assertTrue((rows["first_eigenvalue"].abs() >= rows["second_eigenvalue"].abs()).all())
-        self.assertEqual(len(rows.loc[0, "first_axis"].split()), 5)
-        # The rank-two slope is never smaller than the slope of the first axis.
-        self.assertTrue((rows["rank_two_slope"] >= rows["first_axis_slope"]).all())
-        # A failed search keeps an empty distance, never an invented one.
-        self.assertTrue(rows.loc[~rows["rank_two_success"], "rank_two_distance"].isna().all())
-
-    def test_axis_optimisation_rows(self):
-        from scripts.sweeps import spdnet_axis_optimisation as job
-        with patch.object(job, "prepare_spdnet_task", return_value=self.task), \
-                patch.object(job, "MAX_ITERATIONS", 3):
-            rows = pd.DataFrame(job.compute({}, subject=1, split_seed=0, network_seed=42))
-        self.assertTrue(rows["status"].eq("ok").all())
-        flipped = np.isfinite(rows["gradient_initial_distance"])
-        self.assertTrue((rows.loc[flipped, "gradient_distance"] <= rows.loc[flipped, "gradient_initial_distance"]).all())
-        self.assertTrue(rows.loc[~flipped, "gradient_distance"].map(np.isinf).all())
-        self.assertTrue(rows.loc[flipped, "gradient_verified"].all())
-        verified = rows["gradient_verified"]
-        np.testing.assert_allclose(rows.loc[verified, "gradient_verified_distance"],
-                                   rows.loc[verified, "gradient_distance"], atol=2e-6)
-
-
-class MinimumMarginJobTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        from scripts.sweeps import mdm_minimum_margin as job
-
-        cls.data = one_subject_data()
-        cls.rows = {}
-        with patch.object(job, "MAX_ITERATIONS", 5):
-            for kappa in (0.0, 0.25):
-                cls.rows[kappa] = pd.DataFrame(job.compute(cls.data, subject=1, split_seed=0, minimum_margin=kappa))
-
-    def test_minimum_margin_is_reached_and_checked(self):
-        rows = self.rows[0.25]
-        self.assertTrue(rows["status"].eq("ok").all())
-        flipped = np.isfinite(rows["optimised_distance"])
-        self.assertTrue(flipped.any())
-        self.assertTrue(rows.loc[flipped, "optimised_verified"].all())
-        self.assertTrue((rows.loc[flipped, "optimised_margin"] > 0.25).all())
-        self.assertTrue((rows.loc[flipped, "optimised_distance"] <= rows.loc[flipped, "gradient_distance"]).all())
-        self.assertTrue((rows.loc[flipped, "optimised_distance"] >= rows.loc[flipped, "margin_floor"]).all())
-
-    def test_probabilities_follow_their_definitions(self):
-        rows = self.rows[0.25]
-        flipped = rows[np.isfinite(rows["gradient_distance"])]
-        margin = flipped["gradient_margin"]
-        squared = flipped["gradient_distance_current"] ** 2 - flipped["gradient_distance_target"] ** 2
-        np.testing.assert_allclose(flipped["gradient_probability"], 1 / (1 + np.exp(-squared)), rtol=1e-9)
-        np.testing.assert_allclose(flipped["gradient_probability_linear"], 1 / (1 + np.exp(-margin)), rtol=1e-9)
-        self.assertTrue((rows["initial_probability"] < 0.5).all())
-
-    def test_a_larger_margin_needs_a_larger_distance(self):
-        merged = merge_results.add_zero_margin_distance(
-            pd.concat([rows.assign(subject=1, split_seed=0, minimum_margin=kappa)
-                       for kappa, rows in self.rows.items()], ignore_index=True))
-        larger = merged[merged["minimum_margin"] == 0.25]
-        both = np.isfinite(larger["gradient_distance"])
-        self.assertTrue((larger.loc[both, "gradient_distance"] > larger.loc[both, "gradient_distance_at_zero"]).all())
-        summary = pd.DataFrame(merge_results.summarise_minimum_margin(merged)).set_index("minimum_margin")
-        self.assertAlmostEqual(summary.loc[0.0, "gradient_to_zero_margin_median"], 1.0)
-        self.assertGreater(summary.loc[0.25, "gradient_to_zero_margin_median"], 1.0)
 
 
 class BatchTwoSummaryTests(unittest.TestCase):

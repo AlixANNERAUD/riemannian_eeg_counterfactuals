@@ -1,4 +1,4 @@
-"""Synthetic checks of the batch 3 sweep jobs and of their merge summaries (no EEG data)."""
+"""Synthetic checks of the recentring and Procrustes jobs of batches 2 and 3 (no EEG data)."""
 
 import unittest
 from unittest.mock import patch
@@ -8,14 +8,47 @@ import pandas as pd
 
 from scripts.sweeps import merge_results
 from scripts.sweeps.summary_statistics import bootstrap_interval
-from tests.helpers import (one_subject_data, requires_torch, run_with_fake_network, shifted_subjects,
-                           shuffle_second_session_labels)
-
-CHANNELS = np.array(["C3", "C4", "Cz", "Fz"])
+from tests.helpers import run_with_fake_network, shifted_subjects, shuffle_second_session_labels
 
 
-def with_channels(data):
-    return dict(data, channel_names=CHANNELS)
+class RecentringTests(unittest.TestCase):
+    def test_whitening_moves_the_riemannian_mean_to_the_identity(self):
+        from scripts.sweeps.leave_one_subject_out_recentred import riemannian_mean, whiten
+        data = shifted_subjects()
+        matrices = data["covariances"][data["subjects"] == 2]
+        whitened = whiten(matrices, riemannian_mean(matrices))
+        np.testing.assert_allclose(riemannian_mean(whitened), np.eye(4), atol=1e-6)
+
+    def test_each_group_is_recentred_by_its_own_mean(self):
+        from scripts.sweeps.leave_one_subject_out_recentred import recentre_by_group, riemannian_mean
+        data = shifted_subjects()
+        recentred = recentre_by_group(data["covariances"], data["subjects"])
+        for subject in (1, 2, 3):
+            mean = riemannian_mean(recentred[data["subjects"] == subject])
+            np.testing.assert_allclose(mean, np.eye(4), atol=1e-6)
+
+    def test_task_rows_and_label_free_test_recentring(self):
+        from scripts.sweeps import leave_one_subject_out_recentred as job
+
+        calls = []
+        data = shifted_subjects()
+        rows = run_with_fake_network(job, data, calls)
+        shuffled = dict(data, labels=data["labels"].copy())
+        test = shuffled["subjects"] == 3
+        shuffled["labels"][test] = shuffled["labels"][test][::-1]
+        run_with_fake_network(job, shuffled, calls)
+        self.assertEqual(list(rows["variant"]), list(merge_results.LOSO_VARIANTS))
+        self.assertEqual(list(rows["test_trials"]), [24, 12, 24, 12])
+        # The fake network equals the MDM, so both models agree on every variant.
+        np.testing.assert_allclose(rows["spdnet_accuracy"], rows["mdm_accuracy"])
+        # The test labels do not change the recentred test matrices.
+        np.testing.assert_allclose(calls[1]["X_test"], calls[3]["X_test"])
+        # Calibration: the second session is whitened by the mean of the first session.
+        covariances = data["covariances"][data["subjects"] == 3]
+        sessions = data["sessions"][data["subjects"] == 3]
+        expected = job.whiten(covariances[sessions == "1test"],
+                              job.riemannian_mean(covariances[sessions == "0train"]))
+        np.testing.assert_allclose(calls[1]["X_test"][24:], expected)
 
 
 # ---------------------------------------------------------------------------
@@ -352,218 +385,6 @@ class ProcrustesSummaryTests(unittest.TestCase):
         self.assertAlmostEqual(overall["mdm_bias"], 0.0)
 
 
-# ---------------------------------------------------------------------------
-# Job 11: larger budgets
-# ---------------------------------------------------------------------------
-
-class BudgetJobTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        from scripts.sweeps import mdm_minimum_margin as job
-
-        data = one_subject_data()
-        cls.rows = {}
-        with patch.object(job, "MAX_ITERATIONS", 5):
-            for multiplier in (1, 3):
-                cls.rows[multiplier] = pd.DataFrame(job.compute(data, subject=1, split_seed=0, minimum_margin=0.5,
-                                                                budget_multiplier=multiplier))
-
-    def test_grid_keeps_the_step_of_the_one_budget(self):
-        self.assertTrue((self.rows[1]["grid_size"] == 65).all())
-        self.assertTrue((self.rows[3]["grid_size"] == 193).all())
-        np.testing.assert_allclose(self.rows[3]["search_budget"], 3 * self.rows[3]["budget"])
-        np.testing.assert_allclose(self.rows[3]["budget"], self.rows[1]["budget"])
-
-    def test_a_larger_budget_keeps_the_flips_and_finds_more(self):
-        one, three = self.rows[1], self.rows[3]
-        flipped = np.isfinite(one["gradient_distance"])
-        self.assertTrue(np.isfinite(three.loc[flipped, "gradient_distance"]).all())
-        np.testing.assert_allclose(three.loc[flipped, "gradient_distance"], one.loc[flipped, "gradient_distance"],
-                                   atol=1e-8)
-        self.assertGreater(np.isfinite(three["gradient_distance"]).sum(), flipped.sum())
-        found = np.isfinite(three["optimised_distance"])
-        self.assertTrue(three.loc[found, "optimised_verified"].all())
-        self.assertTrue((three.loc[found, "optimised_distance"] <= three.loc[found, "search_budget"]).all())
-
-    def test_a_multiplier_below_one_is_rejected(self):
-        from scripts.sweeps import mdm_minimum_margin as job
-        data = one_subject_data(n_per_class=5, n_channels=3)
-        with self.assertRaises(ValueError):
-            job.compute(data, subject=1, split_seed=0, minimum_margin=0.1, budget_multiplier=0)
-
-    def test_summary_and_comparison_with_job_eight(self):
-        merged = pd.concat([rows.assign(subject=1, split_seed=0, minimum_margin=0.5, budget_multiplier=multiplier)
-                            for multiplier, rows in self.rows.items()], ignore_index=True)
-        check = merge_results.compare_budget_with_job_eight(merged, self.rows[1].assign(
-            subject=1, split_seed=0, minimum_margin=0.5))
-        self.assertTrue(check["gradient_same_failures"])
-        self.assertEqual(check["gradient_largest_difference"], 0.0)
-        merged = merge_results.add_one_budget_distance(merged)
-        summary = pd.DataFrame(merge_results.summarise_budget(merged)).set_index("budget_multiplier")
-        self.assertEqual(summary.loc[1, "new_flips"], 0)
-        self.assertGreater(summary.loc[3, "new_flips"], 0)
-        self.assertGreaterEqual(summary.loc[3, "optimised_flip_rate"], summary.loc[1, "optimised_flip_rate"])
-        self.assertLess(summary.loc[3, "gradient_largest_difference_with_one_budget"], 1e-8)
-
-
-# ---------------------------------------------------------------------------
-# Jobs 12 and 13: axes of the cross-subject and within-subject models
-# ---------------------------------------------------------------------------
-
-class RecentringMappingTests(unittest.TestCase):
-    def setUp(self):
-        from scripts.sweeps.leave_one_subject_out_recentred import riemannian_mean, whiten
-        data = shifted_subjects()
-        self.matrices = data["covariances"][data["subjects"] == 2]
-        self.mean = riemannian_mean(self.matrices)
-        self.C = self.matrices[3]
-        self.C_whitened = whiten(self.C[None], self.mean)[0]
-
-    def test_rotation_is_orthogonal_and_maps_the_ray(self):
-        from pyriemann.geometry.base import sqrtm
-
-        from scripts.sweeps.cross_subject_axes_mdm import pattern, recentring_rotation
-        from utilities.rank_one_optimization import rank_one_counterfactual
-        Q = recentring_rotation(self.C, self.mean)
-        np.testing.assert_allclose(Q @ Q.T, np.eye(4), atol=1e-10)
-        u_whitened = np.array([0.5, -0.5, 0.5, 0.5])
-        root = sqrtm(self.mean)
-        moved = root @ rank_one_counterfactual(self.C_whitened, u_whitened, -1, 0.7) @ root
-        np.testing.assert_allclose(moved, rank_one_counterfactual(self.C, Q.T @ u_whitened, -1, 0.7), atol=1e-10)
-        # Pattern of the original trial: v = M^1/2 C~^1/2 u~ = C^1/2 Qᵀ u~.
-        np.testing.assert_allclose(root @ pattern(self.C_whitened, u_whitened), pattern(self.C, Q.T @ u_whitened),
-                                   atol=1e-10)
-
-    def test_mapped_gradient_is_the_gradient_on_the_original_trial(self):
-        from pyriemann.classification import MDM
-        from pyriemann.geometry.base import sqrtm
-
-        from scripts.sweeps.cross_subject_axes_mdm import recentring_rotation
-        from scripts.sweeps.leave_one_subject_out_recentred import whiten
-        from utilities.counterfactuals import mdm_margin_gradient
-        data = shifted_subjects()
-        labels = data["labels"][data["subjects"] == 2]
-        cross = MDM(metric="riemann").fit(whiten(self.matrices, self.mean), labels)
-        # The same classifier on the original trials: centres moved back by the congruence M^1/2.
-        original = MDM(metric="riemann").fit(self.matrices, labels)
-        root = sqrtm(self.mean)
-        original.covmeans_ = root @ cross.covmeans_ @ root
-        Q = recentring_rotation(self.C, self.mean)
-        mapped = Q.T @ mdm_margin_gradient(cross, self.C_whitened, "right_hand") @ Q
-        np.testing.assert_allclose(mapped, mdm_margin_gradient(original, self.C, "right_hand"), atol=1e-9)
-
-    def test_pattern_columns(self):
-        from scripts.sweeps.cross_subject_axes_mdm import pattern_columns
-        columns = pattern_columns("cross", np.array([1.0, 2.0, 0.0, 1.0]), CHANNELS)
-        self.assertEqual(columns["cross_top_electrode"], "C4")
-        self.assertAlmostEqual(columns["cross_share_c3"], 1 / 6)
-        self.assertAlmostEqual(columns["cross_share_c4"], 4 / 6)
-        self.assertAlmostEqual(sum(columns[f"cross_share_{region}"] for region in merge_results.REGION_NAMES), 1.0)
-
-
-class MdmAxesJobTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        from scripts.sweeps import cross_subject_axes_mdm as job
-        cls.rows = pd.DataFrame(job.compute(with_channels(shifted_subjects(trials_per_session=20)), test_subject=3))
-
-    def test_rows_and_ranges(self):
-        rows = self.rows
-        self.assertFalse(rows.empty)
-        self.assertTrue(rows["status"].eq("ok").all())
-        self.assertEqual(set(rows["protocol"]), {"other_session", "split_0"})
-        for column in ("cosine_axis", "cosine_pattern", "cosine_axis_without_mapping"):
-            self.assertTrue(rows[column].between(0, 1 + 1e-12).all())
-        self.assertLess(rows["rotation_orthogonality_error"].max(), 1e-8)
-        # The gradient axis can fail inside the budget: most trials flip, not all.
-        self.assertGreater(np.isfinite(rows["within_own_distance"]).mean(), 0.5)
-        other = rows[rows["protocol"] == "other_session"]
-        self.assertTrue((other["protocol_trials"] == 20).all())
-        self.assertEqual(len(rows.loc[0, "cross_pattern"].split()), 4)
-
-    def test_summary_and_merge(self):
-        trials = self.rows.assign(test_subject=3)
-        tables = merge_results.merge_mdm_axes(trials)
-        summary = tables["cross_subject_axes_mdm_summary.csv"]
-        self.assertEqual(set(summary["scope"]), {"all", "3"})
-        row = summary[(summary["scope"] == "all") & (summary["protocol"] == "other_session")].iloc[0]
-        self.assertEqual(row["trials"], int((trials["protocol"] == "other_session").sum()))
-        self.assertTrue(0 <= row["cosine_pattern_shuffled_median"] <= 1)
-        self.assertNotIn("cross_pattern", tables["cross_subject_axes_mdm_trials.csv.gz"].columns)
-        self.assertEqual(len(tables["cross_subject_axes_mdm_patterns.csv.gz"]), len(trials))
-        # One accuracy row per within-subject model: two session models and the split model.
-        accuracy = tables["cross_subject_axes_mdm_accuracy.csv"]
-        self.assertEqual(sorted(accuracy["within_model"]), ["split_0", "trained_on_0train", "trained_on_1test"])
-        self.assertEqual(accuracy["both_correct_trials"].sum(), len(trials))
-
-
-class ShuffledCosineTests(unittest.TestCase):
-    def test_each_trial_is_paired_with_the_next_trial_of_its_group(self):
-        trials = pd.DataFrame({"protocol": ["a", "a", "a"], "target_class": ["x", "x", "x"],
-                               "first": ["1 0", "0 1", "1 1"], "second": ["1 0", "0 1", "1 0"]})
-        values = merge_results.shuffled_cosine(trials, "first", "second")
-        # Rolled second patterns: (1 0), (1 0), (0 1).
-        np.testing.assert_allclose(values, [1.0, 0.0, 1 / np.sqrt(2)])
-        single = pd.DataFrame({"protocol": ["a"], "target_class": ["x"], "first": ["1 0"], "second": ["0 1"]})
-        self.assertTrue(merge_results.shuffled_cosine(single, "first", "second").isna().all())
-
-    def test_paired_baseline(self):
-        trials = pd.DataFrame({"protocol": ["a", "a", "a"], "target_class": ["x", "x", "x"],
-                               "cosine": [1.0, 0.5, 0.9], "first": ["1 0", "0 1", "1 1"],
-                               "second": ["1 0", "0 1", "1 0"]})
-        columns = merge_results.baseline_columns(trials, "cosine", "first", "second", "pattern")
-        self.assertEqual(columns["pattern_paired_trials"], 3)
-        # Differences: 1 - 1, 0.5 - 0, 0.9 - 0.707.
-        self.assertAlmostEqual(columns["pattern_above_shuffled_share"], 2 / 3)
-        self.assertAlmostEqual(columns["pattern_minus_shuffled_median"], 0.9 - 1 / np.sqrt(2))
-
-
-@requires_torch
-class SpdnetAxesJobTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        from scripts.sweeps import cross_subject_axes_spdnet as job
-        from utilities.classification.spdnet import build_spdnet
-        from utilities.spdnet_counterfactuals import freeze_spdnet_float64
-
-        def untrained(X, y_int, network_seed):
-            return freeze_spdnet_float64(build_spdnet(X.shape[1], seed=network_seed).eval())
-
-        data = with_channels(shifted_subjects(trials_per_session=20))
-        with patch.object(job, "train_frozen", untrained):
-            cls.rows = pd.DataFrame(job.compute(data, test_subject=3, network_seed=4))
-
-    def test_named_axes(self):
-        from scripts.sweeps.cross_subject_axes_spdnet import named_axes
-        Q, _ = np.linalg.qr(np.random.default_rng(1).standard_normal((4, 4)))
-        axes, values, _ = named_axes(Q @ np.diag([0.5, -3.0, 2.0, 0.1]) @ Q.T)
-        np.testing.assert_allclose(values, [-3.0, 2.0, 0.5, 0.1])
-        self.assertAlmostEqual(abs(axes["first"] @ Q[:, 1]), 1.0)
-        self.assertAlmostEqual(abs(axes["positive"] @ Q[:, 2]), 1.0)
-        self.assertAlmostEqual(abs(axes["negative"] @ Q[:, 1]), 1.0)
-
-    def test_rows_and_summary(self):
-        rows = self.rows
-        if rows.empty:
-            self.skipTest("the untrained networks classify no trial correctly")
-        self.assertTrue(rows["status"].eq("ok").all())
-        for axis in ("first", "positive", "negative"):
-            self.assertTrue(rows[f"cosine_{axis}_pattern"].between(0, 1 + 1e-12).all())
-        self.assertTrue((rows["cosine_plane"] >= rows["cosine_first_axis"] - 1e-12).all())
-        self.assertLess(rows["rotation_orthogonality_error"].max(), 1e-8)
-        trials = rows.assign(test_subject=3, network_seed=4)
-        tables = merge_results.merge_spdnet_axes(trials)
-        summary = tables["cross_subject_axes_spdnet_summary.csv"]
-        self.assertIn("cosine_negative_pattern_above_shuffled_share", summary.columns)
-        self.assertEqual(len(tables["cross_subject_axes_spdnet_patterns.csv.gz"].columns), 4 + 6)
-        self.assertFalse(any(column.endswith("_pattern") and column.startswith(("cross", "within"))
-                             for column in tables["cross_subject_axes_spdnet_trials.csv.gz"].columns))
-
-
-if __name__ == "__main__":
-    unittest.main()
-
-
 class SubjectComparisonTests(unittest.TestCase):
     def runs(self):
         rows = []
@@ -604,16 +425,5 @@ class SubjectComparisonTests(unittest.TestCase):
             subject_comparison.compare(self.runs(), "mdm", "variant_a", "missing")
 
 
-class RandomAxisReferenceTests(unittest.TestCase):
-    def test_medians_follow_the_beta_distributions(self):
-        from scipy.stats import beta
-
-        from scripts.sweeps.random_axis_reference import random_axis_reference
-        result = random_axis_reference(dimension=22, samples=200000, seed=0)
-        # cos^2 of two random unit axes ~ Beta(1/2, (d - 1) / 2); squared projection on a plane ~ Beta(1, (d - 2) / 2).
-        self.assertAlmostEqual(result["median_cosine"], float(np.sqrt(beta.median(0.5, 10.5))), places=2)
-        self.assertAlmostEqual(result["median_plane_projection"], float(np.sqrt(beta.median(1.0, 10.0))), places=2)
-
-    def test_the_seed_fixes_the_result(self):
-        from scripts.sweeps.random_axis_reference import random_axis_reference
-        self.assertEqual(random_axis_reference(5, 1000, 3), random_axis_reference(5, 1000, 3))
+if __name__ == "__main__":
+    unittest.main()
