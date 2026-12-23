@@ -13,7 +13,9 @@ Two separate steps, because the compute nodes may have no Internet access
 BNCI2014_001). Without ``--subject-directory``, all subjects are computed in
 memory and written to ``--output``. For a subset of electrodes (``channels``
 of the dataset settings), the covariances are computed from the signals of
-these electrodes only, in the order of ``channels``.
+these electrodes only, in the order of ``channels``. For a time window
+(``window`` of the dataset settings), they are computed from the samples of
+the window only (`crop_window`), after the filter.
 
 A large dataset (Lee2019_MI: about 610 MB per subject and session) can be
 processed one subject at a time:
@@ -63,10 +65,27 @@ def channel_indices(names, channels) -> list[int]:
     return [names.index(channel) for channel in channels]
 
 
-def subject_arrays(dataset, subject: int, channels=()) -> tuple[dict, list]:
+def crop_window(signals, sampling_rate: float, window) -> np.ndarray:
+    """Samples of ``window`` (start, stop) in seconds from the epoch start.
+
+    The window keeps ``round((stop - start) * sampling_rate)`` samples, without
+    the sample at ``stop``. So two windows of the same duration have the same
+    number of samples, and two adjacent windows share no sample.
+    """
+    start, stop = window
+    first = round(start * sampling_rate)
+    count = round((stop - start) * sampling_rate)
+    if first < 0 or count < 2 or first + count > signals.shape[-1]:
+        sample_count = signals.shape[-1]
+        raise ValueError(f"the window {window} does not fit in {sample_count} samples")
+    return signals[..., first:first + count]
+
+
+def subject_arrays(dataset, subject: int, channels=(), window=()) -> tuple[dict, list]:
     """Covariances and trial descriptions of one subject, and its channel names.
 
     ``channels`` keeps only these electrodes, in this order (empty: all the electrodes).
+    ``window`` keeps only these seconds of the epoch (empty: the whole epoch).
     """
     from utilities.covariances import compute_covariances
     from utilities.preprocessing import load_motor_imagery_epochs
@@ -75,6 +94,8 @@ def subject_arrays(dataset, subject: int, channels=()) -> tuple[dict, list]:
         dataset, subjects=[subject], filters=[FILTER_BAND], events=EVENTS
     )
     signals = epochs.get_data()
+    if window:
+        signals = crop_window(signals, epochs.info["sfreq"], window)
     channel_names = list(epochs.ch_names)
     if channels:
         indices = channel_indices(channel_names, channels)
@@ -197,7 +218,7 @@ def main(arguments=None) -> None:
             if path.exists():
                 print(f"{path} already exists, nothing to do")
                 continue
-        arrays, channel_names = subject_arrays(dataset, subject, settings.channels)
+        arrays, channel_names = subject_arrays(dataset, subject, settings.channels, settings.window)
         trial_count = len(arrays["labels"])
         channel_count = len(channel_names)
         counts = trial_count_text(arrays)

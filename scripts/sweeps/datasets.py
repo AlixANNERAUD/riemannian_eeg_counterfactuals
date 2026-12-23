@@ -68,6 +68,13 @@ subsets: ``Lee2019_MI-control20`` (the subjects that pass the flat electrode
 rule on the 20 control electrodes), ``Lee2019_MI-control20-batch-11-subjects``
 (the same electrodes and the subjects of batch 11 that pass the rule) and
 ``Cho2017-control20``.
+
+Time windows (batch 15). A dataset can also keep a part of the epoch of its
+source: ``window`` is (start, stop) in seconds from the epoch start. The epoch
+of BNCI2014_001 starts at the cue onset (MOABB ``interval=[2, 6]``, cue at
+t = 2 s of the trial). `scripts.sweeps.prepare_covariances.crop_window` cuts
+the filtered epochs, so both windows have the same number of samples and share
+no sample (see results/sweeps/README.md, section 25).
 """
 
 from __future__ import annotations
@@ -143,7 +150,8 @@ class DatasetSettings:
     ``file_prefix`` starts the names of the merged tables of the dataset.
     ``source`` is the name of the MOABB dataset class when it is not
     ``name``, and ``channels`` the electrodes of a subset (empty: all the
-    electrodes of the MOABB dataset).
+    electrodes of the MOABB dataset). ``window`` is the part of the epoch in
+    seconds, (start, stop) (empty: the whole epoch).
     """
 
     name: str
@@ -155,6 +163,7 @@ class DatasetSettings:
     file_prefix: str = ""
     source: str = ""
     channels: tuple[str, ...] = ()
+    window: tuple[float, ...] = ()
 
     @property
     def subjects(self) -> tuple[int, ...]:
@@ -259,6 +268,18 @@ DATASETS = {
         channels=CONTROL20,
     ),
 }
+
+# Batch 15: the arrow cue of BNCI2014_001 is on the screen from 0 to 1.25 s of the epoch.
+for _name, _window in (("early", (0.0, 2.0)), ("late", (2.0, 4.0))):
+    DATASETS[f"BNCI2014_001-{_name}-window"] = DatasetSettings(
+        name=f"BNCI2014_001-{_name}-window",
+        all_subjects=tuple(range(1, 10)),
+        sessions=("0train", "1test"),
+        covariance_file=f"bnci2014-001-{_name}-window-covariances.npz",
+        file_prefix=f"bnci2014_001_{_name}_window",
+        source="BNCI2014_001",
+        window=_window,
+    )
 
 
 def settings(name: str) -> DatasetSettings:

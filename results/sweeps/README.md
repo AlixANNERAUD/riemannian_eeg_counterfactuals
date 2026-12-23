@@ -1964,6 +1964,98 @@ Figures: `figures/37-montage-temoin-precision.png` (cross-validation accuracy of
 - The rank-one medians use different trials and networks in the three montages, and the MDM is near chance for many subjects with the control montage.
 - The Holm correction is inside each dataset and family, not across the datasets. The SPDNet minus MDM gaps, the accuracies of each model of the causal alignment and the ratios C / S were computed after the results.
 
+## 25. Explanation checks of the counterfactuals (`*_explanation_checks_*`, `*_electrode_removal_*`, `explanation_checks_*`)
+
+No result yet: the criteria were fixed before the computation.
+
+Questions:
+
+1. **Plausibility.** Is a counterfactual inside the data, and is it like the trials of the target class?
+2. **Left and right contrast.** Does a counterfactual change the power of the two sides as hand motor imagery does?
+3. **Visual cue.** Is the posterior energy of the gradient higher in the time window that contains the arrow cue?
+4. **Electrode removal.** Do the energy maps agree with the electrode importance from removal (de Surrel et al., MLSP 2025)?
+
+BNCI2014_001 is the main data set. Lee2019_MI and Cho2017 are replications of questions 1, 2 and 4. Question 3 uses BNCI2014_001 only. Code: `scripts/sweeps/explanation_check_rows.py` (the rows of a task), `scripts/sweeps/mdm_explanation_checks.py`, `scripts/sweeps/spdnet_explanation_checks.py`, `scripts/sweeps/mdm_electrode_removal.py` and `scripts/sweeps/explanation_checks_summary.py` (the tables and verdicts).
+
+### Definitions
+
+`C` is the covariance of a correctly classified test trial of class c, and `t` is the other class. `G` is the whitened margin gradient at `C`, with eigenpairs (λ_j, u_j) sorted by |λ|. `M_t` is the MDM mean of class t. δ is the AIRM distance. A ray is `X(r) = C^1/2 exp(r S) C^1/2` with `||S||_F = 1`. The MDM and the SPDNet use the splits, network seeds and trials of the electrode map jobs.
+
+Directions: `gradient_rank1` (the strongest component of `G`), `gradient_rank3` (the 3 strongest), `gradient` (`G`), `reference` (the geodesic to `M_t`) and the control `random_rank1`. The control is a random unit axis u with the sign s of `s u^T G u > 0`. The axis has one draw per subject and trial (`control_axis`), so the subjects do not share the errors of the control. The earlier jobs use the same axes for all the subjects. It does no search: it moves by the distance of `gradient_rank1` of the same trial and stop, and it fails when `gradient_rank1` fails.
+
+Stops: `boundary` is the first margin above 0, within 1 δ(C, M_t). `typical` is the first margin above κ_typical, within 3 δ(C, M_t). For one model, split and target class, κ_typical is the median margin toward t of the test trials of class t that the model classifies correctly. A counterfactual on the boundary is at equal distance from the two classes, and a typical real trial is not there. A rank-one ray of the MDM has a finite margin limit, so it can fail to reach κ_typical (`success` is False). Each comparison gives the failure rate (`failure_rate`, mean over the subjects).
+
+The unit is the subject. A value of a subject pools its counterfactuals over the splits and network seeds. A failed search has no counterfactual. Intervals are 95 % Student intervals over the subjects. A Holm family is inside one model and one data set. A difference is significant when its Holm p-value is below 0.05.
+
+### Criteria
+
+**Question 1.** d5(Z) is the mean AIRM distance from Z to its 5 nearest training trials of class t. The reference values are d5 of all the test trials of class t. The percentile of Z is the share of the reference values that are at most d5(Z). `target_neighbour_share` is the share of class t among the 10 nearest training trials of both classes. The criteria apply to `gradient_rank1` and `gradient_rank3`, at both stops.
+
+- **Inside the data.** Value of a subject: the share of its counterfactuals with a percentile of at most 0.95. The expected share of real trials is slightly lower with few reference trials: 27/29 = 0.93 for 29 trials. `inside` if the lower bound of the interval is at least 0.85, `outside` if the upper bound is below 0.85, else `inconclusive`.
+- **Like the target class.** Value of a subject: the mean of `target_neighbour_share` of the counterfactual minus the mean `target_neighbour_share` of the real test trials of class t of the same split. `like_target` if the lower bound is above -0.10, `not_like_target` if the upper bound is below -0.10, else `inconclusive`.
+
+`gradient`, `reference`, `random_rank1`, the original trial `C` and the real trials are descriptive.
+
+**Question 2.** `L(X) = 10 log10(X_C3,C3 / C_C3,C3) - 10 log10(X_C4,C4 / C_C4,C4)`. Hand motor imagery decreases the power on the other side of the motor cortex. So L is expected positive for t = `left_hand` and negative for t = `right_hand`. `expected_contrast` is L with this sign, and `contrast_agrees` is `expected_contrast > 0`. `D_i` is the mean of `10 log10 C_ii` over the `left_hand` training trials minus the mean over the `right_hand` training trials. `map_correlation` is the Pearson correlation over the electrodes between `D` and the power change of X in dB, multiplied by +1 for `left_hand` and -1 for `right_hand`. The split table gives `D_C3 - D_C4`.
+
+- **Criterion.** Value of a subject: the share of `contrast_agrees` of a direction minus the share of `random_rank1` at the same stop, on the trials where both searches succeed. Holm over {`gradient_rank1`, `gradient_rank3`} x {`boundary`, `typical`}: `above_control`, `below_control` or `not_shown`.
+- The same comparison for `map_correlation` is a second Holm family.
+- Secondary, descriptive: `group_contrast_agrees`, with the mean dB change over C3, FC3, C5, C1, CP3 on the left and C4, FC4, C2, C6, CP4 on the right.
+
+**Question 3.** MOABB 1.7.2 gives BNCI2014_001 the interval `[2, 6]` in trial time, and the arrow cue appears at t = 2 s and stays 1.25 s (docstring of `moabb.datasets.BNCI2014_001`). So the epoch is 0 to 4 s after the cue onset, and the arrow is on the screen from 0 to 1.25 s. The data sets `BNCI2014_001-early-window` (0 to 2 s, with the cue) and `BNCI2014_001-late-window` (2 to 4 s) keep 500 samples each of the 1001 samples at 250 Hz, with no shared sample. The sample at 4 s is not used.
+
+- Quantity: the energy of a map is the squared entries of the normalised pattern or filter (sum 1). The posterior energy is its sum over P1, Pz, P2 and POz, for components 1, 2 and 3 of `G` and their mean weighted by λ_j². The uniform share is 4/22.
+- **Criterion.** Value of a subject: the weighted posterior energy in the early window minus the late window. Holm over {pattern, filter} for each model: `cue_supported` if the difference is significant and positive, else `not_shown`. Components 1 to 3 and the accuracy of each window are descriptive.
+
+**Question 4.** MDM only. For each subject, split and electrode c, the MDM is trained again without row and column c. `accuracy_importance` is the accuracy with all the electrodes minus the accuracy without c, on the same test trials. `margin_importance` is the same difference of the mean margin toward the true class (secondary). The importance of a subject is the mean over its splits. The maps of a subject are the mean energy maps of the components of `G` over its correctly classified test trials (they do not depend on a stop or on a search).
+
+- **Criterion.** Value of a subject: the Spearman correlation over the electrodes of `accuracy_importance` with a map, minus the same correlation with the map of the random axis. Holm over {pattern, filter}, once for the weighted map of components 1 to 3 and once for component 1: `above_random`, `below_random` or `not_shown`.
+- A constant importance map gives no correlation. The subject leaves the comparison, and `subjects_without_value` counts it. With no subject left, the verdict is `not_available`.
+
+### Confounds and limits
+
+- Question 1: the percentile of a real test trial is inside its own reference, so the share of the real trials is fixed by construction (0.93 for 29 trials). A counterfactual starts at a real trial, so a short move stays inside the data: read it with the `original` rows. One split has few reference trials (about 29 per class on BNCI2014_001).
+- Question 2: the control has the sign of the gradient, so it is not a neutral direction. It moves by the distance of `gradient_rank1`, also in the comparison with `gradient_rank3`. The comparison uses the trials where both searches succeed, which is a selection at the `typical` stop.
+- Question 3: the motor imagery also changes between the two windows. So a positive difference supports the explanation by the cue and does not prove it. The band-pass filter has zero phase and runs before the cut, so samples near 2 s mix the two windows. The two windows have different models and different correctly classified trials.
+- Question 4: one electrode among 22 to 64 changes few predictions, and neighbouring electrodes are redundant. So `accuracy_importance` can be mostly noise, and its step is one test trial.
+- The interval and verdict of a data set do not correct for the number of models, data sets and questions.
+
+### Jobs and tables
+
+The grids are those of the electrode map jobs (10 splits for the MDM, 5 splits x network seeds 42, 0, 1 for the SPDNet). `mdm-electrode-removal` uses the 10 MDM splits.
+
+| Job | BNCI2014_001 | Early window | Late window | Lee2019_MI | Cho2017 |
+|---|---|---|---|---|---|
+| Prefix of the job name | none | `early-window-` | `late-window-` | `lee2019-mi-` | `cho2017-` |
+| `mdm-explanation-checks` | 90 | 90 | 90 | 480 | 520 |
+| `spdnet-explanation-checks` | 135 | 135 | 135 | 720 | 780 |
+| `mdm-electrode-removal` | 90 | none | none | 480 | 520 |
+
+The 13 jobs have 4265 tasks. A task writes one CSV file, and the column `row_kind` gives the kind of a row: `counterfactual` (one row per trial, direction and stop), `real` (the reference values of the real test trials), `map` (mean energy maps of the task) or `split` (accuracy, κ_typical, `D_C3 - D_C4`). The merge writes one table per kind, `<prefix>_<model>_explanation_checks_{trials,real,maps,splits}`, and `<prefix>_mdm_electrode_removal_electrodes.csv`. The summary writes `explanation_checks_subjects.csv`, `explanation_checks_comparisons.csv` and `explanation_checks_verdicts.csv`. There is no figure.
+
+Commands, not run yet. `SWEEP_DATA` needs `covariances.npz`, `lee2019-mi-covariances.npz` (batch 11), `cho2017-covariances.npz` (batch 12) and the raw files of BNCI2014_001 in `MNE_DATA`:
+
+```bash
+source scripts/sweeps/slurm/environment.sh
+for window in early late; do
+    srun --account=m25206 --partition=ar_fin --cpus-per-task=2 --mem=8G --time=00:30:00 \
+        "$SWEEP_PYTHON" -m scripts.sweeps.prepare_covariances --dataset "BNCI2014_001-$window-window"
+done
+jobs=""
+for prefix in "" early-window- late-window- lee2019-mi- cho2017-; do
+    jobs="$jobs ${prefix}mdm-explanation-checks ${prefix}spdnet-explanation-checks"
+done
+jobs="$jobs mdm-electrode-removal lee2019-mi-mdm-electrode-removal cho2017-mdm-electrode-removal"
+mkdir -p sweep-logs
+sbatch --job-name=sweeps-batch-15 --time=03:00:00 scripts/sweeps/slurm/sweep_jobs.sbatch $jobs
+sbatch --dependency=afterany:<first job> --job-name=sweeps-batch-15-resume --time=03:00:00 \
+    scripts/sweeps/slurm/sweep_jobs.sbatch $jobs
+python -m scripts.sweeps.merge_results --results-directory <results> --output-directory results/sweeps
+python -m scripts.sweeps.explanation_checks_summary --results-directory results/sweeps
+```
+
+`<results>` must hold the result directories of all the earlier jobs (symbolic links, as in the earlier batches) and of batch 15. Else the merge writes `manifest.json` without the earlier jobs.
+
 ## Deviations from the notebooks
 
 - The notebooks run 80/20 splits and folds of one subject in memory. The sweeps compute the covariances of the 9 subjects once (`prepare_covariances`, same loading and estimator as notebook 06) and read them from one file. The sanity checks show identical results.

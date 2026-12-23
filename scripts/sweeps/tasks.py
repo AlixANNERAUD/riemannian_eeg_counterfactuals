@@ -296,6 +296,33 @@ JOBS = {
     },
 }
 
+# Batch 15: explanation checks and electrode removal, with the splits and network seeds of
+# the electrode-map jobs. BNCI2014_001 is the main dataset, Lee2019_MI and Cho2017 are
+# replications. The two time windows of BNCI2014_001 test the effect of the visual cue.
+_SPLIT_GRID = tuple(range(10))
+_NETWORK_SPLIT_GRID = tuple(range(5))
+for _prefix, _dataset in (("", datasets.DEFAULT_DATASET), ("early-window-", "BNCI2014_001-early-window"),
+                          ("late-window-", "BNCI2014_001-late-window"), ("lee2019-mi-", "Lee2019_MI"),
+                          ("cho2017-", "Cho2017")):
+    _subjects = datasets.settings(_dataset).subjects
+    JOBS[f"{_prefix}mdm-explanation-checks"] = {
+        "module": "scripts.sweeps.mdm_explanation_checks",
+        "dataset": _dataset,
+        "parameters": {"subject": _subjects, "split_seed": _SPLIT_GRID},
+    }
+    JOBS[f"{_prefix}spdnet-explanation-checks"] = {
+        "module": "scripts.sweeps.spdnet_explanation_checks",
+        "dataset": _dataset,
+        "parameters": {"subject": _subjects, "split_seed": _NETWORK_SPLIT_GRID, "network_seed": (42, 0, 1)},
+    }
+_REMOVAL_DATASETS = (("", datasets.DEFAULT_DATASET), ("lee2019-mi-", "Lee2019_MI"), ("cho2017-", "Cho2017"))
+for _prefix, _dataset in _REMOVAL_DATASETS:
+    JOBS[f"{_prefix}mdm-electrode-removal"] = {
+        "module": "scripts.sweeps.mdm_electrode_removal",
+        "dataset": _dataset,
+        "parameters": {"subject": datasets.settings(_dataset).subjects, "split_seed": _SPLIT_GRID},
+    }
+
 _FILE_NAME_LABELS = {
     "subject": "subject",
     "test_subject": "test-subject",
