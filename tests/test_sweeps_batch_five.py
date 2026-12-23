@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 from scripts.sweeps import merge_results, minimal_rank_summary, tasks
-from tests.helpers import (random_well_conditioned_spd, requires_torch, scratch_directory,
+from tests.helpers import (one_subject_data, random_well_conditioned_spd, requires_torch, scratch_directory,
                            two_class_dataset)
 
 
@@ -266,8 +266,7 @@ class MdmMinimalRankJobTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         from scripts.sweeps import mdm_directions, mdm_minimal_rank, mdm_minimum_margin
-        X, y = two_class_dataset(seed=2, n_per_class=20, n_channels=4)
-        data = {"covariances": X, "labels": y, "subjects": np.ones(len(y), dtype=int)}
+        data = one_subject_data()
         frames = []
         for kappa in (0.0, 0.1):
             rows = mdm_minimal_rank.compute(data, minimum_margin=kappa, subject=1, split_seed=0)
@@ -381,9 +380,7 @@ class SpdnetMinimalRankJobTests(unittest.TestCase):
         from scripts.sweeps import common
         from scripts.sweeps import spdnet_minimal_rank as job
         from scripts.sweeps import spdnet_rank_two
-        X, y = two_class_dataset(seed=2, n_per_class=20, n_channels=4)
-        data = {"covariances": X, "labels": np.where(y == "a", "left_hand", "right_hand"),
-                "subjects": np.ones(len(y), dtype=int)}
+        data = one_subject_data(hand_names=True)
         keys = dict(subject=1, split_seed=0, network_seed=0)
         with patch.object(common, "EPOCHS", 20):
             cls.rows = pd.DataFrame(job.compute(data, minimum_margin=0.0, **keys)).assign(minimum_margin=0.0, **keys)

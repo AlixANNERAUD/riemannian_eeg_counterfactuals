@@ -12,7 +12,8 @@ import pandas as pd
 from scripts.sweeps import common, datasets, merge_results, prepare_covariances, select_channels
 from scripts.sweeps import sensorimotor20_summary as summary
 from scripts.sweeps.summary_statistics import summarise_cross_validation
-from tests.helpers import causal_rows, cross_validation_folds, scratch_directory, synthetic_trials
+from tests.helpers import (assert_holm_inside_each_family, causal_rows, cross_validation_folds,
+                           scratch_directory, synthetic_trials)
 
 SUBSETS = ("Lee2019_MI-sensorimotor20", "Lee2019_MI-sensorimotor20-batch-11-subjects",
            "Cho2017-sensorimotor20")
@@ -279,14 +280,7 @@ class MontageComparisonTests(unittest.TestCase):
         self.assertEqual(set(electrodes["dataset"]), labels)
 
     def test_holm_is_inside_each_dataset_and_family(self):
-        for _, group in self.comparisons.groupby(["dataset", "holm_family"]):
-            tested = group.dropna(subset=["p_value"])
-            if tested.empty:
-                continue
-            smallest = tested["p_value"].min()
-            count = len(tested)
-            expected = min(1.0, smallest * count)
-            self.assertAlmostEqual(tested["p_value_holm"].min(), expected)
+        assert_holm_inside_each_family(self, self.comparisons)
 
     def test_no_table_without_the_new_jobs(self):
         earlier = {job: table for job, table in self.loaded.items() if "sensorimotor20" not in job}

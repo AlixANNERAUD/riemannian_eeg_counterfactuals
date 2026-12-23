@@ -12,8 +12,8 @@ import pandas as pd
 from scripts.sweeps import merge_results, tasks
 from scripts.sweeps.summary_statistics import (both_success_ratio, failure_aware_ratio,
                                                summarise_cross_validation, with_scopes)
-from tests.helpers import (fake_train_and_predict, requires_torch, scratch_directory, shifted_subjects,
-                           synthetic_spdnet_task, two_class_dataset)
+from tests.helpers import (one_subject_data, requires_torch, run_with_fake_network, scratch_directory,
+                           shifted_subjects, synthetic_spdnet_task)
 
 
 def mdm_trials():
@@ -239,12 +239,11 @@ class RecentringTests(unittest.TestCase):
 
         calls = []
         data = shifted_subjects()
-        with patch.object(job, "train_and_predict", fake_train_and_predict(calls)):
-            rows = pd.DataFrame(job.compute(data, test_subject=3, network_seed=42))
-            shuffled = dict(data, labels=data["labels"].copy())
-            test = shuffled["subjects"] == 3
-            shuffled["labels"][test] = shuffled["labels"][test][::-1]
-            job.compute(shuffled, test_subject=3, network_seed=42)
+        rows = run_with_fake_network(job, data, calls)
+        shuffled = dict(data, labels=data["labels"].copy())
+        test = shuffled["subjects"] == 3
+        shuffled["labels"][test] = shuffled["labels"][test][::-1]
+        run_with_fake_network(job, shuffled, calls)
         self.assertEqual(list(rows["variant"]), list(merge_results.LOSO_VARIANTS))
         self.assertEqual(list(rows["test_trials"]), [24, 12, 24, 12])
         # The fake network equals the MDM, so both models agree on every variant.
@@ -350,8 +349,7 @@ class MinimumMarginJobTests(unittest.TestCase):
     def setUpClass(cls):
         from scripts.sweeps import mdm_minimum_margin as job
 
-        X, y = two_class_dataset(seed=2, n_per_class=20, n_channels=4)
-        cls.data = {"covariances": X, "labels": y, "subjects": np.ones(len(y), dtype=int)}
+        cls.data = one_subject_data()
         cls.rows = {}
         with patch.object(job, "MAX_ITERATIONS", 5):
             for kappa in (0.0, 0.25):

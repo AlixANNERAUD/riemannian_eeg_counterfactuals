@@ -79,6 +79,50 @@ def shifted_subjects(seed=0, subjects=(1, 2, 3), trials_per_session=12, n_channe
     return {name: np.concatenate(values) for name, values in blocks.items()}
 
 
+def one_subject_data(n_per_class=20, n_channels=4, hand_names=False):
+    """The trials of `two_class_dataset` with seed 2, as the covariance data of subject 1."""
+    X, y = two_class_dataset(seed=2, n_per_class=n_per_class, n_channels=n_channels)
+    if hand_names:
+        y = np.where(y == "a", "left_hand", "right_hand")
+    return {"covariances": X, "labels": y, "subjects": np.ones(len(y), dtype=int)}
+
+
+def mdm_flip_cases():
+    """`two_class_dataset`, its MDM and some correct trials.
+
+    Each case is a trial, its target class and its distance to the centre of the target class.
+    """
+    from pyriemann.classification import MDM
+
+    from utilities.counterfactuals import whitened_log
+
+    X, y = two_class_dataset()
+    model = MDM(metric="riemann").fit(X, y)
+    predictions = model.predict(X)
+    correct = np.flatnonzero(predictions == y)
+    cases = []
+    for index in correct[:: max(1, len(correct) // 6)]:
+        target = "b" if predictions[index] == "a" else "a"
+        C = X[index]
+        target_position = list(model.classes_).index(target)
+        budget = float(np.linalg.norm(whitened_log(C, model.covmeans_[target_position])))
+        cases.append((C, target, budget))
+    return X, y, model, cases
+
+
+def diagonal_matrices(count, seed=0, size=3):
+    """Random diagonal SPD matrices and the logarithms of their diagonals."""
+    logs = np.random.default_rng(seed).standard_normal((count, size))
+    return logs, np.stack([np.diag(np.exp(row)) for row in logs])
+
+
+def changed_trials(matrices, selection):
+    """A copy of the matrices in which the selected trials are different."""
+    changed = matrices.copy()
+    changed[selection] = 5.0 * changed[selection] + np.eye(changed.shape[1])
+    return changed
+
+
 def unit_tangent(rng, u):
     """Random unit vector orthogonal to ``u``."""
     from utilities.rank_one_optimization import project_on_sphere_tangent
@@ -166,6 +210,23 @@ def second_session_positions(data, subject=TEST_SUBJECT):
     return np.flatnonzero((data["subjects"] == subject) & (data["sessions"] == "1test"))
 
 
+def first_session_statistics(data, subject=TEST_SUBJECT):
+    """The first-session trials of one subject, their Riemannian mean and their stretch power."""
+    from scripts.sweeps.leave_one_subject_out_recentred import riemannian_mean, whiten
+    from scripts.sweeps.procrustes_alignment import stretch_power
+
+    selection = (data["subjects"] == subject) & (data["sessions"] == "0train")
+    first_trials = data["covariances"][selection]
+    first_mean = riemannian_mean(first_trials)
+    first_power = stretch_power(whiten(first_trials, first_mean))
+    return first_trials, first_mean, first_power
+
+
+def with_task_columns(rows, job, test_subject=TEST_SUBJECT, network_seed=42):
+    """The rows of one task with the columns that the merge reads from its file."""
+    return rows.assign(test_subject=test_subject, network_seed=network_seed, job=job, commit="test")
+
+
 @cached_copy
 def unchanged_causal_rows(module, subject: int, trials_per_session: int = TRIALS_PER_SESSION) -> pd.DataFrame:
     """Rows of one causal alignment job on the unchanged synthetic data."""
@@ -204,9 +265,7 @@ def causal_rows() -> pd.DataFrame:
     for seed in (42, 0):
         for subject in (1, 2, 3):
             rows = run_causal_job(causal_alignment, data, test_subject=subject, network_seed=seed)
-            frame = rows.assign(test_subject=subject, network_seed=seed,
-                                job="lee2019-mi-causal-alignment", commit="test")
-            frames.append(frame)
+            frames.append(with_task_columns(rows, "lee2019-mi-causal-alignment", subject, seed))
     return pd.concat(frames, ignore_index=True)
 
 
@@ -268,3 +327,32 @@ def synthetic_spdnet_task():
     return {"model": model, "mdm": mdm, "encoder": encoder, "X_test": X,
             "y_test": encoder.classes_[predictions], "y_test_int": predictions, "test_index": np.arange(len(y)), "mdm_predictions": mdm.predict(X),
             "float64_predictions": predictions, "centres": centres, "task_columns": {"spdnet_accuracy": 1.0}}
+
+
+# ---------------------------------------------------------------------------
+# Assertions on merged tables and figures
+# ---------------------------------------------------------------------------
+
+def assert_holm_inside_each_family(test, comparisons):
+    """In each dataset and family, the smallest corrected p-value is the smallest p-value times the count."""
+    for _, group in comparisons.groupby(["dataset", "holm_family"]):
+        tested = group.dropna(subset=["p_value"])
+        if tested.empty:
+            continue
+        smallest = tested["p_value"].min()
+        count = len(tested)
+        expected = min(1.0, smallest * count)
+        test.assertAlmostEqual(tested["p_value_holm"].min(), expected)
+
+
+def dots_per_panel(test, figure) -> list[int]:
+    """The number of dots of each panel with a title. Each dot must be finite."""
+    counts = []
+    for axis in figure.axes:
+        if not axis.get_title(loc="left"):
+            continue
+        dots = [line for line in axis.lines if line.get_marker() == "o"]
+        counts.append(sum(len(line.get_xdata()) for line in dots))
+        for line in dots:
+            test.assertTrue(np.isfinite(np.asarray(line.get_xdata(), dtype=float)).all())
+    return counts

@@ -1,15 +1,16 @@
 """Synthetic checks of the causal alignment job of batch 7 and of its merge (no EEG data)."""
 
 import unittest
-from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
 
 from scripts.sweeps import causal_alignment as job
 from scripts.sweeps import causal_alignment_summary as summary
-from tests.helpers import (TEST_SUBJECT, TRIALS_PER_SESSION, fake_train_and_predict, run_causal_job,
-                           second_session_positions, shuffle_second_session_labels, subjects_with_runs)
+from tests.helpers import (TEST_SUBJECT, TRIALS_PER_SESSION, changed_trials, diagonal_matrices,
+                           first_session_statistics, run_causal_job, run_with_fake_network,
+                           second_session_positions, shuffle_second_session_labels, subjects_with_runs,
+                           with_task_columns)
 
 
 class CausalAlignmentGridTests(unittest.TestCase):
@@ -30,9 +31,7 @@ class CausalAlignmentGridTests(unittest.TestCase):
 
 class CausalStatisticsTests(unittest.TestCase):
     def test_incremental_mean_of_diagonal_matrices_is_the_running_geometric_mean(self):
-        rng = np.random.default_rng(0)
-        logs = rng.standard_normal((6, 3))
-        matrices = np.stack([np.diag(np.exp(row)) for row in logs])
+        logs, matrices = diagonal_matrices(6)
         steps = 1.0 / np.arange(1, 7)
         means, powers = job.causal_statistics(matrices, steps, np.eye(3))
         np.testing.assert_allclose(means[0], np.eye(3))
@@ -45,9 +44,7 @@ class CausalStatisticsTests(unittest.TestCase):
         from scripts.sweeps.leave_one_subject_out_recentred import whiten
         from scripts.sweeps.procrustes_alignment import stretch_power
 
-        rng = np.random.default_rng(1)
-        logs = rng.standard_normal((8, 3))
-        matrices = np.stack([np.diag(np.exp(row)) for row in logs])
+        _, matrices = diagonal_matrices(8, seed=1)
         means, powers = job.causal_statistics(matrices, 1.0 / np.arange(1, 9), np.eye(3), with_power=True)
         self.assertEqual(powers[0], 1.0)
         self.assertEqual(powers[1], 1.0)  # one earlier trial: no dispersion
@@ -118,8 +115,7 @@ class CausalAlignmentTaskTests(unittest.TestCase):
         data = subjects_with_runs()
         positions = second_session_positions(data)
         cut = 30
-        changed = data["covariances"].copy()
-        changed[positions[cut:]] = 5.0 * changed[positions[cut:]] + np.eye(changed.shape[1])
+        changed = changed_trials(data["covariances"], positions[cut:])
         calls, changed_calls = [], []
         rows = run_causal_job(job, data, calls)
         changed_rows = run_causal_job(job, dict(data, covariances=changed), changed_calls)
@@ -143,18 +139,11 @@ class CausalAlignmentTaskTests(unittest.TestCase):
 
     def test_statistics_of_trial_n_ignore_trial_n_and_the_later_trials(self):
         """The mean and power used for trial n must not depend on trial n itself (no lookahead of one step)."""
-        from scripts.sweeps.leave_one_subject_out_recentred import riemannian_mean, whiten
-        from scripts.sweeps.procrustes_alignment import stretch_power
-
         data = subjects_with_runs()
-        covariances = data["covariances"]
-        first_trials = covariances[(data["subjects"] == TEST_SUBJECT) & (data["sessions"] == "0train")]
-        second = covariances[second_session_positions(data)]
-        first_mean = riemannian_mean(first_trials)
-        first_power = stretch_power(whiten(first_trials, first_mean))
+        second = data["covariances"][second_session_positions(data)]
+        first_trials, first_mean, first_power = first_session_statistics(data)
         for trial in (20, 21, 47):
-            changed = second.copy()
-            changed[trial:] = 5.0 * changed[trial:] + np.eye(changed.shape[1])
+            changed = changed_trials(second, np.s_[trial:])
             for alignment in job.alignments():
                 if not alignment.is_causal() or alignment.block_size > trial:
                     continue
@@ -219,14 +208,11 @@ class CausalAlignmentTaskTests(unittest.TestCase):
         from scripts.sweeps import procrustes_alignment, within_subject_recentred
 
         data = subjects_with_runs()
-        rows = run_causal_job(job, data).assign(test_subject=TEST_SUBJECT, network_seed=42,
-                                                job="causal-alignment", commit="test")
+        rows = with_task_columns(run_causal_job(job, data), "causal-alignment")
         trials = summary.trial_table(rows)
         runs = summary.all_run_metrics(trials)
-        with patch.object(procrustes_alignment, "train_and_predict", fake_train_and_predict()):
-            procrustes = pd.DataFrame(procrustes_alignment.compute(data, test_subject=TEST_SUBJECT, network_seed=42))
-        with patch.object(within_subject_recentred, "train_and_predict", fake_train_and_predict()):
-            within = pd.DataFrame(within_subject_recentred.compute(data, test_subject=TEST_SUBJECT, network_seed=42))
+        procrustes = run_with_fake_network(procrustes_alignment, data)
+        within = run_with_fake_network(within_subject_recentred, data)
         for frame in (procrustes, within):
             frame["test_subject"] = TEST_SUBJECT
             frame["network_seed"] = 42

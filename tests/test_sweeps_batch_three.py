@@ -8,8 +8,8 @@ import pandas as pd
 
 from scripts.sweeps import merge_results
 from scripts.sweeps.summary_statistics import bootstrap_interval
-from tests.helpers import (fake_train_and_predict, requires_torch, shifted_subjects,
-                           shuffle_second_session_labels, two_class_dataset)
+from tests.helpers import (one_subject_data, requires_torch, run_with_fake_network, shifted_subjects,
+                           shuffle_second_session_labels)
 
 CHANNELS = np.array(["C3", "C4", "Cz", "Fz"])
 
@@ -55,11 +55,10 @@ class UnbalancedJobTests(unittest.TestCase):
         cls.job = job
         cls.data = shifted_subjects()
         cls.calls = []
-        with patch.object(job, "train_and_predict", fake_train_and_predict(cls.calls)), \
-                patch.object(job, "ALL_SESSIONS_SIZE", 10), patch.object(job, "SECOND_SESSION_SIZE", 6), \
+        with patch.object(job, "ALL_SESSIONS_SIZE", 10), patch.object(job, "SECOND_SESSION_SIZE", 6), \
                 patch.object(job, "DRAWS", 2):
-            cls.rows = pd.DataFrame(job.compute(cls.data, test_subject=3, network_seed=42))
-            cls.other_seed = pd.DataFrame(job.compute(cls.data, test_subject=3, network_seed=0))
+            cls.rows = run_with_fake_network(job, cls.data, cls.calls)
+            cls.other_seed = run_with_fake_network(job, cls.data, cls.calls, network_seed=0)
 
     def test_rows_cover_every_variant_share_and_draw(self):
         self.assertEqual(len(self.rows), 3 + len(self.job.SHARES) * 2 * 5)
@@ -197,8 +196,7 @@ class WithinSubjectRecentredTests(unittest.TestCase):
         from scripts.sweeps.procrustes_alignment import align_domain, stretch_power
         calls = []
         data = shifted_subjects()
-        with patch.object(job, "train_and_predict", fake_train_and_predict(calls)):
-            rows = pd.DataFrame(job.compute(data, test_subject=3, network_seed=42))
+        rows = run_with_fake_network(job, data, calls)
         self.assertEqual(list(rows["variant"]), list(merge_results.WITHIN_VARIANTS))
         self.assertTrue((rows["train_trials"] == 12).all())
         self.assertTrue((rows["test_trials"] == 12).all())
@@ -226,10 +224,8 @@ class WithinSubjectRecentredTests(unittest.TestCase):
         shuffled = dict(data, labels=shuffle_second_session_labels(data, test_subject=3))
         self.assertTrue(np.any(shuffled["labels"] != data["labels"]))
         calls, shuffled_calls = [], []
-        with patch.object(job, "train_and_predict", fake_train_and_predict(calls)):
-            rows = pd.DataFrame(job.compute(data, test_subject=3, network_seed=42))
-        with patch.object(job, "train_and_predict", fake_train_and_predict(shuffled_calls)):
-            shuffled_rows = pd.DataFrame(job.compute(shuffled, test_subject=3, network_seed=42))
+        rows = run_with_fake_network(job, data, calls)
+        shuffled_rows = run_with_fake_network(job, shuffled, shuffled_calls)
         for call, shuffled_call in zip(calls, shuffled_calls):
             np.testing.assert_array_equal(call["X_train"], shuffled_call["X_train"])
             np.testing.assert_array_equal(call["X_test"], shuffled_call["X_test"])
@@ -259,8 +255,7 @@ class ProcrustesJobTests(unittest.TestCase):
         from scripts.sweeps.leave_one_subject_out_recentred import riemannian_mean, whiten
         calls = []
         data = shifted_subjects()
-        with patch.object(job, "train_and_predict", fake_train_and_predict(calls)):
-            rows = pd.DataFrame(job.compute(data, test_subject=3, network_seed=42))
+        rows = run_with_fake_network(job, data, calls)
         self.assertEqual(list(rows["variant"]), list(merge_results.PROCRUSTES_VARIANTS))
         self.assertTrue((rows["test_trials"] == 12).all())
         self.assertEqual(len(calls), 5)
@@ -283,8 +278,7 @@ class LabelLeakageTests(unittest.TestCase):
     def run_procrustes(self, data):
         from scripts.sweeps import procrustes_alignment as job
         calls = []
-        with patch.object(job, "train_and_predict", fake_train_and_predict(calls)):
-            rows = pd.DataFrame(job.compute(data, test_subject=3, network_seed=42))
+        rows = run_with_fake_network(job, data, calls)
         return calls, rows
 
     def test_procrustes_alignment_and_predictions_do_not_use_second_session_labels(self):
@@ -324,11 +318,10 @@ class LabelLeakageTests(unittest.TestCase):
 
         def run(data):
             calls = []
-            with patch.object(job, "train_and_predict", fake_train_and_predict(calls)), \
-                    patch.object(job, "draw_unbalanced", draw_without_labels), \
+            with patch.object(job, "draw_unbalanced", draw_without_labels), \
                     patch.object(job, "ALL_SESSIONS_SIZE", 10), patch.object(job, "SECOND_SESSION_SIZE", 6), \
                     patch.object(job, "DRAWS", 2):
-                return calls, pd.DataFrame(job.compute(data, test_subject=3, network_seed=42))
+                return calls, run_with_fake_network(job, data, calls)
 
         data = shifted_subjects()
         shuffled = dict(data, labels=shuffle_second_session_labels(data, test_subject=3))
@@ -368,8 +361,7 @@ class BudgetJobTests(unittest.TestCase):
     def setUpClass(cls):
         from scripts.sweeps import mdm_minimum_margin as job
 
-        X, y = two_class_dataset(seed=2, n_per_class=20, n_channels=4)
-        data = {"covariances": X, "labels": y, "subjects": np.ones(len(y), dtype=int)}
+        data = one_subject_data()
         cls.rows = {}
         with patch.object(job, "MAX_ITERATIONS", 5):
             for multiplier in (1, 3):
@@ -395,8 +387,7 @@ class BudgetJobTests(unittest.TestCase):
 
     def test_a_multiplier_below_one_is_rejected(self):
         from scripts.sweeps import mdm_minimum_margin as job
-        X, y = two_class_dataset(seed=2, n_per_class=5, n_channels=3)
-        data = {"covariances": X, "labels": y, "subjects": np.ones(len(y), dtype=int)}
+        data = one_subject_data(n_per_class=5, n_channels=3)
         with self.assertRaises(ValueError):
             job.compute(data, subject=1, split_seed=0, minimum_margin=0.1, budget_multiplier=0)
 

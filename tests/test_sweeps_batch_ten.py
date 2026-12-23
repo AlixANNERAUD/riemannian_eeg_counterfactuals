@@ -16,17 +16,13 @@ from scripts.sweeps import merge_results
 from scripts.sweeps.leave_one_subject_out_recentred import riemannian_mean, whiten
 from scripts.sweeps.procrustes_alignment import align_domain, stretch_power
 from scripts.sweeps.summary_statistics import add_holm, holm_adjust, paired_test
-from tests.helpers import (TEST_SUBJECT, run_causal_job, second_session_positions,
-                           shuffle_second_session_labels, subjects_with_runs, unchanged_causal_rows)
+from tests.helpers import (TEST_SUBJECT, changed_trials, dots_per_panel, first_session_statistics,
+                           run_causal_job, second_session_positions, shuffle_second_session_labels,
+                           subjects_with_runs, unchanged_causal_rows, with_task_columns)
 
 # 144 trials per session as in the real data: the late block of 40 trials from trial 40 leaves 64 trials.
 TRIALS_PER_SESSION = 144
 LATE_NAME = "block_40_from_40"
-
-
-def first_session(data, subject=TEST_SUBJECT):
-    selection = (data["subjects"] == subject) & (data["sessions"] == "0train")
-    return data["covariances"][selection]
 
 
 def late_block():
@@ -34,9 +30,7 @@ def late_block():
 
 
 def aligned_late_block(data, second, stretching):
-    first_trials = first_session(data)
-    first_mean = riemannian_mean(first_trials)
-    first_power = stretch_power(whiten(first_trials, first_mean))
+    first_trials, first_mean, first_power = first_session_statistics(data)
     return base_job.aligned_second_session(late_block(), first_trials, second, first_mean, first_power,
                                            stretching)
 
@@ -86,9 +80,7 @@ class LateBlockStatisticsTests(unittest.TestCase):
         """The late block of 40 trials is the block of 40 trials of the session that starts at trial 41."""
         data = subjects_with_runs(TRIALS_PER_SESSION)
         second = data["covariances"][second_session_positions(data)]
-        first_trials = first_session(data)
-        first_mean = riemannian_mean(first_trials)
-        first_power = stretch_power(whiten(first_trials, first_mean))
+        first_trials, first_mean, first_power = first_session_statistics(data)
         block = {alignment.name: alignment for alignment in base_job.alignments()}["block_40"]
         for stretching in (False, True):
             aligned, means, powers = aligned_late_block(data, second, stretching)
@@ -101,9 +93,7 @@ class LateBlockStatisticsTests(unittest.TestCase):
     def test_block_that_does_not_fit_in_the_session_is_an_error(self):
         data = subjects_with_runs(TRIALS_PER_SESSION)
         second = data["covariances"][second_session_positions(data)]
-        first_trials = first_session(data)
-        first_mean = riemannian_mean(first_trials)
-        first_power = stretch_power(whiten(first_trials, first_mean))
+        first_trials, first_mean, first_power = first_session_statistics(data)
         for start, size in ((105, 40), (-1, 40), (40, 0), (104, 40)):
             alignment = base_job.Alignment("bad", "block", block_size=size, block_start=start)
             with self.assertRaises(ValueError, msg=f"start {start} size {size}"):
@@ -119,8 +109,7 @@ class LateBlockLeakageTests(unittest.TestCase):
         data = subjects_with_runs(TRIALS_PER_SESSION)
         second = data["covariances"][second_session_positions(data)]
         for trial in (80, 81, 100, 143):
-            changed = second.copy()
-            changed[trial:] = 5.0 * changed[trial:] + np.eye(changed.shape[1])
+            changed = changed_trials(second, np.s_[trial:])
             for stretching in (False, True):
                 label = f"change from index {trial}, stretching {stretching}"
                 aligned, means, powers = aligned_late_block(data, second, stretching)
@@ -135,8 +124,7 @@ class LateBlockLeakageTests(unittest.TestCase):
         second = data["covariances"][second_session_positions(data)]
         _, means, _ = aligned_late_block(data, second, False)
         for trial, moves in ((39, False), (40, True), (79, True), (80, False)):
-            changed = second.copy()
-            changed[trial] = 5.0 * changed[trial] + np.eye(changed.shape[1])
+            changed = changed_trials(second, trial)
             _, changed_means, _ = aligned_late_block(data, changed, False)
             self.assertEqual(not np.allclose(means[0], changed_means[0]), moves, f"trial index {trial}")
 
@@ -144,8 +132,7 @@ class LateBlockLeakageTests(unittest.TestCase):
         """Control of the test above: a block of the trials 42 to 81 must fail it."""
         data = subjects_with_runs(TRIALS_PER_SESSION)
         second = data["covariances"][second_session_positions(data)]
-        changed = second.copy()
-        changed[80:] = 5.0 * changed[80:] + np.eye(changed.shape[1])
+        changed = changed_trials(second, np.s_[80:])
         self.assertFalse(np.allclose(lookahead_block_mean(second), lookahead_block_mean(changed)))
         np.testing.assert_array_equal(riemannian_mean(second[40:80]), riemannian_mean(changed[40:80]))
 
@@ -195,8 +182,7 @@ class LateBlockTaskTests(unittest.TestCase):
         data = self.data
         positions = second_session_positions(data)
         cut = 100
-        changed = data["covariances"].copy()
-        changed[positions[cut:]] = 5.0 * changed[positions[cut:]] + np.eye(changed.shape[1])
+        changed = changed_trials(data["covariances"], positions[cut:])
         changed_rows = run_causal_job(job, dict(data, covariances=changed))
         early = (self.rows["alignment"] == LATE_NAME) & (self.rows["trial_index"] < cut)
         evaluated = early & self.rows["evaluated"]
@@ -256,11 +242,7 @@ class LateBlockSummaryTests(unittest.TestCase):
                                             ("seven", base_job, "causal-alignment"),
                                             ("nine", window_job, "causal-alignment-window")):
                 frame = unchanged_causal_rows(module, subject, TRIALS_PER_SESSION)
-                frame["test_subject"] = subject
-                frame["network_seed"] = 42
-                frame["job"] = provenance
-                frame["commit"] = "test"
-                frames[key].append(frame)
+                frames[key].append(with_task_columns(frame, provenance, subject))
         cls.rows = pd.concat(frames["late"], ignore_index=True)
         cls.batch_seven = pd.concat(frames["seven"], ignore_index=True)
         cls.batch_nine = pd.concat(frames["nine"], ignore_index=True)
@@ -436,19 +418,9 @@ class LateBlockFigureTests(unittest.TestCase):
         import matplotlib.pyplot as plt
 
         figure = figure_script.draw_figure(*self.tables())
-        try:
-            axes = [axis for axis in figure.axes if axis.get_title(loc="left")]
-            self.assertEqual(len(axes), 6)
-            counts = []
-            for axis in axes:
-                dots = [line for line in axis.lines if line.get_marker() == "o"]
-                counts.append(sum(len(line.get_xdata()) for line in dots))
-                for line in dots:
-                    self.assertTrue(np.isfinite(np.asarray(line.get_xdata(), dtype=float)).all())
-            # Rows of panels: 3 comparisons, 4 changes, 2 changes of the gap. 3 series each.
-            self.assertEqual(counts, [9, 9, 12, 12, 6, 6])
-        finally:
-            plt.close(figure)
+        self.addCleanup(plt.close, figure)
+        # Rows of panels: 3 comparisons, 4 changes, 2 changes of the gap. 3 series each.
+        self.assertEqual(dots_per_panel(self, figure), [9, 9, 12, 12, 6, 6])
 
     def test_figure_keys_match_the_merged_tables(self):
         for source, _, rows in figure_script.PANELS:

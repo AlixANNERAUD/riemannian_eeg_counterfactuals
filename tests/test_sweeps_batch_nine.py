@@ -14,15 +14,12 @@ from scripts.sweeps import merge_results
 from scripts.sweeps.leave_one_subject_out_recentred import riemannian_mean, whiten
 from scripts.sweeps.procrustes_alignment import stretch_power
 from scripts.sweeps.summary_statistics import paired_difference
-from tests.helpers import (TEST_SUBJECT, TRIALS_PER_SESSION, run_causal_job, second_session_positions,
-                           shuffle_second_session_labels, subjects_with_runs, unchanged_causal_rows)
+from tests.helpers import (TEST_SUBJECT, TRIALS_PER_SESSION, changed_trials, diagonal_matrices,
+                           dots_per_panel, first_session_statistics, run_causal_job, second_session_positions,
+                           shuffle_second_session_labels, subjects_with_runs, unchanged_causal_rows,
+                           with_task_columns)
 
 WINDOW_NAMES = [f"window_{size}" for size in base_job.WINDOW_SIZES]
-
-
-def diagonal_matrices(count, seed=0, size=3):
-    logs = np.random.default_rng(seed).standard_normal((count, size))
-    return logs, np.stack([np.diag(np.exp(row)) for row in logs])
 
 
 def lookahead_window_means(matrices, window_size):
@@ -77,8 +74,7 @@ class WindowStatisticsTests(unittest.TestCase):
         data = subjects_with_runs()
         matrices = data["covariances"][second_session_positions(data)]
         window_size = 10
-        changed = matrices.copy()
-        changed[:5] = 5.0 * changed[:5] + np.eye(changed.shape[1])
+        changed = changed_trials(matrices, np.s_[:5])
         means, powers = base_job.window_statistics(matrices, window_size, with_power=True)
         changed_means, changed_powers = base_job.window_statistics(changed, window_size, with_power=True)
         # Trial n (0-based) uses the trials n - 10 to n - 1: the first 5 trials leave the window at n = 15.
@@ -94,11 +90,8 @@ class WindowStatisticsTests(unittest.TestCase):
 
     def test_window_of_40_before_trial_41_is_the_block_of_40(self):
         data = subjects_with_runs()
-        covariances = data["covariances"]
-        first_trials = covariances[(data["subjects"] == TEST_SUBJECT) & (data["sessions"] == "0train")]
-        second = covariances[second_session_positions(data)]
-        first_mean = riemannian_mean(first_trials)
-        first_power = stretch_power(whiten(first_trials, first_mean))
+        second = data["covariances"][second_session_positions(data)]
+        first_trials, first_mean, first_power = first_session_statistics(data)
         all_alignments = base_job.alignments() + base_job.window_alignments()
         alignments = {alignment.name: alignment for alignment in all_alignments}
         for stretching in (False, True):
@@ -117,14 +110,10 @@ class WindowLeakageTests(unittest.TestCase):
     def test_statistics_of_trial_n_ignore_trial_n_and_the_later_trials(self):
         """The mean and power of trial n must not depend on trial n itself (no lookahead of one step)."""
         data = subjects_with_runs()
-        covariances = data["covariances"]
-        first_trials = covariances[(data["subjects"] == TEST_SUBJECT) & (data["sessions"] == "0train")]
-        second = covariances[second_session_positions(data)]
-        first_mean = riemannian_mean(first_trials)
-        first_power = stretch_power(whiten(first_trials, first_mean))
+        second = data["covariances"][second_session_positions(data)]
+        first_trials, first_mean, first_power = first_session_statistics(data)
         for trial in (1, 20, 21, 47):
-            changed = second.copy()
-            changed[trial:] = 5.0 * changed[trial:] + np.eye(changed.shape[1])
+            changed = changed_trials(second, np.s_[trial:])
             for alignment in base_job.window_alignments():
                 for stretching in (False, True):
                     label = f"{alignment.name} trial {trial} stretching {stretching}"
@@ -143,8 +132,7 @@ class WindowLeakageTests(unittest.TestCase):
         data = subjects_with_runs()
         second = data["covariances"][second_session_positions(data)]
         trial = 21
-        changed = second.copy()
-        changed[trial:] = 5.0 * changed[trial:] + np.eye(changed.shape[1])
+        changed = changed_trials(second, np.s_[trial:])
         for size in base_job.WINDOW_SIZES:
             means = lookahead_window_means(second, size)
             changed_means = lookahead_window_means(changed, size)
@@ -157,8 +145,7 @@ class WindowLeakageTests(unittest.TestCase):
         """Control of the test above: trial n - 1 changes the statistics of trial n."""
         data = subjects_with_runs()
         second = data["covariances"][second_session_positions(data)]
-        changed = second.copy()
-        changed[20] = 5.0 * changed[20] + np.eye(changed.shape[1])
+        changed = changed_trials(second, 20)
         for size in base_job.WINDOW_SIZES:
             means, _ = base_job.window_statistics(second, size)
             changed_means, _ = base_job.window_statistics(changed, size)
@@ -201,8 +188,7 @@ class WindowTaskTests(unittest.TestCase):
         data = subjects_with_runs()
         positions = second_session_positions(data)
         cut = 30
-        changed = data["covariances"].copy()
-        changed[positions[cut:]] = 5.0 * changed[positions[cut:]] + np.eye(changed.shape[1])
+        changed = changed_trials(data["covariances"], positions[cut:])
         rows = unchanged_causal_rows(job, TEST_SUBJECT)
         changed_rows = run_causal_job(job, dict(data, covariances=changed))
         early = rows["alignment"].isin(WINDOW_NAMES) & (rows["trial_index"] < cut)
@@ -238,14 +224,9 @@ class WindowSummaryTests(unittest.TestCase):
         earlier_rows = []
         for subject in SUBJECTS:
             window = unchanged_causal_rows(job, subject)
+            window_rows.append(with_task_columns(window, "causal-alignment-window", subject))
             earlier = unchanged_causal_rows(base_job, subject)
-            for frame, provenance in ((window, "causal-alignment-window"), (earlier, "causal-alignment")):
-                frame["test_subject"] = subject
-                frame["network_seed"] = 42
-                frame["job"] = provenance
-                frame["commit"] = "test"
-            window_rows.append(window)
-            earlier_rows.append(earlier)
+            earlier_rows.append(with_task_columns(earlier, "causal-alignment", subject))
         cls.rows = pd.concat(window_rows, ignore_index=True)
         cls.earlier = pd.concat(earlier_rows, ignore_index=True)
         cls.tables = summary.merge_causal_alignment_window(cls.rows, cls.earlier)
@@ -364,19 +345,9 @@ class WindowFigureTests(unittest.TestCase):
         import matplotlib.pyplot as plt
 
         figure = figure_script.draw_figure(self.comparisons())
-        try:
-            axes = [axis for axis in figure.axes if axis.get_title(loc="left")]
-            self.assertEqual(len(axes), 4)
-            counts = []
-            for axis in axes:
-                dots = [line for line in axis.lines if line.get_marker() == "o"]
-                counts.append(sum(len(line.get_xdata()) for line in dots))
-                for line in dots:
-                    self.assertTrue(np.isfinite(np.asarray(line.get_xdata(), dtype=float)).all())
-            # Top panels: 3 windows. Bottom panels: 3 windows and the block. 3 series each.
-            self.assertEqual(counts, [9, 9, 12, 12])
-        finally:
-            plt.close(figure)
+        self.addCleanup(plt.close, figure)
+        # Top panels: 3 windows. Bottom panels: 3 windows and the block. 3 series each.
+        self.assertEqual(dots_per_panel(self, figure), [9, 9, 12, 12])
 
 
 if __name__ == "__main__":

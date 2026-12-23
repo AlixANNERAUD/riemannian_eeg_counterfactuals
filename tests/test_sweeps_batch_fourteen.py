@@ -11,7 +11,8 @@ import pandas as pd
 from scripts.sweeps import common, control_montage, datasets, merge_results
 from scripts.sweeps import control20_summary as summary
 from scripts.sweeps.summary_statistics import summarise_cross_validation
-from tests.helpers import causal_rows, cross_validation_folds, scratch_directory, synthetic_trials
+from tests.helpers import (assert_holm_inside_each_family, causal_rows, cross_validation_folds,
+                           scratch_directory, synthetic_trials)
 
 CONTROLS = ("Lee2019_MI-control20", "Lee2019_MI-control20-batch-11-subjects", "Cho2017-control20")
 # 12 control electrodes of the synthetic trials: no motor electrode.
@@ -229,14 +230,7 @@ class MontageComparisonTests(unittest.TestCase):
         self.assertEqual(row["subjects"], 3)
 
     def test_holm_is_inside_each_dataset_and_family(self):
-        for _, group in self.comparisons.groupby(["dataset", "holm_family"]):
-            tested = group.dropna(subset=["p_value"])
-            if tested.empty:
-                continue
-            smallest = tested["p_value"].min()
-            count = len(tested)
-            expected = min(1.0, smallest * count)
-            self.assertAlmostEqual(tested["p_value_holm"].min(), expected)
+        assert_holm_inside_each_family(self, self.comparisons)
 
     def test_readings_follow_the_comparisons(self):
         readings = self.tables["control20_readings.csv"]

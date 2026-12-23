@@ -3,11 +3,10 @@
 import unittest
 
 import numpy as np
-from pyriemann.classification import MDM
 from pyriemann.geometry.distance import distance_riemann
 
-from tests.helpers import random_stiefel, two_class_dataset, unit_stiefel_tangent
-from utilities.counterfactuals import mdm_margin, mdm_margin_gradient, search_target_on_ray, whitened_log
+from tests.helpers import mdm_flip_cases, random_stiefel, unit_stiefel_tangent
+from utilities.counterfactuals import mdm_margin, mdm_margin_gradient, search_target_on_ray
 from utilities.rank_one_optimization import prepare_rank_one_problem, rank_one_ray_margin
 from utilities.rank_two import rank_two_directions, verify_counterfactual
 from utilities.rank_two_optimization import (
@@ -132,17 +131,7 @@ class StiefelTests(unittest.TestCase):
 class MdmRankTwoOptimizationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.X, cls.y = two_class_dataset()
-        cls.model = MDM(metric="riemann").fit(cls.X, cls.y)
-        predictions = cls.model.predict(cls.X)
-        correct = np.flatnonzero(predictions == cls.y)
-        cls.cases = []
-        for index in correct[:: max(1, len(correct) // 6)]:
-            target = "b" if predictions[index] == "a" else "a"
-            C = cls.X[index]
-            target_position = list(cls.model.classes_).index(target)
-            budget = float(np.linalg.norm(whitened_log(C, cls.model.covmeans_[target_position])))
-            cls.cases.append((C, target, budget))
+        cls.X, cls.y, cls.model, cls.cases = mdm_flip_cases()
 
     def test_closed_form_margin_matches_the_model(self):
         rng = np.random.default_rng(10)

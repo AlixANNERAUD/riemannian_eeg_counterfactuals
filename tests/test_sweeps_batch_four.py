@@ -8,8 +8,8 @@ import pandas as pd
 
 from scripts.sweeps import merge_results
 from scripts.sweeps.summary_statistics import with_scopes
-from tests.helpers import (fake_train_and_predict, random_well_conditioned_spd, requires_torch,
-                           shifted_subjects, two_class_dataset)
+from tests.helpers import (one_subject_data, random_well_conditioned_spd, requires_torch,
+                           run_with_fake_network, shifted_subjects, two_class_dataset)
 
 
 def random_problem(seed=0, n=5):
@@ -109,8 +109,7 @@ class MarginLimitJobTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         from scripts.sweeps import mdm_margin_limit as job
-        X, y = two_class_dataset(seed=2, n_per_class=20, n_channels=4)
-        data = {"covariances": X, "labels": y, "subjects": np.ones(len(y), dtype=int)}
+        data = one_subject_data()
         with patch.object(job, "ASCENT_ITERATIONS", 5), patch.object(job, "MAX_ITERATIONS", 5):
             cls.rows = pd.DataFrame(job.compute(data, subject=1, split_seed=0)).assign(subject=1, split_seed=0)
         cls.data = data
@@ -165,8 +164,7 @@ class ProcrustesRiemannJobTests(unittest.TestCase):
     def test_rows_and_rotation_columns(self):
         from scripts.sweeps import procrustes_alignment_riemann as job
         data = shifted_subjects(subjects=(1, 2, 3, 4), trials_per_session=12, n_channels=4)
-        with patch.object(job, "train_and_predict", fake_train_and_predict()):
-            rows = pd.DataFrame(job.compute(data, test_subject=1, network_seed=0))
+        rows = run_with_fake_network(job, data, test_subject=1, network_seed=0)
         self.assertEqual(list(rows["variant"]), list(job.VARIANTS))
         for metric in job.METRICS:
             self.assertLess(rows[f"rotation_{metric}_orthogonality_error"].max(), 1e-8)
@@ -233,9 +231,7 @@ class SpdnetMarginLimitTests(unittest.TestCase):
     def setUpClass(cls):
         from scripts.sweeps import common
         from scripts.sweeps import spdnet_margin_limit as job
-        X, y = two_class_dataset(seed=2, n_per_class=20, n_channels=4)
-        data = {"covariances": X, "labels": np.where(y == "a", "left_hand", "right_hand"),
-                "subjects": np.ones(len(y), dtype=int)}
+        data = one_subject_data(hand_names=True)
         with patch.object(common, "EPOCHS", 40):
             cls.rows = pd.DataFrame(job.compute(data, subject=1, split_seed=0, network_seed=0))
 
