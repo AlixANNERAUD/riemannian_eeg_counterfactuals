@@ -273,8 +273,9 @@ class SummaryTests(unittest.TestCase):
                     for name in summary.POSTERIOR:
                         row[f"energy_{name}"] -= 0.02 + 1e-4 * subject
             removal = mdm_electrode_removal.compute(data, subject=subject, split_seed=0)
-            if subject == 1:
-                removal = [{**row, "accuracy_importance": 0.0} for row in removal]
+            # Subject 1 has a constant accuracy importance, subject 2 has not.
+            removal = [{**row, "accuracy_importance": (subject - 1) * number / 100}
+                       for number, row in enumerate(removal)]
             parameters = {"subject": subject, "split_seed": 0}
             for job, job_rows in zip(written_jobs, (rows, rows, late, removal)):
                 path = tasks.result_path(task_directory, job, (subject - 1) * 10)
@@ -294,7 +295,8 @@ class SummaryTests(unittest.TestCase):
 
     def rows(self, check, measure, dataset="BNCI2014_001"):
         table = self.comparisons
-        return table[(table["check"] == check) & (table["measure"] == measure) & (table["dataset"] == dataset)]
+        same = (table["check"] == check) & (table["measure"] == measure)
+        return table[same & (table["dataset"] == dataset)]
 
     def test_the_manifest_lists_the_merged_tables(self):
         manifest = json.loads((self.output / "manifest.json").read_text())
@@ -319,10 +321,20 @@ class SummaryTests(unittest.TestCase):
         self.assertEqual(cue.loc["pattern", "verdict"], "cue_supported")
         self.assertEqual(cue.loc["filter", "verdict"], "not_shown")
 
+    def test_a_subject_without_energy_maps_is_left_out(self):
+        tables = summary.read_tables(self.output)
+        name = "mdm_explanation_checks_maps.csv.gz"
+        tables[name] = tables[name][tables[name]["subject"] == 2]
+        comparisons = summary.summarise(tables)["explanation_checks_comparisons.csv"]
+        removal = comparisons[comparisons["check"] == "removal"]
+        self.assertEqual(set(removal["subjects"] + removal["subjects_without_value"]), {1})
+
     def test_a_constant_importance_map_is_counted(self):
         removal = self.rows("removal", "accuracy_importance_component_weighted")
-        self.assertTrue((removal["subjects_without_value"] >= 1).all())
-        self.assertTrue((removal["subjects"] + removal["subjects_without_value"] == 2).all())
+        self.assertEqual(list(removal["subjects_without_value"]), [1, 1])
+        self.assertEqual(list(removal["subjects"]), [1, 1])
+        margin = self.rows("removal", "margin_importance_component_weighted")
+        self.assertEqual(list(margin["subjects_without_value"]), [0, 0])
 
 
 if __name__ == "__main__":

@@ -163,7 +163,9 @@ class Results:
                       "lower_95": paired["lower_95"], "upper_95": paired["upper_95"],
                       "p_value": paired["p_value"]}
         failures = np.nan if failure_rate is None else float(failure_rate.mean())
-        reference_failures = np.nan if reference_failure_rate is None else float(reference_failure_rate.mean())
+        reference_failures = np.nan
+        if reference_failure_rate is not None:
+            reference_failures = float(reference_failure_rate.mean())
         self.comparison_rows.append({
             **labels, **result, "subjects_without_value": len(values) - result["subjects"],
             "failure_rate": failures, "reference_failure_rate": reference_failures,
@@ -203,7 +205,8 @@ def labels_of(dataset, model, check, measure, direction="", stop="") -> dict:
 # Check 1: plausibility
 # ---------------------------------------------------------------------------
 
-def plausibility(results: Results, dataset: str, model: str, trials: pd.DataFrame, real: pd.DataFrame) -> None:
+def plausibility(results: Results, dataset: str, model: str, trials: pd.DataFrame,
+                 real: pd.DataFrame) -> None:
     """Share inside the data, and share of target neighbours against the real trials of the split."""
     keys = [key for key in ("subject", "split_seed", "network_seed") if key in trials]
     real_share = real.groupby([*keys, "target_class"])["target_neighbour_share"].mean().rename("real_share")
@@ -311,7 +314,8 @@ def removal(results: Results, dataset: str, electrodes: pd.DataFrame, maps: pd.D
     importances = electrodes.groupby(["subject", "electrode"])[["accuracy_importance",
                                                                 "margin_importance"]].mean()
     maps = subject_maps(maps)
-    subjects = importances.index.unique("subject")
+    # A partial merge can have subjects in one table only.
+    subjects = importances.index.unique("subject").intersection(maps.index.unique("subject"))
     for importance in importances.columns:
         for component in ("weighted", "1"):
             for map_name in MAPS:
