@@ -8,7 +8,6 @@ change of variance). Row 2: change of power of each electrode, 10 log10(X_ii / C
 in dB, on the scalp. Row 3: the spatial pattern v = C^1/2 u of rank-one methods.
 """
 
-import sys
 import warnings
 
 import matplotlib
@@ -21,10 +20,9 @@ from moabb.datasets import BNCI2014_001
 from pyriemann.classification import MDM
 from pyriemann.geometry.base import sqrtm
 from sklearn.preprocessing import LabelEncoder
-from command_line import REPOSITORY, parse_output_directory
+from figure_tools import TEXT_PRIMARY, TEXT_SECONDARY, french, parse_output_directory, save
 
 OUTPUT = parse_output_directory(__doc__)
-sys.path.insert(0, str(REPOSITORY))
 warnings.filterwarnings("ignore")
 mne.set_log_level("WARNING")
 
@@ -53,8 +51,6 @@ GRID_SIZE = 65
 TOLERANCE = 1e-6
 OPTIMISATION = dict(max_iterations=100, initial_step=0.1, max_step=0.5, grid_size=GRID_SIZE, tolerance=1e-9)
 
-TEXT_PRIMARY = "#191919"
-TEXT_SECONDARY = "#666666"
 COLOUR_MAP = "RdBu_r"
 CLASS_NAMES = {"left_hand": "main gauche", "right_hand": "main droite"}
 
@@ -64,12 +60,6 @@ plt.rcParams.update({
     "figure.facecolor": "white",
 })
 
-
-def french(value, digits):
-    return f"{value:.{digits}f}".replace(".", ",")
-
-
-OUTPUT.mkdir(parents=True, exist_ok=True)
 
 # Same data, models and trial as figures 12, 13 and 16 ----------------------
 epochs, labels, metadata = load_motor_imagery_epochs(
@@ -231,10 +221,7 @@ def make_figure(case, file_name, note):
         f"({CLASS_NAMES[case['current']]} → {CLASS_NAMES[case['target']]})",
         fontsize=12, fontweight="bold", color=TEXT_PRIMARY, y=0.995)
     figure.text(0.01, 0.005, note, fontsize=7.5, color=TEXT_SECONDARY, ha="left", va="bottom")
-    path = OUTPUT / file_name
-    figure.savefig(path, bbox_inches="tight", facecolor="white")
-    plt.close(figure)
-    print(path)
+    save(figure, OUTPUT / file_name)
 
 
 REFERENCE_PATTERN_NAME = "Méthode 1\n(rang 1)"

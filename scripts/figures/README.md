@@ -52,6 +52,7 @@ Run the scripts one at a time on a machine with little memory.
 
 ## Notes
 
+- `figure_tools.py` holds the command line, the style and the save code that the scripts share.
 - Figures 07 to 10 are not computed. The script extracts them from the saved cell outputs of notebooks 05 and 09. It finds each cell by its nbformat cell id and stops if the cell or the number of images is wrong. Keep these cell ids when you edit the notebooks.
 - Figures 11 to 14 and 16 to 18 use subject 1 and split seed 0 of the 80/20 split, as the notebooks do.
 - Figures 17 and 18 take the counterfactual at the first flip. The "full gradient" column follows the Riemannian gradient (affine-invariant metric) along the geodesic, as the Riemannian fast gradient method of Dimitri does. Its amplitude is searched, not fixed.

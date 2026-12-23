@@ -12,56 +12,20 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from command_line import REPOSITORY, parse_output_directory
+from figure_tools import (
+    REPORT_STYLE, REPOSITORY, TEXT_PRIMARY, TEXT_SECONDARY, french, parse_output_directory, save, source_note,
+)
 
 OUTPUT = parse_output_directory(__doc__)
 SWEEPS = REPOSITORY / "results" / "sweeps"
-OUTPUT.mkdir(parents=True, exist_ok=True)
 
-TEXT_PRIMARY = "#191919"
-TEXT_SECONDARY = "#666666"
-GRID = "#e6e6e6"
 SPDNET = "#257de0"
 MDM = "#f47230"
 BLUE_RAMP = ("#9cc4f2", "#4a90e6", "#1c5aa6")
 AQUA = "#00b894"
 AQUA_DARK = "#00695a"
 
-plt.rcParams.update({
-    "figure.dpi": 100,
-    "savefig.dpi": 200,
-    "font.size": 10,
-    "axes.edgecolor": TEXT_SECONDARY,
-    "axes.labelcolor": TEXT_PRIMARY,
-    "axes.titlesize": 11,
-    "axes.titleweight": "bold",
-    "axes.titlecolor": TEXT_PRIMARY,
-    "axes.spines.top": False,
-    "axes.spines.right": False,
-    "axes.grid": True,
-    "grid.color": GRID,
-    "grid.linewidth": 0.8,
-    "axes.axisbelow": True,
-    "xtick.color": TEXT_SECONDARY,
-    "ytick.color": TEXT_SECONDARY,
-    "legend.frameon": False,
-    "figure.facecolor": "white",
-})
-
-
-def save(figure, name):
-    path = OUTPUT / name
-    figure.savefig(path, bbox_inches="tight", facecolor="white")
-    plt.close(figure)
-    print(path)
-
-
-def french(value, digits):
-    return f"{value:.{digits}f}".replace(".", ",")
-
-
-def source_note(figure, text, height=-0.02):
-    figure.text(0.01, height, text, fontsize=8, color=TEXT_SECONDARY, ha="left", va="top")
+plt.rcParams.update(REPORT_STYLE)
 
 
 # 1. Précision par sujet, MDM et SPDNet -------------------------------------
@@ -81,7 +45,7 @@ axis.set(xticks=subjects, xlabel="Sujet", ylabel="Précision (%)", ylim=(35, 100
          title="Classification par sujet : le SPDNet fait au moins aussi bien que le MDM sur les 9 sujets")
 axis.legend(loc="lower right", fontsize=8)
 source_note(figure, "Validation croisée stratifiée à 3 plis, BNCI2014_001, main gauche / main droite. RESULTS.md section 8.2.")
-save(figure, "01-precision-par-sujet.png")
+save(figure, OUTPUT / "01-precision-par-sujet.png")
 
 
 # 2. Directions de contrefactuel pour le MDM --------------------------------
@@ -116,7 +80,7 @@ right.set(xlim=(0, 2.1), xlabel="Distance de basculement / distance de référen
 figure.suptitle("MDM, 9 sujets × 10 tirages (3830 essais bien classés) : l'axe principal du gradient est le meilleur rang 1",
                 fontsize=11, fontweight="bold", color=TEXT_PRIMARY, y=1.04)
 source_note(figure, "Budget : distance AIRM au centre de l'autre classe. Un échec compte comme une distance infinie. RESULTS.md section 8.1.")
-save(figure, "02-mdm-directions-rang1.png")
+save(figure, OUTPUT / "02-mdm-directions-rang1.png")
 
 
 # 3. Marge minimale kappa : atteignable selon le budget ---------------------
@@ -142,7 +106,7 @@ axis.set(xticks=budget_positions + [infinite_position], xticklabels=["×1", "×2
          ylabel="Essais qui atteignent la marge κ (%)",
          title="MDM, axe du gradient : la marge a un plafond, même avec un budget infini")
 source_note(figure, "Points : mesures (3830 essais). Losanges : limite de la marge le long du rayon de rang 1, calculée en forme fermée. RESULTS.md sections 8.10 et 8.12.", height=-0.1)
-save(figure, "03-mdm-marge-minimale-kappa.png")
+save(figure, OUTPUT / "03-mdm-marge-minimale-kappa.png")
 
 
 # 4. Distance de Thompson entre les centres, par sujet ----------------------
@@ -160,7 +124,7 @@ axis.set(xticks=range(1, 10), xlabel="Sujet", ylabel="Distance de Thompson entre
          ylim=(0, None),
          title="Plafond de la marge en rang 1 (MDM) : sujets 2 et 5 sous κ = 0,25")
 source_note(figure, "Un point par tirage 80 / 20 (10 par sujet). Aucun contrefactuel de rang 1 ne dépasse cette valeur, quel que soit le budget. RESULTS.md section 8.12.")
-save(figure, "04-plafond-thompson-par-sujet.png")
+save(figure, OUTPUT / "04-plafond-thompson-par-sujet.png")
 
 
 # 5. Entre sujets : alignement ----------------------------------------------
@@ -199,7 +163,7 @@ source_note(
     "Recentrage et étirement avec la moyenne de toute la session 2 (hors ligne). "
     "Version causale : figure 25, section 8.18.",
 )
-save(figure, "05-entre-sujets-alignement.png")
+save(figure, OUTPUT / "05-entre-sujets-alignement.png")
 
 
 # 6. Rang 2 contre rang 1 (SPDNet) -------------------------------------------
@@ -218,7 +182,7 @@ axis.set(xlabel="Écart relatif entre les deux plus grandes |valeurs propres| du
          ylabel="Distance rang 2 / distance rang 1",
          title=f"SPDNet : le rang 2 bascule plus près que le rang 1 ({len(trials)} essais)")
 source_note(figure, "9 sujets × 5 tirages × 3 graines. Le rang 2 garde les deux axes les plus forts du gradient (de signes opposés pour 98,5 % des essais). RESULTS.md section 8.5.")
-save(figure, "06-spdnet-rang2-contre-rang1.png")
+save(figure, OUTPUT / "06-spdnet-rang2-contre-rang1.png")
 
 
 # 7. Figures extraites des notebooks -----------------------------------------
@@ -299,4 +263,4 @@ right.legend(loc="lower right", fontsize=8)
 figure.suptitle("Le MDM d'Océane est identique au nôtre ; le code de Dimitri tel qu'écrit donne environ 10 points de plus",
                 fontsize=11, fontweight="bold", color=TEXT_PRIMARY, y=1.02)
 source_note(figure, "BNCI2014_001, main gauche / main droite. Traits : min-max sur les 10 tirages par sujet (MDM, panneau de gauche) et sur les 5 graines (SPDNet, panneau de droite). RESULTS.md section 8.16.")
-save(figure, "15-comparaison-dimitri-oceane.png")
+save(figure, OUTPUT / "15-comparaison-dimitri-oceane.png")
