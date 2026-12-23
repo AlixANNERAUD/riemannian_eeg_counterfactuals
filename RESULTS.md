@@ -1,8 +1,8 @@
 # Résultats
 
-Ce document résume les résultats des notebooks 01 à 08 et des calculs sur le cluster, pour la rédaction du rapport et des comptes rendus. Chaque chiffre vient de la version commitée du notebook indiqué (exécution sur CPU). Les notebooks donnent le détail, les figures et le code.
+Ce document résume les résultats des notebooks 01 à 09 et des calculs sur le cluster, pour la rédaction du rapport et des comptes rendus. Chaque chiffre vient de la version commitée du notebook indiqué (exécution sur CPU). Les notebooks donnent le détail, les figures et le code.
 
-État au 15 décembre 2026. Les travaux en cours sont listés en section 10 et dans l'issue [#1](https://github.com/AlixANNERAUD/riemannian_eeg_counterfactuals/issues/1).
+État au 23 décembre 2026. Les travaux en cours sont listés en section 10 et dans l'issue [#1](https://github.com/AlixANNERAUD/riemannian_eeg_counterfactuals/issues/1).
 
 ## 1. Question
 
@@ -482,7 +482,7 @@ Notations : X = C + a v vᵀ pour un contrefactuel de rang 1, avec a = e^(sr) �
 
 **Ce qui est montré** : pour le rang 1, retirer une électrode mesure le filtre, pas le motif ; l'essentiel d'un changement de rang 1 passe par les covariances ; les motifs de la méthode 1 sont stables pour un sujet et différents d'un sujet à l'autre, et ils sont le plus souvent sur l'aire motrice droite.
 
-**Ce qui n'est pas montré** : que la méthode du papier de de Surrel et al. (variance riemannienne d'un jeu de données) a le même défaut que notre carte par contrefactuel : le principe est le même, la quantité est différente ; un test de signification contre les axes au hasard (comparaison descriptive, 9 sujets, paires non indépendantes entre tirages et graines) ; l'effet d'une autre normalisation du motif.
+**Ce qui n'est pas montré** : que la méthode du papier de de Surrel et al. (variance riemannienne d'un jeu de données) a le même défaut que notre carte par contrefactuel : le principe est le même, la quantité est différente ; un test de signification contre les axes au hasard (comparaison descriptive, 9 sujets, paires non indépendantes entre tirages et graines ; 8.22 donne ce test par sujet, et l'écart n'est pas significatif) ; l'effet d'une autre normalisation du motif.
 
 ### 8.18 Alignement entre sujets sans regarder le futur (septième lot)
 

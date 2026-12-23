@@ -1,6 +1,6 @@
 # Riemannian EEG counterfactuals
 
-Research code for exploring counterfactual explanations of Riemannian classifiers applied to EEG covariance matrices. The scientific scope and method are still being refined.
+Research code for exploring counterfactual explanations of Riemannian classifiers applied to EEG covariance matrices. The classifiers are the minimum distance to mean classifier (MDM) and SPDNet. The main question is what a rank-one change of the covariance explains about one decision.
 
 ## Environment setup
 
@@ -47,9 +47,9 @@ The server listens on the machine's NetBird IP only (never on `0.0.0.0`) and kee
 
 The dependency lockfile is `uv.lock`. After changing dependencies, run `uv lock`, then commit both `pyproject.toml` and `uv.lock`.
 
-## Dataset
+## Data
 
-The initial dataset target is **BNCI2014_001** through MOABB, pending confirmation of the experiment protocol. Installing dependencies does not download the dataset; MOABB downloads it when a dataset-fetching notebook or script requests it.
+The main dataset is **BNCI2014_001**. Lee2019_MI and Cho2017 are replications on the cluster. MOABB downloads a dataset when a notebook or a script loads it for the first time. Installing the dependencies downloads nothing. All the experiments use left-hand and right-hand motor imagery and a 7-35 Hz filter.
 
 ## Protocol and credits
 
@@ -62,28 +62,36 @@ Deliberate differences: no extra softmax before the cross-entropy loss, no early
 
 `docs/related-work.md` lists related external work: EEG foundation models, their evaluations on motor imagery, and Riemannian and self-supervised EEG networks.
 
+## Documentation
+
+| Document | Content |
+|---|---|
+| `RESULTS.md` | Results and their interpretation (in French) |
+| `results/sweeps/README.md` | Protocol, criteria, tables and commands of the computations on the cluster |
+| `memo/` | Project memo (Typst); `memo/README.md` gives the build command |
+| `docs/related-work.md` | Earlier work of the group and related external work |
+| `scripts/figures/README.md` | Figures of the supervisor report and their commands |
+
 ## Notebooks
 
-`RESULTS.md` summarizes the results of all notebooks (in French).
+| Notebook | Content |
+|---|---|
+| `01-exploration-bnci2014-001` | Recordings, electrodes, trials and the 80/20 split |
+| `02-covariances-estimateur` | Sample covariance of a trial, SPD checks, shift between the two sessions |
+| `03-visualisation-riemannienne` | Two exploratory maps of the covariances: multidimensional scaling and Riemannian t-SNE |
+| `04-classification-mdm` | MDM within subject and across subjects |
+| `05-contrefactuels-mdm-rang1` | Rank-one counterfactuals of the MDM: reference geodesic, gradient axis, random axes, larger budgets |
+| `06-classification-spdnet` | SPDNet with the protocols of notebook 04 |
+| `07-contrefactuels-spdnet-rang1` | Rank-one counterfactuals of the SPDNet, with the budget of the MDM |
+| `08-contrefactuels-rang1-optimises` | Optimised rank-one axis of the MDM and lower bound of the distance |
+| `09-contrefactuels-rang2` | Rank-two counterfactuals of both models |
 
-- `notebooks/01-exploration-bnci2014-001.ipynb` introduces the dataset: how MOABB stores the recordings, the 22 electrodes, the left/right-hand motor-imagery trials returned by `load_motor_imagery_epochs`, and the stratified 80/20 split used by the other notebooks.
-- `notebooks/02-covariances-estimateur.ipynb` summarizes each trial by its sample covariance matrix, justifies this estimator (the choice of both reference works, which leaves the measured matrix unchanged) with an SPD and conditioning check, and shows that the covariances shift from one recording day to the other.
-- `notebooks/03-visualisation-riemannienne.ipynb` compares an AIRM-distance MDS view with a Riemannian t-SNE embedding in the space of 2×2 SPD matrices. Its map is exploratory and does not assign the reduced coordinates to EEG sensors.
-- `notebooks/04-classification-mdm.ipynb` presents the MDM classifier (minimum AIRM distance to the class means) and evaluates it within subject (ten 80/20 splits and 3-fold cross-validation, for subject 1 and all nine subjects) and across subjects (reproducible subject-group hold-out).
-- `notebooks/05-contrefactuels-mdm-rang1.ipynb` explores binary counterfactuals of the reference MDM: the geodesic path toward the opposite class centre, its dominant rank-one tangent component, and a fixed-ray search at equal AIRM budget. Each rank-one change is shown on the electrodes as a spatial filter and pattern. It also tests larger budgets, recentring each session with its training trials only (repeated over ten splits), and compares the dominant rank-one direction with its opposite sign, random rank-one directions and the Riemannian gradient of the MDM margin. It reports failures and sensor-coordinate covariance changes, not global minimality or physiological causality. This notebook does not require the PyTorch/SPDLearn extras.
-- `notebooks/06-classification-spdnet.ipynb` presents the SPDNet architecture, evaluates it with the same within-subject (3-fold cross-validation on all nine subjects) and cross-subject protocols, and compares it with the MDM.
-- `notebooks/07-contrefactuels-spdnet-rang1.ipynb` applies the same rank-one protocol to the frozen reference SPDNet of notebook 06 (margin gradient by autograd in the trial's whitened coordinates, checked against finite differences; fixed rays at the MDM budget; an iterative variant; comparison of the SPDNet and MDM rank-one axes). Helpers live in `utilities/spdnet_counterfactuals.py`. It needs the PyTorch extra.
-- `notebooks/08-contrefactuels-rang1-optimises.ipynb` asks whether the MDM gradient axis of notebook 05 is the best rank-one counterfactual. It compares the gradient-axis distance with the `margin / 2` lower bound that holds for any counterfactual of the MDM, then optimises the rank-one axis on the unit sphere (Riemannian gradient descent, flip-distance gradient from the implicit function theorem, checked against finite differences) with the same model, trials and budget as notebook 05. Each result is checked with the pyRiemann MDM. It also tests a second starting axis and a minimum margin. Helpers live in `utilities/rank_one_optimization.py`. This notebook does not require the PyTorch/SPDLearn extras.
-- `notebooks/09-contrefactuels-rang2.ipynb` brings the rank-two counterfactual of the cluster sweeps into a notebook. The rank-two direction is the part of the margin gradient in the plane of its two strongest axes, with the signs of the gradient: one virtual signal gains power and another loses power. For the reference MDM and the reference SPDNet (same trials and budget as notebooks 05 and 07) it compares the flip distance of the full gradient, the strongest axis, the second axis alone and the rank-two direction, and compares the notebook with the same task in the sweep tables (`results/sweeps/`) and with the pooled sweep values. It also shows the signs of the two SPDNet axes against the sign of the MDM axis and reads the two axes and the MDM axis on the electrodes as filters and patterns. Every counterfactual gets independent checks: positive definiteness, rank of the change and AIRM distance computed with `distance_riemann`. The prediction check follows the same code path as the search and cannot fail. The independent prediction check is the original float32 network, which gives the target class for only about half of the counterfactuals (the final margin is about 1e-6) for all four directions. Helpers live in `utilities/rank_two.py`. It needs the PyTorch extra.
-- MOABB loading and the stratified, cross-validation, session and subject-group splits live in `utilities/preprocessing.py`; covariance estimation and SPD checks in `utilities/covariances.py`; MDM, SPDNet and metric helpers in the `utilities/classification/` package (`mdm.py`, `spdnet.py`, `metrics.py`). Shared SPD visualization routines live in `utilities/riemannian_visualization.py`.
-- Fixed-ray MDM counterfactual helpers live in `utilities/counterfactuals.py`. Synthetic checks (no EEG download) run with `uv run python -m unittest discover -s tests -v`.
+Notebooks 06, 07 and 09 need an extra with PyTorch and SPD Learn.
 
-## Figures
+## Code
 
-`scripts/figures/` holds the scripts that make the PNG figures of the supervisor report. The PNG files are in `figures/`. See `scripts/figures/README.md` for the list of figures and the command that regenerates them.
-
-## Sweeps on a cluster
-
-The notebooks report one subject and one split. `scripts/sweeps/` runs the same protocols on all 9 subjects, several splits and several network seeds on a Slurm cluster (the CRIANN cluster used for `results/sweeps/`): the MDM direction comparison of notebook 05 with the `|margin| / 2` floor, the SPDNet 3-fold cross-validation of notebook 06 with 5 network seeds, the SPDNet rank-one counterfactuals of notebook 07, and a leave-one-subject-out SPDNet. A second batch adds the leave-one-subject-out evaluation with Riemannian recentring of each subject, the signed axes and a rank-two counterfactual of the SPDNet gradient, the rank-one axis optimisation of notebook 08 for the SPDNet (`utilities/spdnet_rank_one_optimization.py`), and the MDM counterfactuals with a minimum margin. Each entry point computes one task and writes one CSV file; `scripts/sweeps/merge_results.py` merges them into the tables of `results/sweeps/` and writes `manifest.json` (tasks, rows and code commit of each job). `results/sweeps/README.md` gives the commands, the settings and the key numbers.
-
-The notebooks use a 7-35 Hz motor-imagery filter. Dataset access occurs only when an explicit MOABB loading cell is run; it may download BNCI2014_001 if it is not already cached. Notebooks 06, 07 and 09 require one of the optional extras shown above for PyTorch/SPDLearn.
+- `utilities/`: loading, covariances, classifiers, counterfactual searches and plots. The notebooks and the scripts use these modules.
+- `scripts/sweeps/`: the same protocols on all the subjects, several splits and several network seeds, on a Slurm cluster. One task writes one CSV file. `merge_results.py` merges these files into the tables of `results/sweeps/`.
+- `scripts/figures/`: the figures of the supervisor report, in `figures/`.
+- `scripts/baselines/`: comparison with the code of the earlier works.
+- `tests/`: checks on synthetic data, without a download. Run them with `uv run python -m unittest discover -s tests`.
