@@ -391,9 +391,10 @@ class RecentredSummaryTests(unittest.TestCase):
     def test_raw_rows_are_compared_with_job_four(self):
         rows = self.rows()
         batch_one = rows[rows["variant"] == "raw_all"].drop(columns="variant").copy()
-        self.assertEqual(merge_results.compare_with_batch_one(rows, batch_one), 0.0)
+        repeats = {"raw_all": None}
+        self.assertEqual(merge_results.largest_repeat_difference(rows, batch_one, repeats), 0.0)
         batch_one["mdm_accuracy"] += 0.01
-        self.assertAlmostEqual(merge_results.compare_with_batch_one(rows, batch_one), 0.01)
+        self.assertAlmostEqual(merge_results.largest_repeat_difference(rows, batch_one, repeats), 0.01)
 
 
 class RankTwoHelperTests(unittest.TestCase):

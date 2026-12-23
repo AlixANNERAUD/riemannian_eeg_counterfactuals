@@ -181,9 +181,10 @@ class UnbalancedSummaryTests(unittest.TestCase):
         rows = self.rows()
         job_five = rows[rows["draw"] == -1].copy()
         job_five["variant"] = job_five["variant"].map(merge_results.UNBALANCED_REPEATS)
-        self.assertEqual(merge_results.compare_unbalanced_with_job_five(rows, job_five), 0.0)
+        repeats = merge_results.UNBALANCED_REPEATS
+        self.assertEqual(merge_results.largest_repeat_difference(rows, job_five, repeats), 0.0)
         job_five.loc[job_five.index[0], "mdm_accuracy"] += 0.05
-        self.assertAlmostEqual(merge_results.compare_unbalanced_with_job_five(rows, job_five), 0.05)
+        self.assertAlmostEqual(merge_results.largest_repeat_difference(rows, job_five, repeats), 0.05)
 
 
 # ---------------------------------------------------------------------------
@@ -286,10 +287,11 @@ class WithinSubjectRecentredTests(unittest.TestCase):
         table = merge_results.summarise_procrustes(rows, merge_results.WITHIN_VARIANTS)
         self.assertEqual(len(table), len(merge_results.WITHIN_VARIANTS) * 3)
         job_ten = rows[rows["variant"] == "within_subject"].copy()
-        self.assertEqual(merge_results.compare_within_with_job_ten(rows, job_ten), 0.0)
+        repeats = {"within_subject": "within_subject"}
+        self.assertEqual(merge_results.largest_repeat_difference(rows, job_ten, repeats), 0.0)
         job_ten["mdm_accuracy"] += 0.25
-        self.assertAlmostEqual(merge_results.compare_within_with_job_ten(rows, job_ten), 0.25)
-        self.assertTrue(np.isnan(merge_results.compare_within_with_job_ten(rows, None)))
+        self.assertAlmostEqual(merge_results.largest_repeat_difference(rows, job_ten, repeats), 0.25)
+        self.assertTrue(np.isnan(merge_results.largest_repeat_difference(rows, None, repeats)))
 
 
 class ProcrustesJobTests(unittest.TestCase):

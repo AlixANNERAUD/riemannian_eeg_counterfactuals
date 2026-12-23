@@ -221,27 +221,52 @@ def merge_spdnet_directions(trials: pd.DataFrame, mdm_trials: pd.DataFrame | Non
 # Job 4: leave one subject out
 # ---------------------------------------------------------------------------
 
+LOSO_COLUMNS = ["spdnet_accuracy", "spdnet_balanced_accuracy", "spdnet_right_hand_share",
+                "mdm_accuracy", "mdm_balanced_accuracy", "mdm_right_hand_share"]
+
+
 def summarise_leave_one_subject_out(rows: pd.DataFrame) -> pd.DataFrame:
     """One row per test subject: mean over the network seeds, then one row for all subjects."""
-    columns = ["spdnet_accuracy", "spdnet_balanced_accuracy", "spdnet_right_hand_share",
-               "mdm_accuracy", "mdm_balanced_accuracy", "mdm_right_hand_share"]
     grouped = rows.groupby("test_subject")
-    table = grouped[columns].mean()
+    table = grouped[LOSO_COLUMNS].mean()
     table.insert(0, "seeds", grouped.size())
     table["spdnet_accuracy_std"] = grouped["spdnet_accuracy"].std()
     table = table.reset_index()
     table["test_subject"] = table["test_subject"].astype(str)
-    overall = {"test_subject": "all", "seeds": int(table["seeds"].min()), **table[columns].mean().to_dict(),
+    overall = {"test_subject": "all", "seeds": int(table["seeds"].min()),
+               **table[LOSO_COLUMNS].mean().to_dict(),
                "spdnet_accuracy_std": rows.groupby("network_seed")["spdnet_accuracy"].mean().std()}
     return pd.concat([table, pd.DataFrame([overall])], ignore_index=True)
+
+
+def largest_repeat_difference(rows: pd.DataFrame, earlier: pd.DataFrame | None, repeats: dict) -> float:
+    """Largest absolute difference between rows and the rows of an earlier job that they repeat.
+
+    The difference is 0 when the training is reproducible. ``repeats`` maps each
+    variant of ``rows`` to the variant of ``earlier`` that it repeats, or to
+    None when ``earlier`` has no variant. The result is NaN when there is no
+    earlier job, or when a variant has no paired row.
+    """
+    if earlier is None:
+        return np.nan
+    largest = 0.0
+    for variant, original in repeats.items():
+        repeated = earlier
+        if original is not None:
+            repeated = earlier[earlier["variant"] == original]
+        joined = rows[rows["variant"] == variant].merge(repeated, on=["test_subject", "network_seed"],
+                                                        suffixes=("", "_earlier"))
+        if joined.empty:
+            return np.nan
+        for column in LOSO_COLUMNS:
+            largest = max(largest, float((joined[column] - joined[f"{column}_earlier"]).abs().max()))
+    return largest
 
 
 # ---------------------------------------------------------------------------
 # Job 5: leave one subject out with recentring
 # ---------------------------------------------------------------------------
 
-LOSO_COLUMNS = ["spdnet_accuracy", "spdnet_balanced_accuracy", "spdnet_right_hand_share",
-                "mdm_accuracy", "mdm_balanced_accuracy", "mdm_right_hand_share"]
 LOSO_VARIANTS = ("raw_all", "raw_second_session", "recentred_unsupervised", "recentred_calibration")
 
 
@@ -256,17 +281,6 @@ def summarise_leave_one_subject_out_recentred(rows: pd.DataFrame) -> pd.DataFram
         table.insert(0, "variant", variant)
         tables.append(table)
     return pd.concat(tables, ignore_index=True)
-
-
-def compare_with_batch_one(recentred: pd.DataFrame, batch_one: pd.DataFrame | None) -> float:
-    """Largest absolute difference between ``raw_all`` and job 4 (0 when the training is reproducible)."""
-    if batch_one is None:
-        return np.nan
-    raw = recentred[recentred["variant"] == "raw_all"]
-    joined = raw.merge(batch_one, on=["test_subject", "network_seed"], suffixes=("", "_batch_one"))
-    if joined.empty:
-        return np.nan
-    return float(max((joined[column] - joined[f"{column}_batch_one"]).abs().max() for column in LOSO_COLUMNS))
 
 
 # ---------------------------------------------------------------------------
@@ -502,24 +516,8 @@ def summarise_unbalanced(rows: pd.DataFrame) -> list[dict]:
     return sorted(summary, key=lambda row: (order.get(row["variant"], len(order)), row["requested_share"]))
 
 
-def compare_unbalanced_with_job_five(rows: pd.DataFrame, recentred: pd.DataFrame | None) -> float:
-    """Largest difference between the complete-set rows of job 9 and the rows of job 5 they repeat."""
-    if recentred is None:
-        return np.nan
-    largest = 0.0
-    for variant, original in UNBALANCED_REPEATS.items():
-        joined = rows[rows["variant"] == variant].merge(
-            recentred[recentred["variant"] == original], on=["test_subject", "network_seed"],
-            suffixes=("", "_job_five"))
-        if joined.empty:
-            return np.nan
-        for column in LOSO_COLUMNS:
-            largest = max(largest, float((joined[column] - joined[f"{column}_job_five"]).abs().max()))
-    return largest
-
-
 def merge_unbalanced(rows: pd.DataFrame, recentred: pd.DataFrame | None) -> dict[str, pd.DataFrame]:
-    difference = compare_unbalanced_with_job_five(rows, recentred)
+    difference = largest_repeat_difference(rows, recentred, UNBALANCED_REPEATS)
     print(f"unbalanced-recentring: largest difference of the complete test sets with job 5: {difference}")
     return {
         "unbalanced_recentring_runs.csv.gz": rows,
@@ -534,6 +532,9 @@ def merge_unbalanced(rows: pd.DataFrame, recentred: pd.DataFrame | None) -> dict
 PROCRUSTES_VARIANTS = ("raw_second_session", "recentred_calibration", "recentred_unsupervised",
                        "stretched_calibration", "stretched_unsupervised", "rotated_calibration",
                        "rotated_unsupervised", "within_subject")
+# The variants of job 10 that repeat the variant of the same name of job 5.
+PROCRUSTES_REPEATS = {"raw_second_session": "raw_second_session",
+                      "recentred_calibration": "recentred_calibration"}
 
 
 def summarise_procrustes(rows: pd.DataFrame, variants=PROCRUSTES_VARIANTS) -> pd.DataFrame:
@@ -556,24 +557,8 @@ def summarise_procrustes(rows: pd.DataFrame, variants=PROCRUSTES_VARIANTS) -> pd
     return pd.concat(tables, ignore_index=True)
 
 
-def compare_procrustes_with_job_five(rows: pd.DataFrame, recentred: pd.DataFrame | None) -> float:
-    """Largest difference of ``raw_second_session`` and ``recentred_calibration`` with job 5."""
-    if recentred is None:
-        return np.nan
-    largest = 0.0
-    for variant in ("raw_second_session", "recentred_calibration"):
-        joined = rows[rows["variant"] == variant].merge(
-            recentred[recentred["variant"] == variant], on=["test_subject", "network_seed"],
-            suffixes=("", "_job_five"))
-        if joined.empty:
-            return np.nan
-        for column in LOSO_COLUMNS:
-            largest = max(largest, float((joined[column] - joined[f"{column}_job_five"]).abs().max()))
-    return largest
-
-
 def merge_procrustes(rows: pd.DataFrame, recentred: pd.DataFrame | None) -> dict[str, pd.DataFrame]:
-    difference = compare_procrustes_with_job_five(rows, recentred)
+    difference = largest_repeat_difference(rows, recentred, PROCRUSTES_REPEATS)
     print(f"procrustes-alignment: largest difference with job 5: {difference}")
     return {
         "procrustes_alignment_runs.csv": rows,
@@ -588,20 +573,8 @@ def merge_procrustes(rows: pd.DataFrame, recentred: pd.DataFrame | None) -> dict
 WITHIN_VARIANTS = ("within_subject", "within_subject_recentred", "within_subject_stretched")
 
 
-def compare_within_with_job_ten(rows: pd.DataFrame, procrustes: pd.DataFrame | None) -> float:
-    """Largest difference of ``within_subject`` with job 10 (0 when the training is reproducible)."""
-    if procrustes is None:
-        return np.nan
-    joined = rows[rows["variant"] == "within_subject"].merge(
-        procrustes[procrustes["variant"] == "within_subject"], on=["test_subject", "network_seed"],
-        suffixes=("", "_job_ten"))
-    if joined.empty:
-        return np.nan
-    return max(float((joined[column] - joined[f"{column}_job_ten"]).abs().max()) for column in LOSO_COLUMNS)
-
-
 def merge_within(rows: pd.DataFrame, procrustes: pd.DataFrame | None) -> dict[str, pd.DataFrame]:
-    difference = compare_within_with_job_ten(rows, procrustes)
+    difference = largest_repeat_difference(rows, procrustes, {"within_subject": "within_subject"})
     print(f"within-subject-recentred: largest difference of within_subject with job 10: {difference}")
     return {
         "within_subject_recentred_runs.csv": rows,
@@ -1099,7 +1072,7 @@ def merge_all(results_directory) -> tuple[dict[str, pd.DataFrame], dict]:
         tables["leave_one_subject_out.csv"] = summarise_leave_one_subject_out(loaded["leave-one-subject-out"])
     recentred = loaded["leave-one-subject-out-recentred"]
     if recentred is not None:
-        difference = compare_with_batch_one(recentred, loaded["leave-one-subject-out"])
+        difference = largest_repeat_difference(recentred, loaded["leave-one-subject-out"], {"raw_all": None})
         print(f"leave-one-subject-out-recentred: largest difference of raw_all with job 4: {difference}")
         tables["leave_one_subject_out_recentred_runs.csv"] = recentred
         tables["leave_one_subject_out_recentred.csv"] = summarise_leave_one_subject_out_recentred(recentred)
