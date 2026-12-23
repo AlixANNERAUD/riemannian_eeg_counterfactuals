@@ -8,7 +8,7 @@ import pandas as pd
 
 from scripts.sweeps import causal_alignment as job
 from scripts.sweeps import causal_alignment_summary as summary
-from scripts.sweeps import merge_results, tasks
+from scripts.sweeps import tasks
 from tests.test_sweeps import shifted_subjects
 from tests.test_sweeps_batch_three import fake_train_and_predict, shuffle_second_session_labels
 
@@ -38,10 +38,8 @@ def second_session_positions(data):
 
 
 class CausalAlignmentGridTests(unittest.TestCase):
-    def test_count_and_output_tables(self):
+    def test_count(self):
         self.assertEqual(tasks.task_count("causal-alignment"), 9 * 3)
-        self.assertEqual(merge_results._output_job("causal_alignment_summary.csv"), "causal-alignment")
-        self.assertEqual(merge_results._output_job("causal_alignment_trials.csv.gz"), "causal-alignment")
 
     def test_alignment_names_are_unique(self):
         names = [alignment.name for alignment in job.alignments()]

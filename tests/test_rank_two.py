@@ -17,7 +17,6 @@ from utilities.counterfactuals import (
 from utilities.rank_two import (
     RANK_TWO_DIRECTIONS,
     compare_rank_two_directions,
-    first_order_slopes,
     match_reference_axis,
     normalised_profiles,
     rank_two_directions,
@@ -84,14 +83,6 @@ class AxesTests(unittest.TestCase):
         projector = plane @ plane.T
         np.testing.assert_allclose(projector @ gradient @ projector, directions["rank_two"], atol=1e-10)
 
-    def test_first_order_slopes(self):
-        gradient = np.diag([0.1, -3.0, 2.0, 0.5])
-        slopes = first_order_slopes(gradient)
-        self.assertAlmostEqual(slopes["first_axis"], 3.0)
-        self.assertAlmostEqual(slopes["second_axis"], 2.0)
-        self.assertAlmostEqual(slopes["rank_two"], np.hypot(3.0, 2.0))
-        self.assertAlmostEqual(slopes["gradient"], np.linalg.norm(gradient))
-
     def test_rank_two_direction_agrees_with_the_rank_one_helper(self):
         rng = np.random.default_rng(3)
         H = rng.standard_normal((5, 5))
@@ -128,19 +119,14 @@ class AxesTests(unittest.TestCase):
             for key in ("first_axis", "second_axis"):
                 np.testing.assert_allclose(
                     np.outer(axes[key], axes[key]), np.outer(sweep_axes[key], sweep_axes[key]), atol=1e-10)
-            slopes = first_order_slopes(gradient)
-            self.assertAlmostEqual(slopes["gradient"], np.linalg.norm(gradient))
-            self.assertAlmostEqual(slopes["first_axis"], abs(sweep_axes["eigenvalues"][0]))
-            self.assertAlmostEqual(slopes["second_axis"], abs(sweep_axes["eigenvalues"][1]))
-            self.assertAlmostEqual(
-                slopes["rank_two"], np.hypot(sweep_axes["eigenvalues"][0], sweep_axes["eigenvalues"][1]))
 
     def test_rank_two_has_the_largest_slope_among_rank_two_directions(self):
         # Eckart-Young: no symmetric matrix of rank at most two has a larger <G, D> / ||D||.
         rng = np.random.default_rng(10)
         H = rng.standard_normal((6, 6))
         gradient = H + H.T
-        best = first_order_slopes(gradient)["rank_two"]
+        eigenvalues, _ = signed_axes(gradient)
+        best = slopes_from_eigenvalues(eigenvalues)["rank_two"]
         for _ in range(200):
             basis = np.linalg.qr(rng.standard_normal((6, 2)))[0]
             weights = rng.standard_normal(2)

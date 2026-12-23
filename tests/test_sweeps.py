@@ -1,8 +1,11 @@
 """Synthetic checks of the sweep task grids and of the merge summaries (no EEG data)."""
 
+import functools
+import json
 import os
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
@@ -284,12 +287,23 @@ class ProvenanceTests(unittest.TestCase):
         old = merge_results.job_manifest("leave-one-subject-out", pd.DataFrame({"value": [1]}), missing=0)
         self.assertEqual(old["commits"], {"not recorded": 1})
 
-    def test_every_output_table_belongs_to_one_job(self):
-        self.assertEqual(merge_results._output_job("leave_one_subject_out.csv"), "leave-one-subject-out")
-        self.assertEqual(merge_results._output_job("leave_one_subject_out_recentred_runs.csv"),
-                         "leave-one-subject-out-recentred")
-        self.assertEqual(merge_results._output_job("mdm_gradient_axis_same_splits.csv"), "spdnet-directions")
-        self.assertEqual(merge_results._output_job("mdm_minimum_margin_summary.csv"), "mdm-minimum-margin")
+    def test_every_committed_table_belongs_to_its_job(self):
+        manifest_path = Path(__file__).parents[1] / "results" / "sweeps" / "manifest.json"
+        manifest = json.loads(manifest_path.read_text())
+        for job, entry in manifest.items():
+            for name in entry["outputs"]:
+                self.assertEqual(merge_results._output_job(name), job, name)
+
+
+def cached_copy(function):
+    """Compute the table of each argument list once and give each caller a copy, which it can change."""
+    cached = functools.cache(function)
+
+    @functools.wraps(function)
+    def copy_of_cached(*arguments):
+        return cached(*arguments).copy()
+
+    return copy_of_cached
 
 
 def shifted_subjects(seed=0, subjects=(1, 2, 3), trials_per_session=12, n_channels=4):

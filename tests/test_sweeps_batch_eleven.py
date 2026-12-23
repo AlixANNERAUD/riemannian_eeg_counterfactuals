@@ -12,6 +12,7 @@ from scipy import stats
 from scripts.sweeps import causal_alignment, common, datasets, lee2019_mi_figure, lee2019_mi_summary
 from scripts.sweeps import merge_results
 from scripts.sweeps import prepare_covariances, tasks
+from tests.test_sweeps import cached_copy
 from tests.test_sweeps_batch_seven import TEST_SUBJECT, synthetic_data
 from tests.test_sweeps_batch_three import fake_train_and_predict
 
@@ -47,6 +48,21 @@ def run_causal_task(data, model_training=None):
         rows = causal_alignment.compute(data, test_subject=TEST_SUBJECT, network_seed=42,
                                         model_training=model_training)
     return pd.DataFrame(rows)
+
+
+@cached_copy
+def causal_rows() -> pd.DataFrame:
+    """Causal alignment rows of three subjects and two network seeds."""
+    data = lee_style_data()
+    frames = []
+    for seed in (42, 0):
+        for subject in (1, 2, 3):
+            with patch.object(causal_alignment, "train_and_predict", fake_train_and_predict()):
+                rows = causal_alignment.compute(data, test_subject=subject, network_seed=seed)
+            frame = pd.DataFrame(rows).assign(test_subject=subject, network_seed=seed,
+                                              job="lee2019-mi-causal-alignment", commit="test")
+            frames.append(frame)
+    return pd.concat(frames, ignore_index=True)
 
 
 class DatasetSettingsTests(unittest.TestCase):
@@ -220,20 +236,8 @@ class SubjectFileTests(unittest.TestCase):
 
 
 class LeeSummaryTests(unittest.TestCase):
-    def causal_rows(self):
-        data = lee_style_data()
-        frames = []
-        for seed in (42, 0):
-            for subject in (1, 2, 3):
-                with patch.object(causal_alignment, "train_and_predict", fake_train_and_predict()):
-                    rows = causal_alignment.compute(data, test_subject=subject, network_seed=seed)
-                frame = pd.DataFrame(rows).assign(test_subject=subject, network_seed=seed,
-                                                  job="lee2019-mi-causal-alignment", commit="test")
-                frames.append(frame)
-        return pd.concat(frames, ignore_index=True)
-
     def test_causal_tables_and_paired_differences(self):
-        rows = self.causal_rows()
+        rows = causal_rows()
         tables = lee2019_mi_summary.merge_causal_alignment(rows, rows)
         for name in tables:
             self.assertEqual(merge_results._output_job(name), "lee2019-mi-causal-alignment")
@@ -256,7 +260,7 @@ class LeeSummaryTests(unittest.TestCase):
         self.assertAlmostEqual(row["non_inferiority_margin"], lee2019_mi_summary.NON_INFERIORITY_MARGIN)
 
     def test_tests_of_the_comparisons(self):
-        rows = self.causal_rows()
+        rows = causal_rows()
         tables = lee2019_mi_summary.merge_causal_alignment(rows, None)
         comparisons = tables["lee2019_mi_causal_alignment_comparisons.csv"]
         primary = comparisons[comparisons["holm_family"] == lee2019_mi_summary.PRIMARY_FAMILY]
@@ -305,7 +309,7 @@ class LeeSummaryTests(unittest.TestCase):
 
 class LeeFigureTests(unittest.TestCase):
     def test_figure_is_written(self):
-        rows = LeeSummaryTests().causal_rows()
+        rows = causal_rows()
         tables = lee2019_mi_summary.merge_causal_alignment(rows, rows)
         subjects = pd.DataFrame({"subject": [1, 2, 3], "mdm_accuracy": [0.6, 0.7, 0.8],
                                  "spdnet_accuracy_mean": [0.65, 0.75, 0.85]})

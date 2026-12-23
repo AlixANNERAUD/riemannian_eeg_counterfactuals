@@ -77,8 +77,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from utilities.counterfactuals import _check_search_settings, _spd, mdm_margin_gradient, tangent_ray
-from utilities.rank_one_optimization import first_flip_on_ray, prepare_rank_one_problem
+from utilities.counterfactuals import _spd, tangent_ray
+from utilities.rank_one_optimization import first_flip_on_ray
 
 ORTHONORMALITY_TOLERANCE = 1e-8
 
@@ -408,36 +408,6 @@ def descend_on_rank_two(
     result.update(U=U, angle=angle, distance=distance, iterations=iterations,
                   evaluations=evaluations, stop_reason=stop_reason, gradient_norm=gradient_norm)
     return result
-
-
-def optimize_rank_two_direction(
-    model, C, target, max_distance: float, *,
-    initial_U=None, initial_angle=None, max_iterations: int = 30,
-    initial_step: float = 0.1, max_step: float = 0.5, max_halvings: int = 10,
-    armijo: float = 1e-4, gradient_tolerance: float = 1e-6,
-    grid_size: int = 65, tolerance: float = 1e-6, minimum_margin: float = 0.0,
-) -> dict:
-    """Rank-two direction S(U, theta) whose ray flips the MDM first.
-
-    The start is the rank-two direction of the margin gradient
-    (`gradient_plane` of `mdm_margin_gradient`) when ``initial_U`` is not
-    given. The rules and the result are those of `descend_on_rank_two`.
-    """
-    problem = prepare_rank_one_problem(model, C, target)
-    if initial_U is None:
-        initial_U, default_angle, _ = gradient_plane(mdm_margin_gradient(model, problem["C"], target))
-        if initial_angle is None:
-            initial_angle = default_angle
-    if initial_angle is None:
-        raise ValueError("initial_angle is required when initial_U is given")
-    _check_search_settings(grid_size, tolerance)
-    search = dict(grid_size=grid_size, tolerance=tolerance, minimum_margin=minimum_margin)
-    return descend_on_rank_two(
-        lambda U, angle: rank_two_flip_distance(problem, U, angle, max_distance, **search),
-        lambda U, angle, distance: rank_two_flip_distance_gradient(problem, U, angle, distance),
-        initial_U, initial_angle, max_iterations=max_iterations, initial_step=initial_step,
-        max_step=max_step, max_halvings=max_halvings, armijo=armijo, gradient_tolerance=gradient_tolerance,
-    )
 
 
 # ---------------------------------------------------------------------------

@@ -30,7 +30,7 @@ import numpy as np
 import pandas as pd
 
 from scripts.sweeps import datasets
-from scripts.sweeps.electrode_map_figures import TEXT_PRIMARY, TEXT_SECONDARY, french, montage_info, set_style
+from scripts.sweeps.electrode_map_figures import TEXT_PRIMARY, TEXT_SECONDARY, montage_info, set_style
 
 DATASET_ORDER = ("BNCI2014_001", "Lee2019_MI", "Cho2017")
 MODEL_NAMES = {"mdm": "MDM", "spdnet": "SPDNet"}

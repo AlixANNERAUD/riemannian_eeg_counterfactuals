@@ -37,14 +37,6 @@ class BatchFourTaskGridTests(unittest.TestCase):
         self.assertEqual(tasks.task_count("spdnet-margin-limit"), 9 * 5 * 3)
 
 
-    def test_output_tables_belong_to_their_jobs(self):
-        self.assertEqual(merge_results._output_job("procrustes_alignment_riemann_runs.csv"),
-                         "procrustes-alignment-riemann")
-        self.assertEqual(merge_results._output_job("procrustes_alignment_runs.csv"), "procrustes-alignment")
-        self.assertEqual(merge_results._output_job("mdm_margin_limit_agreement.csv"), "mdm-margin-limit")
-        self.assertEqual(merge_results._output_job("spdnet_margin_limit_summary.csv"), "spdnet-margin-limit")
-
-
 class MarginLimitTests(unittest.TestCase):
     def test_stable_margin_equals_the_pyriemann_distances(self):
         from pyriemann.geometry.distance import distance_riemann
@@ -62,7 +54,9 @@ class MarginLimitTests(unittest.TestCase):
         for sign in (1, -1):
             limit, correction = problem.limit(u, sign), problem.limit_correction(u, sign)
             spreads = {name: problem.limit_spread(name, u, sign) for name in ("current", "target")}
-            offsets = {name: problem.limit_offset(name, u, sign) for name in ("current", "target")}
+            # The limit of d(r) - r for a centre M is log(uᵀ Q u).
+            offsets = {name: np.log(u @ problem.factors[name, sign]["Q"] @ u)
+                       for name in ("current", "target")}
             for distance in (1e3, 1e5):
                 margin = problem.margins(u, sign, [distance])[0]
                 # d(r) - r - offset = sqrt((r + offset)^2 + D^2) - (r + offset), up to terms in e^-r.
@@ -73,7 +67,7 @@ class MarginLimitTests(unittest.TestCase):
             self.assertAlmostEqual((problem.margins(u, sign, [1e6])[0] - limit) * 1e6, correction,
                                    delta=1e-3 * max(1.0, abs(correction)))
             far = problem.distances("current", u, sign, [1e7])[0] - 1e7
-            self.assertAlmostEqual(far, problem.limit_offset("current", u, sign), places=5)
+            self.assertAlmostEqual(far, offsets["current"], places=5)
 
     def test_best_limit_is_the_largest_generalised_eigenvalue_and_does_not_depend_on_the_trial(self):
         from utilities.rank_one_margin_limit import RankOneMarginProblem, centre_statistics

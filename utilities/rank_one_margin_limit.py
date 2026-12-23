@@ -153,12 +153,6 @@ class RankOneMarginProblem:
         target = float(u @ self.factors["target", sign]["Q"] @ u)
         return float(np.log(current / target))
 
-    def limit_offset(self, name: str, u, sign) -> float:
-        """log ||J u||^2: the limit of d(r) - r for the centre ``name``."""
-        sign = _check_sign(sign)
-        u = _unit(u, self.n_channels)
-        return float(np.log(u @ self.factors[name, sign]["Q"] @ u))
-
     def limit_spread(self, name: str, u, sign) -> float:
         """D^2: sum of the squared logarithms of the n - 1 bounded eigenvalues at the limit."""
         sign = _check_sign(sign)

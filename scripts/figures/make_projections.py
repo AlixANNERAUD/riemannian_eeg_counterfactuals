@@ -29,7 +29,7 @@ mne.set_log_level("WARNING")
 
 from utilities.classification.spdnet import build_spdnet, train_spdnet
 from utilities.counterfactuals import (
-    dominant_rank_one, mdm_margin, mdm_margin_gradient, search_target_on_ray, tangent_ray, whitened_log,
+    dominant_rank_one, mdm_margin_gradient, search_target_on_ray, tangent_ray, whitened_log,
 )
 from utilities.covariances import compute_covariances
 from utilities.preprocessing import load_motor_imagery_epochs, split_stratified
@@ -147,8 +147,6 @@ for index in chosen:
     rays[index]["target"] = target
 
 # P1. Plan des distances aux deux centres (exact pour le MDM) ----------------
-left_centre = centre_of("left_hand")
-right_centre = centre_of("right_hand")
 left_position = list(mdm.classes_).index("left_hand")
 right_position = list(mdm.classes_).index("right_hand")
 test_distances = mdm.transform(X_test)

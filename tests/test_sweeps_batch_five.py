@@ -54,11 +54,6 @@ class BatchFiveTaskGridTests(unittest.TestCase):
         self.assertEqual(tasks.result_file_name("mdm-minimal-rank", tasks.task_parameters("mdm-minimal-rank", 95)),
                          "minimum-margin-0.1_subject-01_split-05.csv")
 
-    def test_output_tables_belong_to_their_jobs(self):
-        self.assertEqual(merge_results._output_job("mdm_minimal_rank_summary.csv"), "mdm-minimal-rank")
-        self.assertEqual(merge_results._output_job("spdnet_minimal_rank_trials.csv.gz"), "spdnet-minimal-rank")
-        self.assertEqual(merge_results._output_job("mdm_minimum_margin_summary.csv"), "mdm-minimum-margin")
-
 
 class TruncationTests(unittest.TestCase):
     def setUp(self):

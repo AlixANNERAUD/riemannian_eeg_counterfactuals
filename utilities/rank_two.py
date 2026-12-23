@@ -122,16 +122,6 @@ def slopes_from_eigenvalues(eigenvalues) -> dict:
     }
 
 
-def first_order_slopes(gradient) -> dict:
-    """First-order slope of the margin along each direction: ``<G, D> / ||D||``.
-
-    For the four directions this gives ``||G||``, ``|lambda_1|``,
-    ``|lambda_2|`` and ``sqrt(lambda_1^2 + lambda_2^2)``.
-    """
-    eigenvalues, _ = signed_axes(gradient)
-    return slopes_from_eigenvalues(eigenvalues)
-
-
 # ---------------------------------------------------------------------------
 # 2. Comparison of the directions on many trials
 # ---------------------------------------------------------------------------

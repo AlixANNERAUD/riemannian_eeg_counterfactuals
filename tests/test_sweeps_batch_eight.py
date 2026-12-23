@@ -23,11 +23,6 @@ class BatchEightGridTests(unittest.TestCase):
         self.assertEqual(tasks.all_tasks("mdm-rank-two-optimisation"), tasks.all_tasks("mdm-directions"))
         self.assertEqual(tasks.all_tasks("spdnet-rank-two-optimisation"),
                          tasks.all_tasks("spdnet-axis-optimisation"))
-        self.assertEqual(merge_results._output_job("spdnet_rank_two_optimisation_summary.csv"),
-                         "spdnet-rank-two-optimisation")
-        self.assertEqual(merge_results._output_job("spdnet_rank_two_summary.csv"), "spdnet-rank-two")
-        self.assertEqual(merge_results._output_job("mdm_rank_two_optimisation_trials.csv.gz"),
-                         "mdm-rank-two-optimisation")
 
     def test_relative_difference(self):
         self.assertAlmostEqual(rank_two_optimisation_rows.relative_difference(1.01, 1.0), 0.01)

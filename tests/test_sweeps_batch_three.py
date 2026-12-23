@@ -57,17 +57,6 @@ class BatchThreeTaskGridTests(unittest.TestCase):
         self.assertEqual(tasks.result_file_name("mdm-minimum-margin-budget", parameters),
                          "subject-02_split-07_minimum-margin-0.25_budget-multiplier-05.csv")
 
-    def test_output_tables_belong_to_their_jobs(self):
-        self.assertEqual(merge_results._output_job("mdm_minimum_margin_budget_summary.csv"),
-                         "mdm-minimum-margin-budget")
-        self.assertEqual(merge_results._output_job("mdm_minimum_margin_summary.csv"), "mdm-minimum-margin")
-        self.assertEqual(merge_results._output_job("unbalanced_recentring_runs.csv.gz"), "unbalanced-recentring")
-        self.assertEqual(merge_results._output_job("procrustes_alignment_summary.csv"), "procrustes-alignment")
-        self.assertEqual(merge_results._output_job("cross_subject_axes_spdnet_trials.csv.gz"),
-                         "cross-subject-axes-spdnet")
-        self.assertEqual(merge_results._output_job("within_subject_recentred_summary.csv"),
-                         "within-subject-recentred")
-
 
 # ---------------------------------------------------------------------------
 # Job 9: unbalanced test classes
@@ -531,7 +520,7 @@ class MdmAxesJobTests(unittest.TestCase):
         rows = self.rows
         self.assertFalse(rows.empty)
         self.assertTrue(rows["status"].eq("ok").all())
-        self.assertEqual(set(rows["protocol"]), set(merge_results.AXIS_PROTOCOLS))
+        self.assertEqual(set(rows["protocol"]), {"other_session", "split_0"})
         for column in ("cosine_axis", "cosine_pattern", "cosine_axis_without_mapping"):
             self.assertTrue(rows[column].between(0, 1 + 1e-12).all())
         self.assertLess(rows["rotation_orthogonality_error"].max(), 1e-8)

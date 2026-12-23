@@ -38,20 +38,6 @@ def is_symmetric(matrices) -> bool:
     return asymmetry <= SYMMETRY_TOLERANCE * scale
 
 
-def are_symmetric(matrices) -> bool:
-    """Vrai si toutes les matrices d'une pile sont symétriques."""
-    matrices = np.asarray(matrices, dtype=float)
-    if matrices.ndim != 3 or matrices.shape[1] != matrices.shape[2]:
-        raise ValueError(
-            "matrices must have shape (n_matrices, n_channels, n_channels)"
-        )
-
-    for matrix in matrices:
-        if not is_symmetric(matrix):
-            return False
-    return True
-
-
 def is_positive_definite(matrix) -> bool:
     """Vrai si une matrice finie, symétrique et non vide a des valeurs propres > 0."""
     matrix = np.asarray(matrix, dtype=float)

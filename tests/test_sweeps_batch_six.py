@@ -1,12 +1,13 @@
 """Synthetic checks of the electrode maps of batch 6 (no EEG data)."""
 
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
 
 from scripts.sweeps import electrode_map_rows as rows_module
-from scripts.sweeps import electrode_map_summary, merge_results, tasks
+from scripts.sweeps import electrode_map_summary, tasks
 from tests.test_sweeps import shifted_subjects
 
 try:
@@ -31,12 +32,6 @@ class BatchSixTaskGridTests(unittest.TestCase):
         self.assertEqual(tasks.task_count("mdm-electrode-maps"), tasks.task_count("mdm-directions"))
         self.assertEqual(tasks.task_count("spdnet-electrode-maps"), tasks.task_count("spdnet-directions"))
         self.assertEqual(tasks.all_tasks("spdnet-electrode-maps"), tasks.all_tasks("spdnet-directions"))
-
-    def test_output_tables_belong_to_their_jobs(self):
-        self.assertEqual(merge_results._output_job("mdm_electrode_maps_summary.csv"), "mdm-electrode-maps")
-        self.assertEqual(merge_results._output_job("mdm_pattern_maps.csv"), "mdm-electrode-maps")
-        self.assertEqual(merge_results._output_job("spdnet_pattern_agreement.csv"), "spdnet-electrode-maps")
-        self.assertEqual(merge_results._output_job("mdm_minimal_rank_summary.csv"), "mdm-minimal-rank")
 
 
 class ElectrodeMapTests(unittest.TestCase):
@@ -127,7 +122,9 @@ class MdmJobTests(unittest.TestCase):
             for split_seed in (0, 1):
                 for row in mdm_electrode_maps.compute(cls.data, subject=subject, split_seed=split_seed):
                     cls.rows.append({"subject": subject, "split_seed": split_seed, **row})
-                for row in mdm_directions.compute(cls.data, subject=subject, split_seed=split_seed):
+                with patch.object(mdm_directions.common, "RANDOM_DIRECTIONS", 1):
+                    rows = mdm_directions.compute(cls.data, subject=subject, split_seed=split_seed)
+                for row in rows:
                     cls.earlier.append({"subject": subject, "split_seed": split_seed, **row})
         cls.trials = pd.DataFrame(cls.rows)
 
@@ -164,8 +161,6 @@ class MdmJobTests(unittest.TestCase):
 @unittest.skipUnless(HAS_TORCH, "PyTorch is not installed")
 class SpdnetJobTests(unittest.TestCase):
     def test_flip_distances_are_those_of_job_three(self):
-        from unittest.mock import patch
-
         from scripts.sweeps import common, spdnet_directions, spdnet_electrode_maps
         data = shifted_subjects(subjects=(1,), trials_per_session=20)
         with patch.object(common, "EPOCHS", 2), patch.object(common, "RANDOM_DIRECTIONS", 1):

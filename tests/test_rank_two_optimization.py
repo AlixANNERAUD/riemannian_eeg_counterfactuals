@@ -13,8 +13,8 @@ from utilities.rank_two import rank_two_directions, verify_counterfactual
 from utilities.rank_two_optimization import (
     canonical_eigenvalues,
     check_stiefel_point,
+    descend_on_rank_two,
     gradient_plane,
-    optimize_rank_two_direction,
     principal_angles,
     project_on_stiefel_tangent,
     rank_two_counterfactual,
@@ -37,6 +37,15 @@ def unit_stiefel_tangent(rng, U):
     """Random tangent vector of St(n, 2) at ``U``, with Frobenius norm 1."""
     tangent = project_on_stiefel_tangent(U, rng.standard_normal(U.shape))
     return tangent / np.linalg.norm(tangent)
+
+
+def descend(model, C, target, budget, initial_U, initial_angle, max_iterations):
+    """`descend_on_rank_two` on the flip distance of the MDM, with the default search settings."""
+    problem = prepare_rank_one_problem(model, C, target)
+    return descend_on_rank_two(
+        lambda U, angle: rank_two_flip_distance(problem, U, angle, budget),
+        lambda U, angle, distance: rank_two_flip_distance_gradient(problem, U, angle, distance),
+        initial_U, initial_angle, max_iterations=max_iterations)
 
 
 def rotation(angle):
@@ -257,7 +266,8 @@ class MdmRankTwoOptimizationTests(unittest.TestCase):
     def test_optimisation_is_never_worse_and_gives_a_valid_counterfactual(self):
         checked = 0
         for C, target, budget in self.cases:
-            result = optimize_rank_two_direction(self.model, C, target, budget, max_iterations=15)
+            U, angle, _ = gradient_plane(mdm_margin_gradient(self.model, C, target))
+            result = descend(self.model, C, target, budget, U, angle, max_iterations=15)
             if not result["success"]:
                 self.assertEqual(result["iterations"], 0)
                 continue
@@ -279,16 +289,10 @@ class MdmRankTwoOptimizationTests(unittest.TestCase):
         for C, target, budget in self.cases:
             U, angle, _ = gradient_plane(mdm_margin_gradient(self.model, C, target))
             start = retract_on_stiefel(U, 0.4 * unit_stiefel_tangent(rng, U))
-            result = optimize_rank_two_direction(
-                self.model, C, target, budget, initial_U=start, initial_angle=angle + 0.3, max_iterations=20)
+            result = descend(self.model, C, target, budget, start, angle + 0.3, max_iterations=20)
             if result["success"] and result["distance"] < result["initial_distance"] - 1e-4:
                 improved += 1
         self.assertGreater(improved, 0)
-
-    def test_initial_angle_is_required_with_an_initial_plane(self):
-        C, target, budget = self.cases[0]
-        with self.assertRaises(ValueError):
-            optimize_rank_two_direction(self.model, C, target, budget, initial_U=np.eye(len(C))[:, :2])
 
 
 if __name__ == "__main__":

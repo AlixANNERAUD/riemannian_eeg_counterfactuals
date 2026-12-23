@@ -16,7 +16,7 @@ from scripts.sweeps import causal_alignment_window as window_job
 from scripts.sweeps import merge_results, tasks
 from scripts.sweeps.leave_one_subject_out_recentred import riemannian_mean, whiten
 from scripts.sweeps.procrustes_alignment import align_domain, stretch_power
-from tests.test_sweeps import shifted_subjects
+from tests.test_sweeps import cached_copy, shifted_subjects
 from tests.test_sweeps_batch_three import fake_train_and_predict, shuffle_second_session_labels
 
 TEST_SUBJECT = 3
@@ -50,6 +50,12 @@ def run_job(module, data, subject=TEST_SUBJECT, calls=None):
         return pd.DataFrame(module.compute(data, test_subject=subject, network_seed=42))
 
 
+@cached_copy
+def unchanged_rows(module, subject: int) -> pd.DataFrame:
+    """Rows of one job on the unchanged synthetic data."""
+    return run_job(module, synthetic_data(), subject)
+
+
 def late_block():
     return base_job.late_block_alignments()[0]
 
@@ -68,17 +74,10 @@ def lookahead_block_mean(matrices):
 
 
 class LateBlockGridTests(unittest.TestCase):
-    def test_count_and_output_tables(self):
+    def test_count_and_module(self):
         self.assertEqual(tasks.task_count("causal-alignment-late-block"), 9 * 3)
         module = tasks.JOBS["causal-alignment-late-block"]["module"]
         self.assertEqual(module, "scripts.sweeps.causal_alignment_late_block")
-        for name in ("trials.csv.gz", "runs.csv", "summary.csv", "comparisons.csv", "halves.csv", "drift.csv",
-                     "reproduction.csv"):
-            self.assertEqual(merge_results._output_job(f"causal_alignment_late_block_{name}"),
-                             "causal-alignment-late-block", name)
-        window_table = merge_results._output_job("causal_alignment_window_runs.csv")
-        self.assertEqual(window_table, "causal-alignment-window")
-        self.assertEqual(merge_results._output_job("causal_alignment_runs.csv"), "causal-alignment")
 
     def test_late_block_comes_after_the_batch_seven_alignments_and_the_windows(self):
         names = [alignment.name for alignment in job.job_alignments()]
@@ -183,7 +182,7 @@ class LateBlockLeakageTests(unittest.TestCase):
         np.testing.assert_array_equal(riemannian_mean(second[40:80]), riemannian_mean(changed[40:80]))
 
     def test_the_trials_before_81_are_not_evaluated(self):
-        rows = run_job(job, synthetic_data())
+        rows = unchanged_rows(job, TEST_SUBJECT)
         block = rows[(rows["alignment"] == LATE_NAME) & (rows["model_training"] == "recentred")]
         self.assertEqual(len(block), TRIALS_PER_SESSION)
         np.testing.assert_array_equal(block["evaluated"], np.arange(TRIALS_PER_SESSION) >= 80)
@@ -195,7 +194,7 @@ class LateBlockTaskTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.data = synthetic_data()
-        cls.rows = run_job(job, cls.data)
+        cls.rows = unchanged_rows(job, TEST_SUBJECT)
 
     def test_rows_cover_every_model_alignment_and_trial(self):
         aligned = len(job.job_alignments())
@@ -209,8 +208,8 @@ class LateBlockTaskTests(unittest.TestCase):
         self.assertTrue(late[late["model_training"] == "recentred"]["stretch_power"].isna().all())
 
     def test_batch_seven_and_batch_nine_rows_do_not_change(self):
-        earlier_seven = run_job(base_job, self.data)
-        earlier_nine = run_job(window_job, self.data)
+        earlier_seven = unchanged_rows(base_job, TEST_SUBJECT)
+        earlier_nine = unchanged_rows(window_job, TEST_SUBJECT)
         for earlier in (earlier_seven, earlier_nine):
             earlier_names = earlier["alignment"].unique()
             kept = self.rows[self.rows["alignment"].isin(earlier_names)].reset_index(drop=True)
@@ -283,13 +282,12 @@ class LateBlockSummaryTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        data = synthetic_data()
         frames = {"late": [], "seven": [], "nine": []}
         for subject in SUBJECTS:
             for key, module, provenance in (("late", job, "causal-alignment-late-block"),
                                             ("seven", base_job, "causal-alignment"),
                                             ("nine", window_job, "causal-alignment-window")):
-                frame = run_job(module, data, subject)
+                frame = unchanged_rows(module, subject)
                 frame["test_subject"] = subject
                 frame["network_seed"] = 42
                 frame["job"] = provenance

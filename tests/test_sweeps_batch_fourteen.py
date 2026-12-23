@@ -1,5 +1,6 @@
 """Synthetic checks of batch 14 (control montage of 20 electrodes), without EEG data."""
 
+import functools
 import os
 import unittest
 import warnings
@@ -9,8 +10,8 @@ import pandas as pd
 
 from scripts.sweeps import common, control_montage, datasets, merge_results, tasks
 from scripts.sweeps import control20_summary as summary
-from tests.test_sweeps import shifted_subjects
-from tests.test_sweeps_batch_eleven import LeeSummaryTests
+from tests.test_sweeps import cached_copy, shifted_subjects
+from tests.test_sweeps_batch_eleven import causal_rows
 from tests.test_sweeps_batch_thirteen import cross_validation_folds, scratch_directory
 from tests.test_sweeps_batch_twelve import SPLITS, SUBJECTS, synthetic_trials
 
@@ -19,6 +20,7 @@ CONTROLS = ("Lee2019_MI-control20", "Lee2019_MI-control20-batch-11-subjects", "C
 CONTROL_CHANNELS = ("Fp1", "Fp2", "AF3", "AF4", "F7", "Fz", "F8", "P7", "Pz", "P8", "O1", "O2")
 
 
+@cached_copy
 def control_trials(dataset: str) -> pd.DataFrame:
     """Rows of the MDM electrode-map job on synthetic subjects with control electrode names."""
     from scripts.sweeps import mdm_electrode_maps
@@ -156,24 +158,6 @@ class TaskGridTests(unittest.TestCase):
         expected = os.path.join("data", "lee2019-mi-control20-batch-11-subjects-covariances.npz")
         self.assertEqual(options.covariances, expected)
 
-    def test_output_tables_belong_to_their_jobs(self):
-        expected = {
-            "lee2019_mi_control20_spdnet_cross_validation_folds.csv":
-                "lee2019-mi-control20-spdnet-cross-validation",
-            "lee2019_mi_control20_batch_11_subjects_causal_alignment_runs.csv.gz":
-                "lee2019-mi-control20-batch-11-subjects-causal-alignment",
-            "lee2019_mi_control20_mdm_electrode_maps_summary.csv": "lee2019-mi-control20-mdm-electrode-maps",
-            "cho2017_control20_spdnet_electrode_maps_trials.csv.gz":
-                "cho2017-control20-spdnet-electrode-maps",
-            "control20_montage_comparisons.csv": "cho2017-control20-spdnet-electrode-maps",
-            "control20_readings.csv": "cho2017-control20-spdnet-electrode-maps",
-            "sensorimotor20_montage_comparisons.csv": "cho2017-sensorimotor20-spdnet-electrode-maps",
-            "cho2017_spdnet_cross_validation_subjects.csv": "cho2017-spdnet-cross-validation",
-            "lee2019_mi_sensorimotor20_mdm_pattern_maps.csv": "lee2019-mi-sensorimotor20-mdm-electrode-maps",
-        }
-        for name, job in expected.items():
-            self.assertEqual(merge_results._output_job(name), job)
-
 
 class ReadingTests(unittest.TestCase):
     def test_the_reading_rule(self):
@@ -210,25 +194,31 @@ class ReadingTests(unittest.TestCase):
             self.assertEqual(references, {summary.ALL, summary.SENSORIMOTOR})
 
 
+@functools.cache
+def montage_setup() -> tuple[dict, dict]:
+    """Loaded job rows and merged tables of the control montage; the tests share them."""
+    causal = causal_rows()
+    loaded = {
+        "lee2019-mi-spdnet-cross-validation": cross_validation_folds({1: (0.5, 0.7), 2: (0.6, 0.8),
+                                                                      3: (0.55, 0.9)}),
+        "lee2019-mi-sensorimotor20-spdnet-cross-validation":
+            cross_validation_folds({1: (0.6, 0.7), 2: (0.8, 0.8), 3: (0.6, 0.85), 4: (0.9, 0.9)}),
+        "lee2019-mi-control20-spdnet-cross-validation":
+            cross_validation_folds({1: (0.55, 0.75), 2: (0.7, 0.8), 3: (0.5, 0.8), 4: (0.5, 0.6)}),
+        "lee2019-mi-causal-alignment": causal,
+        "lee2019-mi-sensorimotor20-batch-11-subjects-causal-alignment": causal,
+        "lee2019-mi-control20-batch-11-subjects-causal-alignment": causal,
+        "lee2019-mi-mdm-electrode-maps": synthetic_trials("Lee2019_MI"),
+        "lee2019-mi-sensorimotor20-mdm-electrode-maps": synthetic_trials("Lee2019_MI-sensorimotor20"),
+        "lee2019-mi-control20-mdm-electrode-maps": control_trials("Lee2019_MI-control20"),
+    }
+    return loaded, summary.merge_control20(loaded)
+
+
 class MontageComparisonTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        causal_rows = LeeSummaryTests().causal_rows()
-        cls.loaded = {
-            "lee2019-mi-spdnet-cross-validation": cross_validation_folds({1: (0.5, 0.7), 2: (0.6, 0.8),
-                                                                          3: (0.55, 0.9)}),
-            "lee2019-mi-sensorimotor20-spdnet-cross-validation":
-                cross_validation_folds({1: (0.6, 0.7), 2: (0.8, 0.8), 3: (0.6, 0.85), 4: (0.9, 0.9)}),
-            "lee2019-mi-control20-spdnet-cross-validation":
-                cross_validation_folds({1: (0.55, 0.75), 2: (0.7, 0.8), 3: (0.5, 0.8), 4: (0.5, 0.6)}),
-            "lee2019-mi-causal-alignment": causal_rows,
-            "lee2019-mi-sensorimotor20-batch-11-subjects-causal-alignment": causal_rows,
-            "lee2019-mi-control20-batch-11-subjects-causal-alignment": causal_rows,
-            "lee2019-mi-mdm-electrode-maps": synthetic_trials("Lee2019_MI"),
-            "lee2019-mi-sensorimotor20-mdm-electrode-maps": synthetic_trials("Lee2019_MI-sensorimotor20"),
-            "lee2019-mi-control20-mdm-electrode-maps": control_trials("Lee2019_MI-control20"),
-        }
-        cls.tables = summary.merge_control20(cls.loaded)
+        cls.loaded, cls.tables = montage_setup()
         cls.comparisons = cls.tables["control20_montage_comparisons.csv"]
 
     def row(self, measure, montage, reference):
@@ -313,10 +303,7 @@ class FigureTests(unittest.TestCase):
         from scripts.sweeps import replication_electrode_maps as replication
         from scripts.sweeps.merge_results import summarise_cross_validation
 
-        tests = MontageComparisonTests
-        tests.setUpClass()
-        tables = tests.tables
-        loaded = tests.loaded
+        loaded, tables = montage_setup()
         trials_by_label = summary.electrode_map_trials(loaded)
         rank_one = replication.rank_one_subject_table(trials_by_label)
         lee_labels = ("Lee2019_MI", "Lee2019_MI-sensorimotor20")
