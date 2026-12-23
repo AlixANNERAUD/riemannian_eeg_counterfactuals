@@ -44,12 +44,7 @@ from utilities.rank_one_optimization import (
     descend_on_sphere,
     project_on_sphere_tangent,
 )
-from utilities.spdnet_counterfactuals import spdnet_margin_gradient
-
-
-def _torch():
-    import torch
-    return torch
+from utilities.spdnet_counterfactuals import _torch, spdnet_margin_gradient
 
 
 class SpdnetRankOneProblem:
