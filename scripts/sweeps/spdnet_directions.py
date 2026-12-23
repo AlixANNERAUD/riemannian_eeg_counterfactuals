@@ -31,7 +31,8 @@ def prepare_spdnet_task(data, subject: int, split_seed: int, network_seed: int) 
     (``network``, not modified by the freeze), the MDM (``mdm``), the label
     encoder, the test trials (``X_test``, ``y_test``, ``y_test_int``,
     ``test_index``), the MDM test predictions, the MDM centres by integer
-    class (``centres``) and the task columns of the result rows.
+    class (``centres``), the training indices (``train_index``) and the task
+    columns of the result rows.
     """
     from pyriemann.classification import MDM
     from sklearn.preprocessing import LabelEncoder
@@ -72,7 +73,8 @@ def prepare_spdnet_task(data, subject: int, split_seed: int, network_seed: int) 
     }
     return {
         "model": model, "network": network, "mdm": mdm, "encoder": encoder, "X_test": X_test, "y_test": y_test,
-        "y_test_int": y_test_int, "test_index": test_index, "mdm_predictions": mdm_predictions,
+        "y_test_int": y_test_int, "train_index": train_index, "test_index": test_index,
+        "mdm_predictions": mdm_predictions,
         "float64_predictions": float64_predictions, "centres": centres, "task_columns": task_columns,
     }
 
