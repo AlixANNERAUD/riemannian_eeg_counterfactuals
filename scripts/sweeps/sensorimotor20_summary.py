@@ -140,33 +140,29 @@ def causal_alignment_tables(dataset: str, rows: pd.DataFrame) -> tuple[dict[str,
     return tables, runs
 
 
-def batch_11_trials(trials: pd.DataFrame, subjects) -> pd.DataFrame:
-    """Rows of the subjects ``subjects`` only."""
-    kept = trials["subject"].isin(subjects)
-    return trials[kept].reset_index(drop=True)
-
-
-def electrode_map_trials(loaded: dict) -> dict:
+def electrode_map_trials(loaded: dict, electrode_map_jobs: dict, lee_subset: str) -> dict:
     """Trial rows of the electrode map jobs by (dataset label, model).
 
-    When the Lee2019_MI subset keeps more subjects than batch 11, the rows of
-    the subjects of batch 11 also get the label ``<subset>-batch-11-subjects``.
+    When the Lee2019_MI dataset ``lee_subset`` keeps more subjects than batch
+    11, the rows of the subjects of batch 11 also get the label
+    ``<lee_subset>-batch-11-subjects``.
     """
     batch_11_subjects = datasets.settings(LEE).subjects
     trials_by_label = {}
-    for dataset, jobs in ELECTRODE_MAP_JOBS.items():
+    for dataset, jobs in electrode_map_jobs.items():
         for model in MODELS:
             trials = loaded.get(jobs[model])
             if trials is None:
                 continue
             trials_by_label[(dataset, model)] = trials
-            if dataset != LEE_SUBSET:
+            if dataset != lee_subset:
                 continue
             subjects = set(trials["subject"].unique())
             if subjects == set(batch_11_subjects):
                 continue
             label = f"{dataset}{BATCH_11_SUFFIX}"
-            trials_by_label[(label, model)] = batch_11_trials(trials, batch_11_subjects)
+            kept = trials["subject"].isin(batch_11_subjects)
+            trials_by_label[(label, model)] = trials[kept].reset_index(drop=True)
     return trials_by_label
 
 
@@ -258,7 +254,7 @@ def merge_sensorimotor20(loaded: dict) -> dict[str, pd.DataFrame]:
         else:
             _, runs = lee2019_mi_summary.causal_runs(rows)
         causal_runs[dataset] = runs
-    trials_by_label = electrode_map_trials(loaded)
+    trials_by_label = electrode_map_trials(loaded, ELECTRODE_MAP_JOBS, LEE_SUBSET)
     for (label, model), trials in trials_by_label.items():
         if label in NEW_ELECTRODE_MAPS:
             job = ELECTRODE_MAP_JOBS[label][model]

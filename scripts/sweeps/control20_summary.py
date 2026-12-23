@@ -146,52 +146,15 @@ NOT_SHOWN = "not_shown"
 NO_SENSORIMOTOR_EFFECT = "no_sensorimotor_effect"
 
 
-def compact_trials(trials: pd.DataFrame) -> pd.DataFrame:
-    """Trial rows without the columns per electrode and per whitened coordinate."""
-    names = electrode_map_summary.electrode_names(trials)
-    coordinates = electrode_map_summary.axis_names(trials)
-    removed = []
-    for prefix in replication.ELECTRODE_PREFIXES:
-        removed += [f"{prefix}_{name}" for name in names]
-    for prefix in replication.AXIS_PREFIXES:
-        removed += [f"{prefix}_{label}" for label in coordinates]
-    return trials.drop(columns=removed)
-
-
 def electrode_map_tables(dataset: str, model: str, trials: pd.DataFrame, job: str) -> dict[str, pd.DataFrame]:
     """Direction summary and compact trial table of one control dataset and model."""
     prefix = datasets.settings(dataset).file_prefix
     require_ok_status(trials, job)
     summary = electrode_map_summary.summarise_directions(trials, model)
     return {
-        f"{prefix}_{model}_electrode_maps_trials.csv.gz": compact_trials(trials),
+        f"{prefix}_{model}_electrode_maps_trials.csv.gz": replication.drop_vector_columns(trials),
         f"{prefix}_{model}_electrode_maps_summary.csv": summary,
     }
-
-
-def electrode_map_trials(loaded: dict) -> dict:
-    """Trial rows of the electrode map jobs by (dataset label, model), every montage.
-
-    When the Lee2019_MI control dataset keeps more subjects than batch 11,
-    the rows of the subjects of batch 11 also get the label
-    ``<dataset>-batch-11-subjects``.
-    """
-    batch_11_subjects = datasets.settings(LEE).subjects
-    trials_by_label = {}
-    for dataset, jobs in ELECTRODE_MAP_JOBS.items():
-        for model in MODELS:
-            trials = loaded.get(jobs[model])
-            if trials is None:
-                continue
-            trials_by_label[(dataset, model)] = trials
-            if dataset != LEE_CONTROL:
-                continue
-            subjects = set(trials["subject"].unique())
-            if subjects == set(batch_11_subjects):
-                continue
-            label = f"{dataset}{BATCH_11_SUFFIX}"
-            trials_by_label[(label, model)] = sensorimotor.batch_11_trials(trials, batch_11_subjects)
-    return trials_by_label
 
 
 def montage_measures(cross_validation: dict, causal_runs: dict, rank_one: pd.DataFrame) -> dict:
@@ -367,7 +330,7 @@ def merge_control20(loaded: dict) -> dict[str, pd.DataFrame]:
         else:
             _, runs = lee2019_mi_summary.causal_runs(rows)
         causal_runs[dataset] = runs
-    trials_by_label = electrode_map_trials(loaded)
+    trials_by_label = sensorimotor.electrode_map_trials(loaded, ELECTRODE_MAP_JOBS, LEE_CONTROL)
     for (label, model), trials in trials_by_label.items():
         if label in NEW_ELECTRODE_MAPS:
             job = ELECTRODE_MAP_JOBS[label][model]

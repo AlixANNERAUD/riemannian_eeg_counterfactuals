@@ -271,8 +271,8 @@ def rank_one_summary(trials_by_dataset: dict, subjects: pd.DataFrame) -> pd.Data
     return pd.DataFrame(rows)
 
 
-def compact_trials(trials: pd.DataFrame) -> pd.DataFrame:
-    """Trial rows without the columns per electrode and per coordinate, with the region shares added."""
+def drop_vector_columns(trials: pd.DataFrame) -> pd.DataFrame:
+    """Trial rows without the columns per electrode and per whitened coordinate."""
     names = electrode_map_summary.electrode_names(trials)
     coordinates = electrode_map_summary.axis_names(trials)
     removed = []
@@ -280,8 +280,13 @@ def compact_trials(trials: pd.DataFrame) -> pd.DataFrame:
         removed += [f"{prefix}_{name}" for name in names]
     for prefix in AXIS_PREFIXES:
         removed += [f"{prefix}_{label}" for label in coordinates]
-    compact = trials.drop(columns=removed)
-    names = np.asarray(names)
+    return trials.drop(columns=removed)
+
+
+def compact_trials(trials: pd.DataFrame) -> pd.DataFrame:
+    """`drop_vector_columns`, with the region shares added."""
+    compact = drop_vector_columns(trials)
+    names = np.asarray(electrode_map_summary.electrode_names(trials))
     for source, prefix in SOURCES.items():
         vectors = electrode_map_summary.electrode_matrix(trials, prefix, names)
         energy = vectors ** 2
