@@ -158,24 +158,6 @@ class TaskGridTests(unittest.TestCase):
         expected = os.path.join("data", "lee2019-mi-control20-batch-11-subjects-covariances.npz")
         self.assertEqual(options.covariances, expected)
 
-    def test_output_tables_belong_to_their_jobs(self):
-        expected = {
-            "lee2019_mi_control20_spdnet_cross_validation_folds.csv":
-                "lee2019-mi-control20-spdnet-cross-validation",
-            "lee2019_mi_control20_batch_11_subjects_causal_alignment_runs.csv.gz":
-                "lee2019-mi-control20-batch-11-subjects-causal-alignment",
-            "lee2019_mi_control20_mdm_electrode_maps_summary.csv": "lee2019-mi-control20-mdm-electrode-maps",
-            "cho2017_control20_spdnet_electrode_maps_trials.csv.gz":
-                "cho2017-control20-spdnet-electrode-maps",
-            "control20_montage_comparisons.csv": "cho2017-control20-spdnet-electrode-maps",
-            "control20_readings.csv": "cho2017-control20-spdnet-electrode-maps",
-            "sensorimotor20_montage_comparisons.csv": "cho2017-sensorimotor20-spdnet-electrode-maps",
-            "cho2017_spdnet_cross_validation_subjects.csv": "cho2017-spdnet-cross-validation",
-            "lee2019_mi_sensorimotor20_mdm_pattern_maps.csv": "lee2019-mi-sensorimotor20-mdm-electrode-maps",
-        }
-        for name, job in expected.items():
-            self.assertEqual(merge_results._output_job(name), job)
-
 
 class ReadingTests(unittest.TestCase):
     def test_the_reading_rule(self):

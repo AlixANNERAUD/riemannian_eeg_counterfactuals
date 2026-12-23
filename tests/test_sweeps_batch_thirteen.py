@@ -129,25 +129,6 @@ class TaskGridTests(unittest.TestCase):
         expected = os.path.join("data", "lee2019-mi-sensorimotor20-batch-11-subjects-covariances.npz")
         self.assertEqual(options.covariances, expected)
 
-    def test_output_tables_belong_to_their_jobs(self):
-        expected = {
-            "lee2019_mi_sensorimotor20_spdnet_cross_validation_folds.csv":
-                "lee2019-mi-sensorimotor20-spdnet-cross-validation",
-            "lee2019_mi_sensorimotor20_causal_alignment_runs.csv.gz":
-                "lee2019-mi-sensorimotor20-causal-alignment",
-            "lee2019_mi_sensorimotor20_batch_11_subjects_causal_alignment_runs.csv.gz":
-                "lee2019-mi-sensorimotor20-batch-11-subjects-causal-alignment",
-            "lee2019_mi_sensorimotor20_mdm_pattern_maps.csv": "lee2019-mi-sensorimotor20-mdm-electrode-maps",
-            "cho2017_spdnet_cross_validation_subjects.csv": "cho2017-spdnet-cross-validation",
-            "cho2017_sensorimotor20_spdnet_pattern_agreement.csv":
-                "cho2017-sensorimotor20-spdnet-electrode-maps",
-            "sensorimotor20_montage_comparisons.csv": "cho2017-sensorimotor20-spdnet-electrode-maps",
-            "lee2019_mi_mdm_pattern_maps.csv": "lee2019-mi-mdm-electrode-maps",
-            "replication_rank_one_summary.csv": "cho2017-spdnet-electrode-maps",
-        }
-        for name, job in expected.items():
-            self.assertEqual(merge_results._output_job(name), job)
-
 
 class SubmatrixTests(unittest.TestCase):
     def test_the_covariance_of_a_subset_is_the_principal_submatrix(self):

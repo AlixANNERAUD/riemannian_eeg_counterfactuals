@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from pathlib import Path
 
 import numpy as np
@@ -1230,91 +1231,29 @@ def merge_all(results_directory) -> tuple[dict[str, pd.DataFrame], dict]:
     return tables, manifest
 
 
+# The merged tables of a job start with its name, with "_" for "-". This table adds the other
+# prefixes. The longest matching prefix wins.
 _OUTPUT_PREFIXES = {
-    "mdm_directions_": "mdm-directions",
+    **{job.replace("-", "_"): job for job in tasks.JOBS},
     "mdm_gradient_axis_same_splits": "spdnet-directions",
-    "spdnet_cross_validation_": "spdnet-cross-validation",
-    "spdnet_directions_": "spdnet-directions",
-    "leave_one_subject_out_recentred": "leave-one-subject-out-recentred",
-    "leave_one_subject_out": "leave-one-subject-out",
-    # Before "spdnet_rank_two_": the first matching prefix wins.
-    "spdnet_rank_two_optimisation_": "spdnet-rank-two-optimisation",
-    "spdnet_rank_two_": "spdnet-rank-two",
-    "spdnet_axis_optimisation_": "spdnet-axis-optimisation",
-    "unbalanced_recentring_": "unbalanced-recentring",
-    # Before "procrustes_alignment_": the first matching prefix wins.
-    "procrustes_alignment_riemann_": "procrustes-alignment-riemann",
-    "procrustes_alignment_": "procrustes-alignment",
-    "within_subject_recentred_": "within-subject-recentred",
-    # Before "mdm_minimum_margin_": the first matching prefix wins.
-    "mdm_minimum_margin_budget_": "mdm-minimum-margin-budget",
-    "mdm_minimum_margin_": "mdm-minimum-margin",
-    "cross_subject_axes_mdm_": "cross-subject-axes-mdm",
-    "cross_subject_axes_spdnet_": "cross-subject-axes-spdnet",
-    "mdm_margin_limit_": "mdm-margin-limit",
-    "spdnet_margin_limit_": "spdnet-margin-limit",
-    "mdm_minimal_rank_": "mdm-minimal-rank",
-    "spdnet_minimal_rank_": "spdnet-minimal-rank",
-    "mdm_electrode_maps_": "mdm-electrode-maps",
-    "mdm_pattern_": "mdm-electrode-maps",
-    "spdnet_electrode_maps_": "spdnet-electrode-maps",
-    "spdnet_pattern_": "spdnet-electrode-maps",
-    # Before "causal_alignment_": the first matching prefix wins.
-    "causal_alignment_late_block_": "causal-alignment-late-block",
-    "causal_alignment_window_": "causal-alignment-window",
-    "causal_alignment_": "causal-alignment",
-    "mdm_rank_two_optimisation_": "mdm-rank-two-optimisation",
-    "lee2019_mi_spdnet_cross_validation_": "lee2019-mi-spdnet-cross-validation",
-    "lee2019_mi_causal_alignment_": "lee2019-mi-causal-alignment",
-    "lee2019_mi_mdm_electrode_maps_": "lee2019-mi-mdm-electrode-maps",
-    "lee2019_mi_mdm_pattern_": "lee2019-mi-mdm-electrode-maps",
-    "lee2019_mi_spdnet_electrode_maps_": "lee2019-mi-spdnet-electrode-maps",
-    "lee2019_mi_spdnet_pattern_": "lee2019-mi-spdnet-electrode-maps",
-    "cho2017_mdm_electrode_maps_": "cho2017-mdm-electrode-maps",
-    "cho2017_mdm_pattern_": "cho2017-mdm-electrode-maps",
-    "cho2017_spdnet_electrode_maps_": "cho2017-spdnet-electrode-maps",
-    "cho2017_spdnet_pattern_": "cho2017-spdnet-electrode-maps",
-    # The tables of the three datasets together: listed with the last job of batch 12.
+    # The tables of several datasets or montages together: listed with the last job of their batch.
     "replication_": "cho2017-spdnet-electrode-maps",
-    # Batch 13. No prefix of batch 13 starts another prefix, so their order does not matter.
-    "lee2019_mi_sensorimotor20_spdnet_cross_validation_": "lee2019-mi-sensorimotor20-spdnet-cross-validation",
-    "lee2019_mi_sensorimotor20_causal_alignment_": "lee2019-mi-sensorimotor20-causal-alignment",
-    "lee2019_mi_sensorimotor20_batch_11_subjects_causal_alignment_":
-        "lee2019-mi-sensorimotor20-batch-11-subjects-causal-alignment",
-    "lee2019_mi_sensorimotor20_mdm_electrode_maps_": "lee2019-mi-sensorimotor20-mdm-electrode-maps",
-    "lee2019_mi_sensorimotor20_mdm_pattern_": "lee2019-mi-sensorimotor20-mdm-electrode-maps",
-    "lee2019_mi_sensorimotor20_spdnet_electrode_maps_": "lee2019-mi-sensorimotor20-spdnet-electrode-maps",
-    "lee2019_mi_sensorimotor20_spdnet_pattern_": "lee2019-mi-sensorimotor20-spdnet-electrode-maps",
-    "cho2017_spdnet_cross_validation_": "cho2017-spdnet-cross-validation",
-    "cho2017_sensorimotor20_spdnet_cross_validation_": "cho2017-sensorimotor20-spdnet-cross-validation",
-    "cho2017_sensorimotor20_mdm_electrode_maps_": "cho2017-sensorimotor20-mdm-electrode-maps",
-    "cho2017_sensorimotor20_mdm_pattern_": "cho2017-sensorimotor20-mdm-electrode-maps",
-    "cho2017_sensorimotor20_spdnet_electrode_maps_": "cho2017-sensorimotor20-spdnet-electrode-maps",
-    "cho2017_sensorimotor20_spdnet_pattern_": "cho2017-sensorimotor20-spdnet-electrode-maps",
-    # The tables of the datasets together: listed with the last job of batch 13.
     "sensorimotor20_": "cho2017-sensorimotor20-spdnet-electrode-maps",
-    # Batch 14. No prefix of batch 14 starts an earlier prefix or another prefix of batch 14.
-    "lee2019_mi_control20_spdnet_cross_validation_": "lee2019-mi-control20-spdnet-cross-validation",
-    "lee2019_mi_control20_batch_11_subjects_causal_alignment_":
-        "lee2019-mi-control20-batch-11-subjects-causal-alignment",
-    "lee2019_mi_control20_mdm_electrode_maps_": "lee2019-mi-control20-mdm-electrode-maps",
-    "lee2019_mi_control20_spdnet_electrode_maps_": "lee2019-mi-control20-spdnet-electrode-maps",
-    "cho2017_control20_spdnet_cross_validation_": "cho2017-control20-spdnet-cross-validation",
-    "cho2017_control20_mdm_electrode_maps_": "cho2017-control20-mdm-electrode-maps",
-    "cho2017_control20_spdnet_electrode_maps_": "cho2017-control20-spdnet-electrode-maps",
-    # The tables of the montages together: listed with the last job of batch 14.
     "control20_": "cho2017-control20-spdnet-electrode-maps",
-    # Batch 15. No prefix of batch 15 starts an earlier prefix or another prefix of batch 15.
+    # The tables of batch 15 name the dataset in full for the time windows.
     **explanation_checks_summary.output_prefixes(),
 }
 
 
 def _output_job(name: str) -> str | None:
-    """Job that produces a merged table (the first matching prefix)."""
-    for prefix, job in _OUTPUT_PREFIXES.items():
-        if name.startswith(prefix):
-            return job
-    return None
+    """Job that produces a merged table."""
+    # The pattern tables belong to the electrode-map jobs.
+    name = re.sub(r"(mdm|spdnet)_pattern_", r"\1_electrode_maps_", name)
+    matching = [prefix for prefix in _OUTPUT_PREFIXES if name.startswith(prefix)]
+    if not matching:
+        return None
+    longest = max(matching, key=len)
+    return _OUTPUT_PREFIXES[longest]
 
 
 def main(arguments=None) -> None:

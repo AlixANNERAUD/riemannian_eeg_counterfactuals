@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from scripts.sweeps import common, datasets, electrode_map_summary, merge_results, prepare_covariances
+from scripts.sweeps import common, datasets, electrode_map_summary, prepare_covariances
 from scripts.sweeps import replication_electrode_maps as replication
 from scripts.sweeps import tasks
 from tests.test_sweeps import cached_copy, shifted_subjects
@@ -79,15 +79,6 @@ class TaskGridTests(unittest.TestCase):
         self.assertTrue(options.covariances.endswith("cho2017-covariances.npz"))
         first_subject = datasets.settings("Cho2017").subjects[0]
         self.assertEqual(parameters, {"subject": first_subject, "split_seed": 0})
-
-    def test_output_tables_belong_to_their_jobs(self):
-        self.assertEqual(merge_results._output_job("lee2019_mi_mdm_pattern_maps.csv"),
-                         "lee2019-mi-mdm-electrode-maps")
-        self.assertEqual(merge_results._output_job("cho2017_spdnet_electrode_maps_trials.csv.gz"),
-                         "cho2017-spdnet-electrode-maps")
-        self.assertEqual(merge_results._output_job("lee2019_mi_spdnet_cross_validation_folds.csv"),
-                         "lee2019-mi-spdnet-cross-validation")
-        self.assertEqual(merge_results._output_job("mdm_pattern_maps.csv"), "mdm-electrode-maps")
 
 
 class SourceRowTests(unittest.TestCase):

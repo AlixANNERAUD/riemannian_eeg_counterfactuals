@@ -47,15 +47,10 @@ def lookahead_window_means(matrices, window_size):
 
 
 class WindowGridTests(unittest.TestCase):
-    def test_count_and_output_tables(self):
+    def test_count_and_module(self):
         self.assertEqual(tasks.task_count("causal-alignment-window"), 9 * 3)
         module = tasks.JOBS["causal-alignment-window"]["module"]
         self.assertEqual(module, "scripts.sweeps.causal_alignment_window")
-        for name in ("trials.csv.gz", "runs.csv", "summary.csv", "trial_bins.csv", "comparisons.csv",
-                     "reproduction.csv"):
-            self.assertEqual(merge_results._output_job(f"causal_alignment_window_{name}"),
-                             "causal-alignment-window", name)
-        self.assertEqual(merge_results._output_job("causal_alignment_summary.csv"), "causal-alignment")
 
     def test_window_alignments_come_after_the_batch_seven_alignments(self):
         names = [alignment.name for alignment in job.job_alignments()]

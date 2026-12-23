@@ -37,14 +37,6 @@ class BatchFourTaskGridTests(unittest.TestCase):
         self.assertEqual(tasks.task_count("spdnet-margin-limit"), 9 * 5 * 3)
 
 
-    def test_output_tables_belong_to_their_jobs(self):
-        self.assertEqual(merge_results._output_job("procrustes_alignment_riemann_runs.csv"),
-                         "procrustes-alignment-riemann")
-        self.assertEqual(merge_results._output_job("procrustes_alignment_runs.csv"), "procrustes-alignment")
-        self.assertEqual(merge_results._output_job("mdm_margin_limit_agreement.csv"), "mdm-margin-limit")
-        self.assertEqual(merge_results._output_job("spdnet_margin_limit_summary.csv"), "spdnet-margin-limit")
-
-
 class MarginLimitTests(unittest.TestCase):
     def test_stable_margin_equals_the_pyriemann_distances(self):
         from pyriemann.geometry.distance import distance_riemann

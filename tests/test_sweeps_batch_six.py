@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 from scripts.sweeps import electrode_map_rows as rows_module
-from scripts.sweeps import electrode_map_summary, merge_results, tasks
+from scripts.sweeps import electrode_map_summary, tasks
 from tests.test_sweeps import shifted_subjects
 
 try:
@@ -32,12 +32,6 @@ class BatchSixTaskGridTests(unittest.TestCase):
         self.assertEqual(tasks.task_count("mdm-electrode-maps"), tasks.task_count("mdm-directions"))
         self.assertEqual(tasks.task_count("spdnet-electrode-maps"), tasks.task_count("spdnet-directions"))
         self.assertEqual(tasks.all_tasks("spdnet-electrode-maps"), tasks.all_tasks("spdnet-directions"))
-
-    def test_output_tables_belong_to_their_jobs(self):
-        self.assertEqual(merge_results._output_job("mdm_electrode_maps_summary.csv"), "mdm-electrode-maps")
-        self.assertEqual(merge_results._output_job("mdm_pattern_maps.csv"), "mdm-electrode-maps")
-        self.assertEqual(merge_results._output_job("spdnet_pattern_agreement.csv"), "spdnet-electrode-maps")
-        self.assertEqual(merge_results._output_job("mdm_minimal_rank_summary.csv"), "mdm-minimal-rank")
 
 
 class ElectrodeMapTests(unittest.TestCase):

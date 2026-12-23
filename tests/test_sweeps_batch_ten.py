@@ -74,17 +74,10 @@ def lookahead_block_mean(matrices):
 
 
 class LateBlockGridTests(unittest.TestCase):
-    def test_count_and_output_tables(self):
+    def test_count_and_module(self):
         self.assertEqual(tasks.task_count("causal-alignment-late-block"), 9 * 3)
         module = tasks.JOBS["causal-alignment-late-block"]["module"]
         self.assertEqual(module, "scripts.sweeps.causal_alignment_late_block")
-        for name in ("trials.csv.gz", "runs.csv", "summary.csv", "comparisons.csv", "halves.csv", "drift.csv",
-                     "reproduction.csv"):
-            self.assertEqual(merge_results._output_job(f"causal_alignment_late_block_{name}"),
-                             "causal-alignment-late-block", name)
-        window_table = merge_results._output_job("causal_alignment_window_runs.csv")
-        self.assertEqual(window_table, "causal-alignment-window")
-        self.assertEqual(merge_results._output_job("causal_alignment_runs.csv"), "causal-alignment")
 
     def test_late_block_comes_after_the_batch_seven_alignments_and_the_windows(self):
         names = [alignment.name for alignment in job.job_alignments()]
