@@ -131,12 +131,13 @@ def paired_test(first: pd.Series, second: pd.Series) -> dict:
     return result
 
 
-def add_holm(table: pd.DataFrame, group_columns) -> pd.DataFrame:
-    """Add ``p_value_holm``, computed inside each group of ``group_columns``."""
+def add_holm(table: pd.DataFrame, group_columns, column: str = "p_value") -> pd.DataFrame:
+    """Add ``<column>_holm``, the Holm correction of ``column`` inside each group of ``group_columns``."""
     table = table.copy()
-    table["p_value_holm"] = np.nan
+    corrected = f"{column}_holm"
+    table[corrected] = np.nan
     for _, group in table.groupby(group_columns, sort=False):
-        table.loc[group.index, "p_value_holm"] = holm_adjust(group["p_value"].to_numpy())
+        table.loc[group.index, corrected] = holm_adjust(group[column].to_numpy())
     return table
 
 

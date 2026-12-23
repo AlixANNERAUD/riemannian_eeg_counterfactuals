@@ -56,7 +56,7 @@ import numpy as np
 import pandas as pd
 
 from scripts.sweeps import datasets, electrode_map_summary
-from scripts.sweeps.summary_statistics import (failure_aware_ratio, holm_adjust, mean_interval, paired_test,
+from scripts.sweeps.summary_statistics import (add_holm, failure_aware_ratio, mean_interval, paired_test,
                                                quantiles, require_ok_status)
 from utilities.reporting import quantile
 
@@ -189,11 +189,7 @@ def comparison_table(subjects: pd.DataFrame, dataset_names=None) -> pd.DataFrame
     table = pd.DataFrame(rows)
     if table.empty:
         return table
-    table["p_value_holm"] = np.nan
-    for _, group in table.groupby(["dataset", "holm_family"], sort=False):
-        adjusted = holm_adjust(group["p_value"].to_numpy())
-        table.loc[group.index, "p_value_holm"] = adjusted
-    return table
+    return add_holm(table, ["dataset", "holm_family"])
 
 
 def rank_one_trials(trials: pd.DataFrame, model: str) -> pd.DataFrame:

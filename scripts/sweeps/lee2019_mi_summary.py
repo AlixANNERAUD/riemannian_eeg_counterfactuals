@@ -53,7 +53,7 @@ from scipy import stats
 
 from scripts.sweeps import causal_alignment_summary as base
 from scripts.sweeps import datasets
-from scripts.sweeps.summary_statistics import (FLOAT_FORMAT, holm_adjust, paired_difference,
+from scripts.sweeps.summary_statistics import (FLOAT_FORMAT, add_holm, paired_difference, paired_test,
                                                summarise_cross_validation)
 
 CROSS_VALIDATION_JOB = "lee2019-mi-spdnet-cross-validation"
@@ -133,15 +133,6 @@ def subject_means(runs: pd.DataFrame, model: str, alignment: str, column: str) -
     return groups.mean()
 
 
-def two_sided_p_value(result: dict) -> float:
-    """Two-sided p-value of the paired t test of a `paired_difference` result."""
-    statistic = result["t_statistic"]
-    if np.isnan(statistic):
-        return np.nan
-    degrees_of_freedom = result["subjects"] - 1
-    return float(2 * stats.t.sf(abs(statistic), degrees_of_freedom))
-
-
 def non_inferiority_p_value(result: dict, margin: float) -> float:
     """One-sided p-value of the null hypothesis "mean difference at most -margin"."""
     standard_error = result["standard_error"]
@@ -150,18 +141,6 @@ def non_inferiority_p_value(result: dict, margin: float) -> float:
     statistic = (result["difference"] + margin) / standard_error
     degrees_of_freedom = result["subjects"] - 1
     return float(stats.t.sf(statistic, degrees_of_freedom))
-
-
-def add_tests(table: pd.DataFrame) -> pd.DataFrame:
-    """Add the Holm corrections of the p-values of `comparison_table`, inside each family."""
-    table = table.copy()
-    table["p_value_holm"] = np.nan
-    table["non_inferiority_p_value_holm"] = np.nan
-    for _, group in table.groupby("holm_family", sort=False):
-        table.loc[group.index, "p_value_holm"] = holm_adjust(group["p_value"].to_numpy())
-        p_values = group["non_inferiority_p_value"].to_numpy()
-        table.loc[group.index, "non_inferiority_p_value_holm"] = holm_adjust(p_values)
-    return table
 
 
 def comparison_table(runs: pd.DataFrame, dataset: str) -> pd.DataFrame:
@@ -183,16 +162,16 @@ def comparison_table(runs: pd.DataFrame, dataset: str) -> pd.DataFrame:
                    "holm_family": family, "first_evaluated_trial": COMPARISON_START,
                    "balanced_accuracy": float(first.mean()),
                    "reference_balanced_accuracy": float(second.mean())}
-            result = paired_difference(first, second)
+            result = paired_test(first, second)
             row.update(result)
-            row["p_value"] = two_sided_p_value(result)
             row["non_inferiority_margin"] = np.nan
             row["non_inferiority_p_value"] = np.nan
             if family == PRIMARY_FAMILY:
                 row["non_inferiority_margin"] = NON_INFERIORITY_MARGIN
                 row["non_inferiority_p_value"] = non_inferiority_p_value(result, NON_INFERIORITY_MARGIN)
             rows.append(row)
-    return add_tests(pd.DataFrame(rows))
+    table = add_holm(pd.DataFrame(rows), "holm_family")
+    return add_holm(table, "holm_family", "non_inferiority_p_value")
 
 
 def causal_runs(rows: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
