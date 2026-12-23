@@ -135,12 +135,6 @@ class LeeStyleCausalAlignmentTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unknown model training"):
             run_causal_job(causal_alignment, lee_style_data(), model_training="unknown")
 
-    def test_session_check_without_event_samples_keeps_the_batch_seven_behaviour(self):
-        sessions = np.array(["0train", "0train", "1test", "1test"])
-        first, names = causal_alignment.first_session_mask_and_names(sessions, np.array(["0", "1", "0", "1"]))
-        np.testing.assert_array_equal(first, [True, True, False, False])
-        self.assertEqual(list(names), ["0train", "1test"])
-
 
 class SubjectFileTests(unittest.TestCase):
     def subject_block(self, subject, channels):

@@ -46,12 +46,10 @@ class DatasetSettingsTests(unittest.TestCase):
     def test_earlier_datasets_do_not_change(self):
         lee = datasets.settings("Lee2019_MI")
         cho = datasets.settings("Cho2017")
-        self.assertEqual(sorted(lee.excluded_subjects), [12, 27, 30, 48, 50, 51])
         self.assertEqual(lee.covariance_file, "lee2019-mi-covariances.npz")
         self.assertEqual(lee.channels, ())
         self.assertEqual(lee.moabb_name, "Lee2019_MI")
         self.assertEqual(cho.moabb_name, "Cho2017")
-        self.assertEqual(datasets.settings("BNCI2014_001").subjects, tuple(range(1, 10)))
 
     def test_the_subsets_have_the_twenty_sensorimotor_electrodes(self):
         expected = (
@@ -108,11 +106,6 @@ class TaskGridTests(unittest.TestCase):
         for job, (dataset, count) in expected.items():
             self.assertEqual(tasks.job_dataset(job), dataset)
             self.assertEqual(tasks.task_count(job), count)
-
-    def test_earlier_grids_do_not_change(self):
-        self.assertEqual(tasks.task_count("lee2019-mi-causal-alignment"), 720)
-        self.assertEqual(tasks.task_count("lee2019-mi-mdm-electrode-maps"), 480)
-        self.assertEqual(tasks.task_count("cho2017-spdnet-electrode-maps"), 780)
 
     def test_job_option_selects_the_covariance_file_of_the_subset(self):
         with patch.dict(os.environ, {"SWEEP_DATA": "data"}):

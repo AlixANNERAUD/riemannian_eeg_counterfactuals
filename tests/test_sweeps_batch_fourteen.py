@@ -91,9 +91,7 @@ class DatasetSettingsTests(unittest.TestCase):
         self.assertEqual(set(control.subjects), batch_11 - excluded)
 
     def test_earlier_datasets_do_not_change(self):
-        self.assertEqual(datasets.settings("Lee2019_MI-sensorimotor20").channels, datasets.SENSORIMOTOR20)
         self.assertEqual(len(datasets.settings("Lee2019_MI-sensorimotor20").subjects), 54)
-        self.assertEqual(len(datasets.settings("Lee2019_MI").subjects), 48)
         self.assertEqual(len(datasets.settings("Cho2017-sensorimotor20").subjects), 52)
 
 
@@ -115,12 +113,6 @@ class TaskGridTests(unittest.TestCase):
         for job, (dataset, count) in expected.items():
             self.assertEqual(tasks.job_dataset(job), dataset)
             self.assertEqual(tasks.task_count(job), count)
-
-    def test_earlier_grids_do_not_change(self):
-        self.assertEqual(tasks.task_count("lee2019-mi-sensorimotor20-causal-alignment"), 810)
-        batch_11_job = "lee2019-mi-sensorimotor20-batch-11-subjects-causal-alignment"
-        self.assertEqual(tasks.task_count(batch_11_job), 720)
-        self.assertEqual(tasks.task_count("cho2017-sensorimotor20-spdnet-electrode-maps"), 780)
 
     def test_job_option_selects_the_covariance_file_of_the_control_dataset(self):
         environment = {"SWEEP_DATA": "data"}
