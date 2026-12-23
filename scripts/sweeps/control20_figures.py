@@ -32,14 +32,15 @@ their Holm-corrected p-values (``control20_montage_comparisons.csv``).
 
 from __future__ import annotations
 
-import argparse
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 from scripts.sweeps import datasets
-from scripts.sweeps.electrode_map_figures import TEXT_PRIMARY, TEXT_SECONDARY, french, set_style
+from scripts.sweeps.figure_tools import (
+    TEXT_PRIMARY, TEXT_SECONDARY, french, save, start_batch_figures,
+)
 from scripts.sweeps.sensorimotor20_figures import rotation_by_subject
 
 FIRST_NUMBER = 37
@@ -174,17 +175,6 @@ def three_montages(axis, values: dict, labels: list, colour: str, text: str) -> 
     axis.set_axisbelow(True)
 
 
-def save(figure, path: Path, title: str, note: str) -> None:
-    import matplotlib.pyplot as plt
-
-    figure.suptitle(title, fontsize=11, fontweight="bold", color=TEXT_PRIMARY)
-    figure.text(0.01, -0.01, note, fontsize=7, color=TEXT_SECONDARY, ha="left", va="top")
-    figure.tight_layout()
-    figure.savefig(path, bbox_inches="tight", facecolor="white")
-    plt.close(figure)
-    print(path)
-
-
 def montage_labels(dataset: str) -> list:
     return [MONTAGES[dataset][montage][1] for montage in MONTAGE_ORDER]
 
@@ -316,12 +306,7 @@ def differences_figure(readings: pd.DataFrame, path: Path) -> None:
 
 
 def main(arguments=None) -> None:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--results-directory", type=Path, default=Path("results/sweeps"))
-    parser.add_argument("--output-directory", type=Path, default=Path("figures"))
-    options = parser.parse_args(arguments)
-    options.output_directory.mkdir(parents=True, exist_ok=True)
-    set_style()
+    options = start_batch_figures(__doc__, arguments)
     directory = options.results_directory
     comparisons = pd.read_csv(directory / "control20_montage_comparisons.csv")
     readings = pd.read_csv(directory / "control20_readings.csv")

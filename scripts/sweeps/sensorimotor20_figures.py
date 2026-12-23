@@ -29,13 +29,14 @@ the electrodes) and its 95 % interval from
 
 from __future__ import annotations
 
-import argparse
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from scripts.sweeps.electrode_map_figures import TEXT_PRIMARY, TEXT_SECONDARY, french, set_style
+from scripts.sweeps.figure_tools import (
+    TEXT_PRIMARY, TEXT_SECONDARY, french, save, start_batch_figures,
+)
 
 FIRST_NUMBER = 33
 MODEL_NAMES = {"mdm": "MDM", "spdnet": "SPDNet"}
@@ -100,17 +101,6 @@ def paired_scatter(axis, first: pd.Series, second: pd.Series, colour: str, text:
     axis.text(0.03, 0.97, text, transform=axis.transAxes, fontsize=7, va="top", ha="left", color=TEXT_PRIMARY)
     axis.grid(color="#eeeeee", linewidth=0.6)
     axis.set_axisbelow(True)
-
-
-def save(figure, path: Path, title: str, note: str) -> None:
-    import matplotlib.pyplot as plt
-
-    figure.suptitle(title, fontsize=11, fontweight="bold", color=TEXT_PRIMARY)
-    figure.text(0.01, -0.01, note, fontsize=7, color=TEXT_SECONDARY, ha="left", va="top")
-    figure.tight_layout()
-    figure.savefig(path, bbox_inches="tight", facecolor="white")
-    plt.close(figure)
-    print(path)
 
 
 def accuracy_figure(results_directory: Path, comparisons: pd.DataFrame, path: Path) -> None:
@@ -244,12 +234,7 @@ def pattern_filter_figure(subjects: pd.DataFrame, path: Path) -> None:
 
 
 def main(arguments=None) -> None:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--results-directory", type=Path, default=Path("results/sweeps"))
-    parser.add_argument("--output-directory", type=Path, default=Path("figures"))
-    options = parser.parse_args(arguments)
-    options.output_directory.mkdir(parents=True, exist_ok=True)
-    set_style()
+    options = start_batch_figures(__doc__, arguments)
     directory = options.results_directory
     comparisons = pd.read_csv(directory / "sensorimotor20_montage_comparisons.csv")
     rank_one = pd.read_csv(directory / "sensorimotor20_rank_one_subjects.csv")
