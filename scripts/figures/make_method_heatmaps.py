@@ -34,7 +34,7 @@ from utilities.spdnet_counterfactuals import (
     search_target_on_ray_spdnet, spdnet_margin_gradient,
 )
 from utilities.spdnet_rank_one_optimization import (
-    optimize_spdnet_rank_one_direction, spdnet_gradient_axis, spdnet_rank_one_counterfactual,
+    optimize_spdnet_rank_one_direction, spdnet_gradient_axis,
 )
 
 GRID_SIZE = 65
@@ -66,12 +66,12 @@ def ray_result(found, C, S):
     return {"distance": found["distance"], "X": tangent_ray(C, S, found["distance"]), "pattern": None}
 
 
-def rank_one_result(C, u, sign, distance, counterfactual):
+def rank_one_result(C, u, sign, distance):
     if not np.isfinite(distance):
         return None
     pattern = sqrtm(C) @ u
     pattern = pattern * np.sign(pattern[np.argmax(np.abs(pattern))])
-    return {"distance": distance, "X": counterfactual(C, u, sign, distance), "pattern": pattern,
+    return {"distance": distance, "X": rank_one_counterfactual(C, u, sign, distance), "pattern": pattern,
             "power_word": "monte" if sign > 0 else "baisse"}
 
 
@@ -90,15 +90,15 @@ mdm_methods["Gradient complet\n(rang 22)"] = ray_result(
 eigenvalue, u_reference, S_reference_one = dominant_rank_one(S_reference)
 found = search_target_on_ray(mdm, C, S_reference_one, target, budget, grid_size=GRID_SIZE, tolerance=TOLERANCE)
 mdm_methods["Océane tronquée\n(rang 1)"] = rank_one_result(
-    C, u_reference, float(np.sign(eigenvalue)), found["distance"] if found["success"] else np.inf, rank_one_counterfactual)
+    C, u_reference, float(np.sign(eigenvalue)), found["distance"] if found["success"] else np.inf)
 u_gradient, sign = gradient_axis(mdm, C, target)
 found = search_target_on_ray(mdm, C, sign * np.outer(u_gradient, u_gradient), target, budget,
                              grid_size=GRID_SIZE, tolerance=TOLERANCE)
 mdm_methods["Méthode 1\n(rang 1)"] = rank_one_result(
-    C, u_gradient, sign, found["distance"] if found["success"] else np.inf, rank_one_counterfactual)
+    C, u_gradient, sign, found["distance"] if found["success"] else np.inf)
 optimised = optimize_rank_one_direction(mdm, C, target, budget, initial_u=u_gradient, initial_sign=sign, **OPTIMISATION)
 mdm_methods["Méthode 2\n(rang 1)"] = rank_one_result(
-    C, optimised["u"], sign, optimised["distance"] if optimised["success"] else np.inf, rank_one_counterfactual)
+    C, optimised["u"], sign, optimised["distance"] if optimised["success"] else np.inf)
 mdm_case = {"C": C, "budget": budget, "methods": mdm_methods, "model": "MDM", "trial": example,
             "current": current, "target": target}
 
@@ -123,11 +123,11 @@ u_gradient, sign = spdnet_gradient_axis(network, C, network_target)
 found = search_target_on_ray_spdnet(network, C, sign * np.outer(u_gradient, u_gradient), network_target, budget,
                                     grid_size=GRID_SIZE, tolerance=TOLERANCE)
 spdnet_methods["Méthode 1\n(rang 1)"] = rank_one_result(
-    C, u_gradient, sign, found["distance"] if found["success"] else np.inf, spdnet_rank_one_counterfactual)
+    C, u_gradient, sign, found["distance"] if found["success"] else np.inf)
 optimised = optimize_spdnet_rank_one_direction(network, C, network_target, budget, initial_u=u_gradient,
                                                initial_sign=sign, **OPTIMISATION)
 spdnet_methods["Méthode 2\n(rang 1)"] = rank_one_result(
-    C, optimised["u"], sign, optimised["distance"] if optimised["success"] else np.inf, spdnet_rank_one_counterfactual)
+    C, optimised["u"], sign, optimised["distance"] if optimised["success"] else np.inf)
 spdnet_case = {"C": C, "budget": budget, "methods": spdnet_methods, "model": "SPDNet", "trial": network_example,
                "current": encoder.classes_[network_prediction[network_example]], "target": target_name}
 

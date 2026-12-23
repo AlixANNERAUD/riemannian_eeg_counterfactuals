@@ -37,7 +37,7 @@ from __future__ import annotations
 import numpy as np
 from pyriemann.geometry.base import sqrtm
 
-from utilities.counterfactuals import _check_search_settings, _spd, dominant_rank_one, tangent_ray
+from utilities.counterfactuals import _check_search_settings, _spd, dominant_rank_one
 from utilities.rank_one_optimization import (
     _check_sign,
     _check_unit_vector,
@@ -222,9 +222,3 @@ def optimize_spdnet_rank_one_direction(
         u, sign, max_iterations=max_iterations, initial_step=initial_step, max_step=max_step,
         max_halvings=max_halvings, armijo=armijo, gradient_tolerance=gradient_tolerance,
     )
-
-
-def spdnet_rank_one_counterfactual(C, u, sign, distance) -> np.ndarray:
-    """Covariance C(r) = C^1/2 exp(s r u uᵀ) C^1/2, computed again with `tangent_ray`."""
-    u = np.asarray(u, dtype=float)
-    return tangent_ray(C, _check_sign(sign) * np.outer(u, u), distance)
