@@ -31,11 +31,11 @@ import pandas as pd
 from scripts.sweeps import datasets
 from scripts.sweeps.electrode_map_figures import montage_info
 from scripts.sweeps.figure_tools import (
-    TEXT_PRIMARY, TEXT_SECONDARY, save, start_batch_figures, write_figure,
+    MODEL_COLOURS, MODEL_NAMES, TEXT_PRIMARY, TEXT_SECONDARY, mean_marker, save, start_batch_figures,
+    write_figure,
 )
 
 DATASET_ORDER = ("BNCI2014_001", "Lee2019_MI", "Cho2017")
-MODEL_NAMES = {"mdm": "MDM", "spdnet": "SPDNet"}
 SOURCE_NAMES = {"pattern": "Motif ṽ", "filter": "Filtre w̃", "random": "Axe au hasard"}
 SOURCE_COLOURS = {"pattern": "#c0392b", "filter": "#2c6fbb", "random": "#8c8c8c"}
 MAP_COLUMNS = {"pattern_energy_mean": "Motif ṽ (méthode 1)", "filter_energy_mean": "Filtre w̃ (méthode 1)",
@@ -48,8 +48,6 @@ JITTER = 0.08
 
 def subject_strip(axis, values: dict, uniform: float, title: str) -> None:
     """Points per subject for each source, lines between the sources of a subject, mean and 95 % interval."""
-    from scipy import stats
-
     sources = list(values)
     rng = np.random.default_rng(0)
     first = values[sources[0]]
@@ -63,13 +61,7 @@ def subject_strip(axis, values: dict, uniform: float, title: str) -> None:
         x = position + offsets
         axis.scatter(x, series, s=POINT_SIZE, color=SOURCE_COLOURS[source], alpha=0.75, zorder=2,
                      edgecolors="none")
-        count = len(series)
-        mean = float(series.mean())
-        error = float(series.std() / np.sqrt(count))
-        factor = float(stats.t.ppf(0.975, count - 1))
-        margin = factor * error
-        axis.errorbar(position + 0.28, mean, yerr=margin, fmt="o", color=TEXT_PRIMARY, markersize=4,
-                      capsize=3, zorder=3)
+        mean_marker(axis, position + 0.28, series, zorder=3)
     axis.axhline(uniform, color=TEXT_SECONDARY, linestyle="--", linewidth=0.8)
     axis.set_xticks(positions)
     labels = [SOURCE_NAMES[source] for source in sources]
@@ -176,7 +168,6 @@ def rank_one_figure(rank_one: pd.DataFrame, path: Path) -> None:
               ("rank_one_to_gradient_median", "Distance de l'axe / distance\ndu gradient complet (médiane)"))
     figure, axes = plt.subplots(1, len(panels), figsize=(11, 3.8))
     rng = np.random.default_rng(0)
-    colours = {"mdm": "#2c6fbb", "spdnet": "#c0392b"}
     for axis, (column, label) in zip(axes, panels):
         ticks = []
         tick_labels = []
@@ -188,7 +179,7 @@ def rank_one_figure(rank_one: pd.DataFrame, path: Path) -> None:
                 values = selected[column].to_numpy(dtype=float)
                 x = position + shift + rng.uniform(-0.06, 0.06, len(values))
                 name = MODEL_NAMES[model]
-                axis.scatter(x, values, s=POINT_SIZE, color=colours[model], alpha=0.75, edgecolors="none",
+                axis.scatter(x, values, s=POINT_SIZE, color=MODEL_COLOURS[model], alpha=0.75, edgecolors="none",
                              label=name if position == 0 else None)
                 median = float(np.median(values))
                 axis.hlines(median, position + shift - 0.12, position + shift + 0.12, color=TEXT_PRIMARY,

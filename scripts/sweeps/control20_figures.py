@@ -39,13 +39,14 @@ import pandas as pd
 
 from scripts.sweeps import datasets
 from scripts.sweeps.figure_tools import (
-    TEXT_PRIMARY, TEXT_SECONDARY, french, save, start_batch_figures,
+    MODEL_COLOURS, MODEL_NAMES, TEXT_PRIMARY, TEXT_SECONDARY, holm_text, interval_text, save,
+    start_batch_figures,
 )
-from scripts.sweeps.sensorimotor20_figures import rotation_by_subject
+from scripts.sweeps.sensorimotor20_figures import (
+    ALIGNMENTS, CROSS_VALIDATION_COLUMNS, CROSS_VALIDATION_FILES as SENSORIMOTOR_FILES, rotation_by_subject,
+)
 
 FIRST_NUMBER = 37
-MODEL_NAMES = {"mdm": "MDM", "spdnet": "SPDNet"}
-MODEL_COLOURS = {"mdm": "#2c6fbb", "spdnet": "#c0392b"}
 LINE_COLOUR = "#c8c8c8"
 MONTAGE_ORDER = ("all_electrodes", "sensorimotor20", "control20")
 # Labels of the montages of each dataset: (dataset label, French label).
@@ -58,21 +59,15 @@ MONTAGES = {
                 "control20": ("Cho2017-control20", "20 témoins")},
 }
 CROSS_VALIDATION_FILES = {
-    "Lee2019_MI": "lee2019_mi_spdnet_cross_validation_subjects.csv",
-    "Lee2019_MI-sensorimotor20": "lee2019_mi_sensorimotor20_spdnet_cross_validation_subjects.csv",
+    **SENSORIMOTOR_FILES,
     "Lee2019_MI-control20": "lee2019_mi_control20_spdnet_cross_validation_subjects.csv",
-    "Cho2017": "cho2017_spdnet_cross_validation_subjects.csv",
-    "Cho2017-sensorimotor20": "cho2017_sensorimotor20_spdnet_cross_validation_subjects.csv",
     "Cho2017-control20": "cho2017_control20_spdnet_cross_validation_subjects.csv",
 }
-CROSS_VALIDATION_COLUMNS = {"mdm": "mdm_accuracy", "spdnet": "spdnet_accuracy_mean"}
 CAUSAL_RUN_FILES = {
     "all_electrodes": "lee2019_mi_causal_alignment_runs.csv.gz",
     "sensorimotor20": "lee2019_mi_sensorimotor20_batch_11_subjects_causal_alignment_runs.csv.gz",
     "control20": "lee2019_mi_control20_batch_11_subjects_causal_alignment_runs.csv.gz",
 }
-ALIGNMENTS = {"offline": ("offline_session_two", "hors ligne"),
-              "incremental": ("incremental_identity", "incrémental")}
 RANK_ONE_FILES = ("sensorimotor20_rank_one_subjects.csv", "control20_rank_one_subjects.csv")
 READING_NAMES = {"dimension": "dimension", "position": "position", "intermediate": "intermédiaire",
                  "not_shown": "non démontré", "no_sensorimotor_effect": "pas d'effet à séparer"}
@@ -98,13 +93,6 @@ DIFFERENCE_PANELS = {
 }
 
 
-def holm_text(value: float) -> str:
-    if value < 0.001:
-        return "< 0,001"
-    rounded = french(value, 3)
-    return f"= {rounded}"
-
-
 def comparison_text(comparisons: pd.DataFrame, dataset: str, measure: str, factor: float, digits: int,
                     unit: str) -> str:
     """The differences control20 minus all and control20 minus sensorimotor20, in French."""
@@ -117,14 +105,9 @@ def comparison_text(comparisons: pd.DataFrame, dataset: str, measure: str, facto
         if selected.empty:
             continue
         row = selected.iloc[0]
-        scaled_difference = factor * row["difference"]
-        scaled_lower = factor * row["lower_95"]
-        scaled_upper = factor * row["upper_95"]
-        difference = french(scaled_difference, digits)
-        lower = french(scaled_lower, digits)
-        upper = french(scaled_upper, digits)
+        interval = interval_text(row, factor, digits, unit)
         holm = holm_text(row["p_value_holm"])
-        lines.append(f"{name} : {difference}{unit} [{lower} ; {upper}], p Holm {holm}")
+        lines.append(f"{name} : {interval}, p Holm {holm}")
     return "\n".join(lines)
 
 

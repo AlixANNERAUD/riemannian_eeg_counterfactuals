@@ -21,15 +21,14 @@ BNCI2014_001, with the same positions.
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import numpy as np
 import pandas as pd
 
-from scripts.sweeps.figure_tools import TEXT_PRIMARY, TEXT_SECONDARY, french, start_batch_figures, write_figure
+from scripts.sweeps.figure_tools import (
+    MODEL_NAMES, TEXT_PRIMARY, TEXT_SECONDARY, french, start_batch_figures, write_figure,
+)
 
 SEQUENTIAL_MAP = "Reds"
-MODELS = {"mdm": "MDM", "spdnet": "SPDNet"}
 TARGET_NAMES = {"left_hand": "vers main gauche", "right_hand": "vers main droite"}
 DIRECTION_NAMES = {"reference": "Géodésique vers le centre\nopposé (rang 22)",
                    "gradient": "Gradient complet\n(rang 22)",
@@ -134,7 +133,7 @@ def direction_grid(electrodes, summary, names, info, model, path):
                          f"part diagonale : {french(line['diagonal_share_median'], 2)}")
             image = draw(axes[row, position], values, info, names, bound, title)
         figure.colorbar(image, ax=axes[row, :], shrink=0.8, pad=0.01, label=label)
-    figure.suptitle(f"{MODELS[model]} : carte riemannienne et carte de puissance\nde chaque direction "
+    figure.suptitle(f"{MODEL_NAMES[model]} : carte riemannienne et carte de puissance\nde chaque direction "
                     f"(tous les sujets, moyennes)", fontsize=11, fontweight="bold", color=TEXT_PRIMARY)
     figure.text(0.01, -0.02,
                 "Ligne 1 : part de chaque électrode dans la distance AIRM du contrefactuel X à l'essai C\n"
@@ -150,7 +149,7 @@ def direction_grid(electrodes, summary, names, info, model, path):
 def main(arguments=None) -> None:
     options = start_batch_figures(__doc__, arguments)
     number = FIRST_NUMBER
-    for model, model_name in MODELS.items():
+    for model, model_name in MODEL_NAMES.items():
         electrodes = pd.read_csv(options.results_directory / f"{model}_electrode_maps_electrodes.csv",
                                  dtype={"scope": str})
         summary = pd.read_csv(options.results_directory / f"{model}_electrode_maps_summary.csv", dtype={"scope": str})

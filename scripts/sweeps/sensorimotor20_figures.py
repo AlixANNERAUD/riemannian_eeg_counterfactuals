@@ -35,12 +35,11 @@ import numpy as np
 import pandas as pd
 
 from scripts.sweeps.figure_tools import (
-    TEXT_PRIMARY, TEXT_SECONDARY, french, save, start_batch_figures,
+    MODEL_COLOURS, MODEL_NAMES, TEXT_PRIMARY, TEXT_SECONDARY, holm_text, interval_text, mean_marker, save,
+    start_batch_figures,
 )
 
 FIRST_NUMBER = 33
-MODEL_NAMES = {"mdm": "MDM", "spdnet": "SPDNet"}
-MODEL_COLOURS = {"mdm": "#2c6fbb", "spdnet": "#c0392b"}
 POINT_SIZE = 12
 # Dataset with all the electrodes, subset of 20 electrodes, number of electrodes of the dataset.
 MONTAGES = {"Lee2019_MI": ("Lee2019_MI-sensorimotor20", 62), "Cho2017": ("Cho2017-sensorimotor20", 64)}
@@ -68,17 +67,9 @@ def comparison_text(comparisons: pd.DataFrame, dataset: str, measure: str, facto
     if selected.empty:
         return ""
     row = selected.iloc[0]
-    scaled_difference = factor * row["difference"]
-    scaled_lower = factor * row["lower_95"]
-    scaled_upper = factor * row["upper_95"]
-    difference = french(scaled_difference, digits)
-    lower = french(scaled_lower, digits)
-    upper = french(scaled_upper, digits)
-    holm_value = row["p_value_holm"]
-    holm = "= " + french(holm_value, 3)
-    if holm_value < 0.001:
-        holm = "< 0,001"
-    return f"20 − toutes : {difference}{unit} [{lower} ; {upper}]\np Holm {holm}"
+    interval = interval_text(row, factor, digits, unit)
+    holm = holm_text(row["p_value_holm"])
+    return f"20 − toutes : {interval}\np Holm {holm}"
 
 
 def paired_scatter(axis, first: pd.Series, second: pd.Series, colour: str, text: str) -> None:
@@ -192,7 +183,6 @@ def rank_one_figure(rank_one: pd.DataFrame, comparisons: pd.DataFrame, path: Pat
 
 def pattern_filter_figure(subjects: pd.DataFrame, path: Path) -> None:
     import matplotlib.pyplot as plt
-    from scipy import stats
 
     labels = []
     for dataset, (subset, electrodes) in MONTAGES.items():
@@ -213,13 +203,7 @@ def pattern_filter_figure(subjects: pd.DataFrame, path: Path) -> None:
                 x = position + rng.uniform(-0.12, 0.12, len(difference))
                 axis.scatter(x, difference, s=POINT_SIZE, color=MODEL_COLOURS[model], alpha=0.6,
                              edgecolors="none")
-                count = len(difference)
-                mean = float(difference.mean())
-                error = float(difference.std() / np.sqrt(count))
-                factor = float(stats.t.ppf(0.975, count - 1))
-                margin = factor * error
-                axis.errorbar(position + 0.25, mean, yerr=margin, fmt="o", color=TEXT_PRIMARY, markersize=4,
-                              capsize=3)
+                mean_marker(axis, position + 0.25, difference)
             axis.axhline(0, color=TEXT_SECONDARY, linestyle="--", linewidth=0.8)
             axis.set_xticks(range(len(labels)))
             axis.set_xticklabels([text for _, text in labels], fontsize=7.5)

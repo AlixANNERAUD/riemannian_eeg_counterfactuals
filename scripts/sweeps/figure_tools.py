@@ -5,8 +5,13 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+import numpy as np
+import pandas as pd
+
 TEXT_PRIMARY = "#191919"
 TEXT_SECONDARY = "#666666"
+MODEL_NAMES = {"mdm": "MDM", "spdnet": "SPDNet"}
+MODEL_COLOURS = {"mdm": "#2c6fbb", "spdnet": "#c0392b"}
 
 
 def french(value: float, digits: int) -> str:
@@ -59,3 +64,34 @@ def save(figure, path: Path, title: str, note: str, note_height: float = -0.01) 
     figure.tight_layout()
     write_figure(figure, path)
     print(path)
+
+
+def mean_marker(axis, position: float, values: pd.Series, **options) -> None:
+    """Black point at the mean of the values, with its 95 % Student interval."""
+    from scipy import stats
+
+    count = len(values)
+    mean = float(values.mean())
+    error = float(values.std() / np.sqrt(count))
+    factor = float(stats.t.ppf(0.975, count - 1))
+    margin = factor * error
+    axis.errorbar(position, mean, yerr=margin, fmt="o", color=TEXT_PRIMARY, markersize=4, capsize=3,
+                  **options)
+
+
+def holm_text(value: float) -> str:
+    if value < 0.001:
+        return "< 0,001"
+    rounded = french(value, 3)
+    return f"= {rounded}"
+
+
+def interval_text(row: pd.Series, factor: float, digits: int, unit: str) -> str:
+    """Difference and 95 % interval of one row of a montage comparison table, in French."""
+    scaled_difference = factor * row["difference"]
+    scaled_lower = factor * row["lower_95"]
+    scaled_upper = factor * row["upper_95"]
+    difference = french(scaled_difference, digits)
+    lower = french(scaled_lower, digits)
+    upper = french(scaled_upper, digits)
+    return f"{difference}{unit} [{lower} ; {upper}]"
