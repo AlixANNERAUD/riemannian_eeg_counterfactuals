@@ -1,5 +1,6 @@
 """Synthetic checks of the sweep task grids and of the merge summaries (no EEG data)."""
 
+import functools
 import os
 import tempfile
 import unittest
@@ -290,6 +291,17 @@ class ProvenanceTests(unittest.TestCase):
                          "leave-one-subject-out-recentred")
         self.assertEqual(merge_results._output_job("mdm_gradient_axis_same_splits.csv"), "spdnet-directions")
         self.assertEqual(merge_results._output_job("mdm_minimum_margin_summary.csv"), "mdm-minimum-margin")
+
+
+def cached_copy(function):
+    """Compute the table of each argument list once and give each caller a copy, which it can change."""
+    cached = functools.cache(function)
+
+    @functools.wraps(function)
+    def copy_of_cached(*arguments):
+        return cached(*arguments).copy()
+
+    return copy_of_cached
 
 
 def shifted_subjects(seed=0, subjects=(1, 2, 3), trials_per_session=12, n_channels=4):

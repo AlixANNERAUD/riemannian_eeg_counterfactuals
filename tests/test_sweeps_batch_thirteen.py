@@ -1,5 +1,6 @@
 """Synthetic checks of batch 13 (20 sensorimotor electrodes of Lee2019_MI and Cho2017), without EEG data."""
 
+import functools
 import os
 import tempfile
 import unittest
@@ -11,7 +12,7 @@ import pandas as pd
 
 from scripts.sweeps import common, datasets, merge_results, prepare_covariances, select_channels, tasks
 from scripts.sweeps import sensorimotor20_summary as summary
-from tests.test_sweeps_batch_eleven import LeeSummaryTests
+from tests.test_sweeps_batch_eleven import causal_rows
 from tests.test_sweeps_batch_twelve import synthetic_trials
 
 SUBSETS = ("Lee2019_MI-sensorimotor20", "Lee2019_MI-sensorimotor20-batch-11-subjects",
@@ -275,22 +276,27 @@ def cross_validation_folds(accuracies: dict) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+@functools.cache
+def montage_setup() -> tuple[dict, dict]:
+    """Loaded job rows and merged tables of the sensorimotor montage; the tests share them."""
+    causal = causal_rows()
+    loaded = {
+        "lee2019-mi-spdnet-cross-validation": cross_validation_folds({1: (0.5, 0.7), 2: (0.6, 0.8),
+                                                                      3: (0.55, 0.9)}),
+        "lee2019-mi-sensorimotor20-spdnet-cross-validation":
+            cross_validation_folds({1: (0.6, 0.7), 2: (0.8, 0.8), 3: (0.6, 0.85), 4: (0.9, 0.9)}),
+        "lee2019-mi-causal-alignment": causal,
+        "lee2019-mi-sensorimotor20-batch-11-subjects-causal-alignment": causal,
+        "lee2019-mi-mdm-electrode-maps": synthetic_trials("Lee2019_MI"),
+        "lee2019-mi-sensorimotor20-mdm-electrode-maps": synthetic_trials("Lee2019_MI-sensorimotor20"),
+    }
+    return loaded, summary.merge_sensorimotor20(loaded)
+
+
 class MontageComparisonTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        causal_rows = LeeSummaryTests().causal_rows()
-        lee_trials = synthetic_trials("Lee2019_MI")
-        cls.loaded = {
-            "lee2019-mi-spdnet-cross-validation": cross_validation_folds({1: (0.5, 0.7), 2: (0.6, 0.8),
-                                                                          3: (0.55, 0.9)}),
-            "lee2019-mi-sensorimotor20-spdnet-cross-validation":
-                cross_validation_folds({1: (0.6, 0.7), 2: (0.8, 0.8), 3: (0.6, 0.85), 4: (0.9, 0.9)}),
-            "lee2019-mi-causal-alignment": causal_rows,
-            "lee2019-mi-sensorimotor20-batch-11-subjects-causal-alignment": causal_rows,
-            "lee2019-mi-mdm-electrode-maps": lee_trials,
-            "lee2019-mi-sensorimotor20-mdm-electrode-maps": synthetic_trials("Lee2019_MI-sensorimotor20"),
-        }
-        cls.tables = summary.merge_sensorimotor20(cls.loaded)
+        cls.loaded, cls.tables = montage_setup()
         cls.comparisons = cls.tables["sensorimotor20_montage_comparisons.csv"]
 
     def row(self, measure, reference):
@@ -357,10 +363,8 @@ class FigureTests(unittest.TestCase):
         from scripts.sweeps import sensorimotor20_figures
         from scripts.sweeps.merge_results import summarise_cross_validation
 
-        tests = MontageComparisonTests
-        tests.setUpClass()
-        tables = tests.tables
-        full_folds = tests.loaded["lee2019-mi-spdnet-cross-validation"]
+        loaded, tables = montage_setup()
+        full_folds = loaded["lee2019-mi-spdnet-cross-validation"]
         renames = {"Lee2019_MI": "Cho2017", "Lee2019_MI-sensorimotor20": "Cho2017-sensorimotor20"}
         with scratch_directory() as directory:
             results = os.path.join(directory, "results")

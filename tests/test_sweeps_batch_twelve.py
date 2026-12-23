@@ -11,7 +11,7 @@ import pandas as pd
 from scripts.sweeps import common, datasets, electrode_map_summary, merge_results, prepare_covariances
 from scripts.sweeps import replication_electrode_maps as replication
 from scripts.sweeps import tasks
-from tests.test_sweeps import shifted_subjects
+from tests.test_sweeps import cached_copy, shifted_subjects
 
 # 12 channels: the 10 motor electrodes of section 18 and two others.
 CHANNELS = ("Fz", "FC3", "C3", "C1", "C5", "CP3", "FC4", "C4", "C2", "C6", "CP4", "Pz")
@@ -23,6 +23,7 @@ def scratch_directory():
     return tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR"))
 
 
+@cached_copy
 def synthetic_trials(dataset: str) -> pd.DataFrame:
     """Rows of the MDM electrode-map job on synthetic subjects with named channels."""
     from scripts.sweeps import mdm_electrode_maps

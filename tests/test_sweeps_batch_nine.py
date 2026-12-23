@@ -14,6 +14,7 @@ from scripts.sweeps import causal_alignment_window_summary as summary
 from scripts.sweeps import merge_results, tasks
 from scripts.sweeps.leave_one_subject_out_recentred import riemannian_mean, whiten
 from scripts.sweeps.procrustes_alignment import stretch_power
+from tests.test_sweeps import cached_copy
 from tests.test_sweeps_batch_seven import TEST_SUBJECT, TRIALS_PER_SESSION
 from tests.test_sweeps_batch_seven import second_session_positions, synthetic_data
 from tests.test_sweeps_batch_three import fake_train_and_predict, shuffle_second_session_labels
@@ -21,9 +22,15 @@ from tests.test_sweeps_batch_three import fake_train_and_predict, shuffle_second
 WINDOW_NAMES = [f"window_{size}" for size in base_job.WINDOW_SIZES]
 
 
-def run_job(data, calls=None):
+def run_job(data, calls=None, module=job, test_subject=TEST_SUBJECT):
     with patch.object(base_job, "train_and_predict", fake_train_and_predict(calls)):
-        return pd.DataFrame(job.compute(data, test_subject=TEST_SUBJECT, network_seed=42))
+        return pd.DataFrame(module.compute(data, test_subject=test_subject, network_seed=42))
+
+
+@cached_copy
+def unchanged_rows(module, test_subject: int) -> pd.DataFrame:
+    """Rows of one job on the unchanged synthetic data."""
+    return run_job(synthetic_data(), module=module, test_subject=test_subject)
 
 
 def diagonal_matrices(count, seed=0, size=3):
@@ -184,7 +191,7 @@ class WindowLeakageTests(unittest.TestCase):
 
 class WindowTaskTests(unittest.TestCase):
     def test_rows_cover_every_model_alignment_and_trial(self):
-        rows = run_job(synthetic_data())
+        rows = unchanged_rows(job, TEST_SUBJECT)
         aligned = len(job.job_alignments())
         self.assertEqual(len(rows), TRIALS_PER_SESSION * (2 + 3 * aligned))
         counts = rows.groupby(["model_training", "alignment"]).size()
@@ -204,10 +211,8 @@ class WindowTaskTests(unittest.TestCase):
         self.assertEqual(len(calls), len(base_job.MODEL_TRAININGS))
 
     def test_batch_seven_rows_do_not_change(self):
-        data = synthetic_data()
-        with patch.object(base_job, "train_and_predict", fake_train_and_predict()):
-            earlier = pd.DataFrame(base_job.compute(data, test_subject=TEST_SUBJECT, network_seed=42))
-        rows = run_job(data)
+        earlier = unchanged_rows(base_job, TEST_SUBJECT)
+        rows = unchanged_rows(job, TEST_SUBJECT)
         kept = rows[rows["alignment"].isin(earlier["alignment"].unique())].reset_index(drop=True)
         for column in ("model_training", "alignment", "trial_index", "label", "spdnet_prediction",
                        "mdm_prediction", "evaluated"):
@@ -221,7 +226,7 @@ class WindowTaskTests(unittest.TestCase):
         cut = 30
         changed = data["covariances"].copy()
         changed[positions[cut:]] = 5.0 * changed[positions[cut:]] + np.eye(changed.shape[1])
-        rows = run_job(data)
+        rows = unchanged_rows(job, TEST_SUBJECT)
         changed_rows = run_job(dict(data, covariances=changed))
         early = rows["alignment"].isin(WINDOW_NAMES) & (rows["trial_index"] < cut)
         self.assertTrue(early.any())
@@ -236,7 +241,7 @@ class WindowTaskTests(unittest.TestCase):
     def test_labels_of_the_second_session_do_not_change_window_rows(self):
         data = synthetic_data()
         shuffled = dict(data, labels=shuffle_second_session_labels(data, TEST_SUBJECT))
-        rows = run_job(data)
+        rows = unchanged_rows(job, TEST_SUBJECT)
         shuffled_rows = run_job(shuffled)
         columns = ("spdnet_prediction", "mdm_prediction", "stretch_power", "mean_distance_to_session_mean")
         for column in columns:
@@ -252,13 +257,11 @@ class WindowSummaryTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        data = synthetic_data()
         window_rows = []
         earlier_rows = []
         for subject in SUBJECTS:
-            with patch.object(base_job, "train_and_predict", fake_train_and_predict()):
-                window = pd.DataFrame(job.compute(data, test_subject=subject, network_seed=42))
-                earlier = pd.DataFrame(base_job.compute(data, test_subject=subject, network_seed=42))
+            window = unchanged_rows(job, subject)
+            earlier = unchanged_rows(base_job, subject)
             for frame, provenance in ((window, "causal-alignment-window"), (earlier, "causal-alignment")):
                 frame["test_subject"] = subject
                 frame["network_seed"] = 42
