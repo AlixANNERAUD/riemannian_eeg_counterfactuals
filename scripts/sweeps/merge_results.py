@@ -642,10 +642,9 @@ def compare_budget_with_job_eight(trials: pd.DataFrame, minimum_margin: pd.DataF
     """Paired check: the 1x budget rows of job 11 repeat job 8."""
     if minimum_margin is None:
         return {}
-    keys = ["subject", "split_seed", "subject_trial_index", "minimum_margin"]
     one = trials[trials["budget_multiplier"] == 1]
-    joined = one.merge(minimum_margin[keys + ["gradient_distance", "optimised_distance"]], on=keys,
-                       suffixes=("", "_job_eight"))
+    repeated = minimum_margin[BUDGET_KEYS + ["gradient_distance", "optimised_distance"]]
+    joined = one.merge(repeated, on=BUDGET_KEYS, suffixes=("", "_job_eight"))
     check = {"paired_trials": len(joined), "rows_with_one_budget": len(one)}
     for axis in ("gradient", "optimised"):
         first, second = joined[f"{axis}_distance"].astype(float), joined[f"{axis}_distance_job_eight"].astype(float)
