@@ -36,6 +36,7 @@ from scripts.sweeps import (
     causal_alignment_summary,
     causal_alignment_window_summary,
     electrode_map_summary,
+    explanation_checks_summary,
     lee2019_mi_summary,
     minimal_rank_summary,
     rank_two_optimisation_summary,
@@ -1224,6 +1225,7 @@ def merge_all(results_directory) -> tuple[dict[str, pd.DataFrame], dict]:
     tables.update(replication_electrode_maps.merge_replication(loaded))
     tables.update(sensorimotor20_summary.merge_sensorimotor20(loaded))
     tables.update(control20_summary.merge_control20(loaded))
+    tables.update(explanation_checks_summary.merge_explanation_checks(loaded))
     for job, entry in manifest.items():
         entry["outputs"] = sorted(name for name in tables if _output_job(name) == job)
     return tables, manifest
@@ -1303,6 +1305,8 @@ _OUTPUT_PREFIXES = {
     "cho2017_control20_spdnet_electrode_maps_": "cho2017-control20-spdnet-electrode-maps",
     # The tables of the montages together: listed with the last job of batch 14.
     "control20_": "cho2017-control20-spdnet-electrode-maps",
+    # Batch 15. No prefix of batch 15 starts an earlier prefix or another prefix of batch 15.
+    **explanation_checks_summary.output_prefixes(),
 }
 
 

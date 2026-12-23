@@ -1,15 +1,23 @@
 """Synthetic checks of batch 15 (explanation checks and electrode removal), without EEG data."""
 
+import contextlib
+import functools
 import hashlib
+import io
+import json
+import os
+import tempfile
 import types
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
 
 from scripts.sweeps import common, datasets, explanation_check_rows as rows_module, mdm_electrode_removal
-from scripts.sweeps import mdm_explanation_checks, prepare_covariances, spdnet_explanation_checks, tasks
+from scripts.sweeps import explanation_checks_summary as summary, mdm_explanation_checks, merge_results
+from scripts.sweeps import prepare_covariances, spdnet_explanation_checks, tasks
 from scripts.sweeps.electrode_map_rows import airm_distance, without_electrode
 
 # The group electrodes of both sides and the four posterior electrodes.
@@ -19,13 +27,19 @@ EARLIER_JOBS = 48
 EARLIER_HASH = "d6a4222fc49477a8a78b3c14703522723662527a1f8b15e95b595ea3f24761d5"
 
 
-def synthetic_data(n_channels=len(CHANNELS), trials_per_session=30) -> dict:
+def synthetic_data(n_channels=len(CHANNELS), trials_per_session=15) -> dict:
     """Two classes of covariances for subjects 1 to 3, with named electrodes."""
     from tests.test_sweeps import shifted_subjects
 
     data = shifted_subjects(trials_per_session=trials_per_session, n_channels=n_channels)
     data["channel_names"] = np.asarray(CHANNELS[:n_channels])
     return data
+
+
+@functools.cache
+def mdm_task_rows(subject: int) -> list[dict]:
+    """Rows of one MDM task on all the channels; the tests share them."""
+    return mdm_explanation_checks.compute(synthetic_data(), subject=subject, split_seed=0)
 
 
 def fake_epochs(samples=1001, sampling_rate=250.0):
@@ -133,7 +147,7 @@ class MeasureTests(unittest.TestCase):
 class TaskRowTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.rows = mdm_explanation_checks.compute(synthetic_data(), subject=1, split_seed=0)
+        cls.rows = mdm_task_rows(1)
         cls.by_kind = {kind: pd.DataFrame([row for row in cls.rows if row["row_kind"] == kind])
                        for kind in ("real", "counterfactual", "map", "split")}
 
@@ -142,7 +156,7 @@ class TaskRowTests(unittest.TestCase):
         self.assertTrue(trials["status"].eq("ok").all())
         sizes = trials.groupby("trial_index").size()
         self.assertEqual(set(sizes), {len(rows_module.DIRECTIONS) * len(rows_module.STOP_BUDGETS)})
-        self.assertEqual(len(self.by_kind["real"]), 12)
+        self.assertEqual(len(self.by_kind["real"]), 6)
         found = trials[trials["success"].astype(bool) & (trials["direction"] != rows_module.CONTROL)]
         self.assertTrue((found["margin"] > found["minimum_margin"]).all())
         self.assertTrue(set(trials["stop"]) == {"boundary", "typical"} and len(found))
@@ -170,6 +184,10 @@ class TaskRowTests(unittest.TestCase):
         np.testing.assert_allclose(energies.sum(axis=1), 1.0)
 
     def test_the_spdnet_task_writes_the_same_kinds_of_rows(self):
+        import torch
+
+        self.addCleanup(torch.set_num_threads, torch.get_num_threads())
+        torch.set_num_threads(1)
         with patch.object(common, "EPOCHS", 2):
             rows = spdnet_explanation_checks.compute(synthetic_data(n_channels=4), subject=1, split_seed=0,
                                                      network_seed=0)
@@ -195,6 +213,116 @@ class TaskRowTests(unittest.TestCase):
         self.assertAlmostEqual(rows[1]["accuracy_without"], accuracy)
         self.assertAlmostEqual(rows[1]["accuracy_importance"], rows[1]["accuracy"] - accuracy)
         self.assertAlmostEqual(rows[1]["true_margin_without"], margin)
+
+
+class VerdictTests(unittest.TestCase):
+    def test_the_interval_rules(self):
+        def interval(lower, upper):
+            return {"lower_95": lower, "upper_95": upper}
+
+        self.assertEqual(summary.inside_verdict(interval(0.85, 0.99)), "inside")
+        self.assertEqual(summary.inside_verdict(interval(0.5, 0.849)), "outside")
+        self.assertEqual(summary.inside_verdict(interval(0.8, 0.9)), "inconclusive")
+        self.assertEqual(summary.inside_verdict(interval(np.nan, np.nan)), "inconclusive")
+        self.assertEqual(summary.like_target_verdict(interval(-0.09, 0.1)), "like_target")
+        self.assertEqual(summary.like_target_verdict(interval(-0.3, -0.11)), "not_like_target")
+        self.assertEqual(summary.like_target_verdict(interval(-0.2, 0.0)), "inconclusive")
+
+    def test_the_difference_rules(self):
+        cases = (((0.01, 0.2), "above_control", "cue_supported", "above_random"),
+                 ((0.01, -0.2), "below_control", "not_shown", "below_random"),
+                 ((0.05, 0.2), "not_shown", "not_shown", "not_shown"),
+                 ((np.nan, 0.2), "not_shown", "not_shown", "not_shown"))
+        for (p_value, mean), control, cue, random in cases:
+            row = {"p_value_holm": p_value, "mean": mean}
+            found = (summary.control_verdict(row), summary.cue_verdict(row), summary.random_verdict(row))
+            self.assertEqual(found, (control, cue, random))
+
+    def test_holm_families_descriptive_rows_and_rows_without_value(self):
+        results = summary.Results()
+        values = pd.Series([0.10, 0.11, 0.12], index=[1, 2, 3])
+        labels = summary.labels_of("data", "mdm", "check", "measure")
+        for reference in (values * 0, values - 0.05 - values**2):
+            results.add(labels, values, reference, rule="cue", family="family")
+        results.add(labels, values * np.nan, values, rule="random", family="other")
+        results.add(labels, values)
+        table = results.tables()["explanation_checks_comparisons.csv"]
+        smallest = table["p_value"].iloc[:2].min()
+        self.assertAlmostEqual(table["p_value_holm"].iloc[:2].min(), 2 * smallest)
+        self.assertEqual(list(table["verdict"].iloc[2:]), ["not_available", "descriptive"])
+        self.assertEqual(table["subjects_without_value"].iloc[2], 3)
+
+
+class SummaryTests(unittest.TestCase):
+    """Task files -> merged tables -> summary tables, for the three BNCI2014_001 MDM datasets."""
+
+    @classmethod
+    def setUpClass(cls):
+        scratch = tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR"))
+        cls.addClassCleanup(scratch.cleanup)
+        task_directory, cls.output = Path(scratch.name, "tasks"), Path(scratch.name, "output")
+        data = synthetic_data()
+        written_jobs = ("mdm-explanation-checks", "early-window-mdm-explanation-checks",
+                        "late-window-mdm-explanation-checks", "mdm-electrode-removal")
+        for subject in (1, 2):
+            rows = mdm_task_rows(subject)
+            # The late window loses posterior pattern energy, so that the cue rule has both verdicts.
+            late = [dict(row) for row in rows]
+            for row in late:
+                if row.get("map") == "pattern":
+                    for name in summary.POSTERIOR:
+                        row[f"energy_{name}"] -= 0.02 + 1e-4 * subject
+            removal = mdm_electrode_removal.compute(data, subject=subject, split_seed=0)
+            if subject == 1:
+                removal = [{**row, "accuracy_importance": 0.0} for row in removal]
+            parameters = {"subject": subject, "split_seed": 0}
+            for job, job_rows in zip(written_jobs, (rows, rows, late, removal)):
+                path = tasks.result_path(task_directory, job, (subject - 1) * 10)
+                common.write_rows([{**parameters, **row} for row in job_rows], path)
+        read_job = merge_results.read_job
+
+        def read_written_jobs(directory, job):
+            """Read the jobs of this test only: the search for all the other task files is slow."""
+            return read_job(directory, job) if job in written_jobs else (None, tasks.task_count(job))
+
+        with patch.object(merge_results, "read_job", read_written_jobs), \
+                contextlib.redirect_stdout(io.StringIO()):
+            merge_results.main(["--results-directory", str(task_directory),
+                                "--output-directory", str(cls.output)])
+            summary.main(["--results-directory", str(cls.output)])
+        cls.comparisons = pd.read_csv(cls.output / "explanation_checks_comparisons.csv")
+
+    def rows(self, check, measure, dataset="BNCI2014_001"):
+        table = self.comparisons
+        return table[(table["check"] == check) & (table["measure"] == measure) & (table["dataset"] == dataset)]
+
+    def test_the_manifest_lists_the_merged_tables(self):
+        manifest = json.loads((self.output / "manifest.json").read_text())
+        outputs = manifest["early-window-mdm-explanation-checks"]["outputs"]
+        self.assertIn("bnci2014_001_early_window_mdm_explanation_checks_maps.csv.gz", outputs)
+        self.assertEqual(manifest["mdm-electrode-removal"]["outputs"],
+                         ["mdm_electrode_removal_electrodes.csv"])
+        self.assertEqual(len(manifest["mdm-explanation-checks"]["outputs"]), 4)
+
+    def test_criteria_rows_have_verdicts_and_holm_values(self):
+        verdicts = pd.read_csv(self.output / "explanation_checks_verdicts.csv")
+        counts = verdicts.groupby("check").size().to_dict()
+        # 2 directions x 2 stops x 2 measures; pattern and filter; 2 components x pattern and filter.
+        self.assertEqual(counts, {"contrast": 8, "cue": 2, "plausibility": 8, "removal": 4})
+        self.assertTrue(verdicts.loc[verdicts["check"] != "plausibility", "p_value_holm"].notna().any())
+        self.assertFalse(verdicts["verdict"].eq(summary.DESCRIPTIVE).any())
+        self.assertTrue(self.comparisons["failure_rate"].notna().any())
+
+    def test_cue_compares_early_with_late(self):
+        cue = self.rows("cue", "posterior_energy_weighted").set_index("direction")
+        self.assertAlmostEqual(cue.loc["pattern", "mean"], 4 * (0.02 + 1.5e-4), places=6)
+        self.assertEqual(cue.loc["pattern", "verdict"], "cue_supported")
+        self.assertEqual(cue.loc["filter", "verdict"], "not_shown")
+
+    def test_a_constant_importance_map_is_counted(self):
+        removal = self.rows("removal", "accuracy_importance_component_weighted")
+        self.assertTrue((removal["subjects_without_value"] >= 1).all())
+        self.assertTrue((removal["subjects"] + removal["subjects_without_value"] == 2).all())
 
 
 if __name__ == "__main__":
