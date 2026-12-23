@@ -21,37 +21,19 @@ BNCI2014_001, with the same positions.
 
 from __future__ import annotations
 
-import argparse
-from pathlib import Path
-
 import numpy as np
 import pandas as pd
 
-TEXT_PRIMARY = "#191919"
-TEXT_SECONDARY = "#666666"
+from scripts.sweeps.figure_tools import (
+    MODEL_NAMES, TEXT_PRIMARY, TEXT_SECONDARY, french, start_batch_figures, write_figure,
+)
+
 SEQUENTIAL_MAP = "Reds"
-MODELS = {"mdm": "MDM", "spdnet": "SPDNet"}
 TARGET_NAMES = {"left_hand": "vers main gauche", "right_hand": "vers main droite"}
 DIRECTION_NAMES = {"reference": "Géodésique vers le centre\nopposé (rang 22)",
                    "gradient": "Gradient complet\n(rang 22)",
                    "gradient_rank1": "Méthode 1 : axe le plus fort\ndu gradient (rang 1)"}
 FIRST_NUMBER = 19
-
-
-def french(value: float, digits: int) -> str:
-    return f"{value:.{digits}f}".replace(".", ",")
-
-
-def set_style() -> None:
-    import matplotlib
-
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-
-    plt.rcParams.update({
-        "savefig.dpi": 200, "font.size": 9, "axes.titlesize": 9, "axes.titleweight": "bold",
-        "axes.titlecolor": TEXT_PRIMARY, "figure.facecolor": "white",
-    })
 
 
 def montage_info(names):
@@ -126,8 +108,7 @@ def subject_grid(electrodes, names, info, column, title, colour_label, note, pat
     figure.colorbar(image, ax=axes, shrink=0.6, pad=0.01, label=colour_label)
     figure.suptitle(title, fontsize=12, fontweight="bold", color=TEXT_PRIMARY)
     figure.text(0.01, 0.0, note, fontsize=7.5, color=TEXT_SECONDARY, ha="left", va="top")
-    figure.savefig(path, bbox_inches="tight", facecolor="white")
-    plt.close(figure)
+    write_figure(figure, path)
     print(path)
 
 
@@ -152,7 +133,7 @@ def direction_grid(electrodes, summary, names, info, model, path):
                          f"part diagonale : {french(line['diagonal_share_median'], 2)}")
             image = draw(axes[row, position], values, info, names, bound, title)
         figure.colorbar(image, ax=axes[row, :], shrink=0.8, pad=0.01, label=label)
-    figure.suptitle(f"{MODELS[model]} : carte riemannienne et carte de puissance\nde chaque direction "
+    figure.suptitle(f"{MODEL_NAMES[model]} : carte riemannienne et carte de puissance\nde chaque direction "
                     f"(tous les sujets, moyennes)", fontsize=11, fontweight="bold", color=TEXT_PRIMARY)
     figure.text(0.01, -0.02,
                 "Ligne 1 : part de chaque électrode dans la distance AIRM du contrefactuel X à l'essai C\n"
@@ -161,20 +142,14 @@ def direction_grid(electrodes, summary, names, info, model, path):
                 "Spearman : corrélation de rang médiane entre les deux cartes d'un même essai.\n"
                 "Part diagonale : médiane de la part de ‖(X − C)ᵢⱼ / √(Cᵢᵢ Cⱼⱼ)‖² sur la diagonale.",
                 fontsize=7, color=TEXT_SECONDARY, ha="left", va="top")
-    figure.savefig(path, bbox_inches="tight", facecolor="white")
-    plt.close(figure)
+    write_figure(figure, path)
     print(path)
 
 
 def main(arguments=None) -> None:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--results-directory", type=Path, default=Path("results/sweeps"))
-    parser.add_argument("--output-directory", type=Path, default=Path("figures"))
-    options = parser.parse_args(arguments)
-    options.output_directory.mkdir(parents=True, exist_ok=True)
-    set_style()
+    options = start_batch_figures(__doc__, arguments)
     number = FIRST_NUMBER
-    for model, model_name in MODELS.items():
+    for model, model_name in MODEL_NAMES.items():
         electrodes = pd.read_csv(options.results_directory / f"{model}_electrode_maps_electrodes.csv",
                                  dtype={"scope": str})
         summary = pd.read_csv(options.results_directory / f"{model}_electrode_maps_summary.csv", dtype={"scope": str})

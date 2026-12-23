@@ -3,7 +3,6 @@
 Usage: python scripts/figures/make_projections.py [--output-directory DIRECTORY]
 """
 
-import sys
 import warnings
 
 import matplotlib
@@ -13,73 +12,37 @@ import matplotlib.pyplot as plt
 import mne
 import numpy as np
 from matplotlib.colors import LinearSegmentedColormap, TwoSlopeNorm
-from moabb.datasets import BNCI2014_001
-from pyriemann.classification import MDM
 from pyriemann.geometry.base import expm, sqrtm
 from pyriemann.geometry.mean import mean_riemann
 from pyriemann.geometry.tangentspace import tangent_space
 from sklearn.decomposition import PCA
-from sklearn.preprocessing import LabelEncoder
-from command_line import REPOSITORY, parse_output_directory
+from figure_tools import (
+    CLASS_NAMES, REPORT_STYLE, TEXT_PRIMARY, TEXT_SECONDARY, french, load_reference_trials,
+    parse_output_directory, save, source_note, train_reference_spdnet,
+)
 
 OUTPUT = parse_output_directory(__doc__)
-sys.path.insert(0, str(REPOSITORY))
 warnings.filterwarnings("ignore")
 mne.set_log_level("WARNING")
 
-from utilities.classification.spdnet import build_spdnet, train_spdnet
 from utilities.counterfactuals import (
     dominant_rank_one, mdm_margin_gradient, search_target_on_ray, tangent_ray, whitened_log,
 )
-from utilities.covariances import compute_covariances
-from utilities.preprocessing import load_motor_imagery_epochs, split_stratified
 from utilities.spdnet_counterfactuals import (
-    freeze_spdnet_float64, spdnet_logits, spdnet_margin_gradient, search_target_on_ray_spdnet,
+    spdnet_logits, spdnet_margin_gradient, search_target_on_ray_spdnet,
 )
 
-SUBJECT_ID = 1
-FILTER_BAND = (7, 35)
-EVENTS = {"left_hand": 1, "right_hand": 2}
-TEST_SIZE = 0.2
-SPLIT_SEED = 0
-SPDNET_SEED = 42
-TRIALS_PER_CLASS = 2
 RANK_ONE_BUDGET_FACTOR = 3
 RAY_POINTS = 120
 GRID_POINTS = 121
 
-TEXT_PRIMARY = "#191919"
-TEXT_SECONDARY = "#666666"
-GRID = "#e6e6e6"
 RANK_ONE = "#257de0"
 REFERENCE = "#f47230"
 GRADIENT = "#00b894"
 DIVERGING = LinearSegmentedColormap.from_list("diverging", ["#ec4647", "#efefef", "#257de0"])
-CLASS_NAMES = {"left_hand": "main gauche", "right_hand": "main droite"}
 CLASS_MARKERS = {"left_hand": "o", "right_hand": "^"}
 
-plt.rcParams.update({
-    "savefig.dpi": 200, "font.size": 10, "axes.edgecolor": TEXT_SECONDARY, "axes.labelcolor": TEXT_PRIMARY,
-    "axes.titlesize": 11, "axes.titleweight": "bold", "axes.titlecolor": TEXT_PRIMARY,
-    "axes.spines.top": False, "axes.spines.right": False, "axes.grid": True, "grid.color": GRID,
-    "axes.axisbelow": True, "xtick.color": TEXT_SECONDARY, "ytick.color": TEXT_SECONDARY,
-    "legend.frameon": False, "figure.facecolor": "white",
-})
-
-
-def french(value, digits):
-    return f"{value:.{digits}f}".replace(".", ",")
-
-
-def save(figure, name):
-    path = OUTPUT / name
-    figure.savefig(path, bbox_inches="tight", facecolor="white")
-    plt.close(figure)
-    print(path)
-
-
-def source_note(figure, text, height=-0.02):
-    figure.text(0.01, height, text, fontsize=8, color=TEXT_SECONDARY, ha="left", va="top")
+plt.rcParams.update(REPORT_STYLE)
 
 
 def ray_points(C, S, maximum):
@@ -96,24 +59,11 @@ def slice_matrices(C, first, second, a_values, b_values):
     return np.stack(matrices)
 
 
-OUTPUT.mkdir(parents=True, exist_ok=True)
-
 # Données et modèles, comme aux notebooks 05 et 07 --------------------------
-epochs, labels, metadata = load_motor_imagery_epochs(
-    BNCI2014_001(), subjects=[SUBJECT_ID], filters=[FILTER_BAND], events=EVENTS)
-covariances = compute_covariances(epochs.get_data())
-del epochs
-train_index, test_index = split_stratified(labels, test_size=TEST_SIZE, random_state=SPLIT_SEED)
-X_train, X_test = covariances[train_index], covariances[test_index]
-y_train, y_test = labels[train_index], labels[test_index]
-mdm = MDM(metric="riemann").fit(X_train, y_train)
-prediction = mdm.predict(X_test)
-correct = np.flatnonzero(prediction == y_test)
+trials = load_reference_trials()
+X_train, X_test, y_train, y_test = trials.X_train, trials.X_test, trials.y_train, trials.y_test
+mdm, prediction, chosen = trials.mdm, trials.prediction, trials.chosen
 print("MDM accuracy", (prediction == y_test).mean())
-
-chosen = []
-for class_name in mdm.classes_:
-    chosen.extend([index for index in correct if prediction[index] == class_name][:TRIALS_PER_CLASS])
 
 
 def target_of(class_name):
@@ -186,7 +136,7 @@ axis.legend(loc="upper center", bbox_to_anchor=(0.5, -0.11), fontsize=8, ncol=1)
 source_note(figure, "Sujet 1, tirage 0. Vue exacte pour le MDM : sa décision ne dépend que de ces deux distances. "
             "Croix : premier basculement.\nLe rayon de rang 1 finit parallèle à la frontière : la marge atteint "
             "son plafond (RESULTS.md section 8.12).", height=-0.19)
-save(figure, "11-projection-mdm-plan-des-distances.png")
+save(figure, OUTPUT / "11-projection-mdm-plan-des-distances.png")
 
 
 # P2. Coupe exacte autour d'un essai : MDM -----------------------------------
@@ -223,7 +173,7 @@ def slice_figure(index, margin_function, first, second, rays_in_plane, title, fi
     axis.grid(False)
     axis.legend(loc="upper center", bbox_to_anchor=(0.5, -0.12), fontsize=8)
     source_note(figure, note, height=-0.1)
-    save(figure, file_name)
+    save(figure, OUTPUT / file_name)
     return axis
 
 
@@ -259,14 +209,11 @@ axis = slice_figure(
     [(tuple(budget * np.array(reference_coordinates)), "centre " + CLASS_NAMES[example_target])])
 
 # P3. Coupe exacte, SPDNet, plan des deux axes principaux du gradient --------
-encoder = LabelEncoder().fit(y_train)
-spdnet = build_spdnet(input_dim=X_train.shape[1], n_outputs=2, seed=SPDNET_SEED)
-spdnet, _, seconds = train_spdnet(spdnet, X_train, encoder.transform(y_train), seed=SPDNET_SEED, device="cpu")
-network = freeze_spdnet_float64(spdnet)
-network_prediction = spdnet_logits(network, X_test).argmax(axis=1)
-print("SPDNet accuracy", (network_prediction == encoder.transform(y_test)).mean(), "training seconds", seconds)
-network_correct = np.flatnonzero(network_prediction == encoder.transform(y_test))
-network_example = example if example in network_correct else int(network_correct[0])
+reference = train_reference_spdnet(trials)
+encoder, network = reference.encoder, reference.network
+network_prediction, network_example = reference.prediction, reference.example
+accuracy = (network_prediction == encoder.transform(y_test)).mean()
+print("SPDNet accuracy", accuracy, "training seconds", reference.seconds)
 network_C = X_test[network_example]
 network_target = 1 - int(network_prediction[network_example])
 network_gradient = spdnet_margin_gradient(network, network_C, network_target)
@@ -356,4 +303,4 @@ figure.legend(loc="lower center", ncol=3, fontsize=8, bbox_to_anchor=(0.5, -0.04
 source_note(figure, f"Sujet 1, tirage 0, {len(chosen)} essais. Les 3 composantes gardent "
             f"{french(100 * explained.sum(), 0)} % de la variance : les distances sont déformées et la frontière n'est pas représentée.",
             height=-0.08)
-save(figure, "14-projection-3d-espace-tangent.png")
+save(figure, OUTPUT / "14-projection-3d-espace-tangent.png")

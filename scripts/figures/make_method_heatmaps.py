@@ -8,7 +8,6 @@ change of variance). Row 2: change of power of each electrode, 10 log10(X_ii / C
 in dB, on the scalp. Row 3: the spatial pattern v = C^1/2 u of rank-one methods.
 """
 
-import sys
 import warnings
 
 import matplotlib
@@ -17,46 +16,32 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import mne
 import numpy as np
-from moabb.datasets import BNCI2014_001
-from pyriemann.classification import MDM
 from pyriemann.geometry.base import sqrtm
-from sklearn.preprocessing import LabelEncoder
-from command_line import REPOSITORY, parse_output_directory
+from figure_tools import (
+    CLASS_NAMES, TEXT_PRIMARY, TEXT_SECONDARY, french, load_reference_trials, parse_output_directory, save,
+    train_reference_spdnet,
+)
 
 OUTPUT = parse_output_directory(__doc__)
-sys.path.insert(0, str(REPOSITORY))
 warnings.filterwarnings("ignore")
 mne.set_log_level("WARNING")
 
-from utilities.classification.spdnet import build_spdnet, train_spdnet
 from utilities.counterfactuals import (
     dominant_rank_one, mdm_margin_gradient, search_target_on_ray, tangent_ray, whitened_log,
 )
-from utilities.covariances import compute_covariances
-from utilities.preprocessing import load_motor_imagery_epochs, split_stratified
 from utilities.rank_one_optimization import gradient_axis, optimize_rank_one_direction, rank_one_counterfactual
 from utilities.spdnet_counterfactuals import (
-    freeze_spdnet_float64, search_target_on_ray_spdnet, spdnet_logits, spdnet_margin_gradient,
+    search_target_on_ray_spdnet, spdnet_margin_gradient,
 )
 from utilities.spdnet_rank_one_optimization import (
-    optimize_spdnet_rank_one_direction, spdnet_gradient_axis, spdnet_rank_one_counterfactual,
+    optimize_spdnet_rank_one_direction, spdnet_gradient_axis,
 )
 
-SUBJECT_ID = 1
-FILTER_BAND = (7, 35)
-EVENTS = {"left_hand": 1, "right_hand": 2}
-TEST_SIZE = 0.2
-SPLIT_SEED = 0
-SPDNET_SEED = 42
-TRIALS_PER_CLASS = 2
 GRID_SIZE = 65
 TOLERANCE = 1e-6
 OPTIMISATION = dict(max_iterations=100, initial_step=0.1, max_step=0.5, grid_size=GRID_SIZE, tolerance=1e-9)
 
-TEXT_PRIMARY = "#191919"
-TEXT_SECONDARY = "#666666"
 COLOUR_MAP = "RdBu_r"
-CLASS_NAMES = {"left_hand": "main gauche", "right_hand": "main droite"}
 
 plt.rcParams.update({
     "savefig.dpi": 200, "font.size": 9, "axes.titlesize": 9.5, "axes.titleweight": "bold",
@@ -65,29 +50,10 @@ plt.rcParams.update({
 })
 
 
-def french(value, digits):
-    return f"{value:.{digits}f}".replace(".", ",")
-
-
-OUTPUT.mkdir(parents=True, exist_ok=True)
-
 # Same data, models and trial as figures 12, 13 and 16 ----------------------
-epochs, labels, metadata = load_motor_imagery_epochs(
-    BNCI2014_001(), subjects=[SUBJECT_ID], filters=[FILTER_BAND], events=EVENTS)
-info = epochs.info.copy()
-channel_names = list(epochs.ch_names)
-covariances = compute_covariances(epochs.get_data())
-del epochs
-train_index, test_index = split_stratified(labels, test_size=TEST_SIZE, random_state=SPLIT_SEED)
-X_train, X_test = covariances[train_index], covariances[test_index]
-y_train, y_test = labels[train_index], labels[test_index]
-mdm = MDM(metric="riemann").fit(X_train, y_train)
-prediction = mdm.predict(X_test)
-correct = np.flatnonzero(prediction == y_test)
-chosen = []
-for class_name in mdm.classes_:
-    chosen.extend([index for index in correct if prediction[index] == class_name][:TRIALS_PER_CLASS])
-example = chosen[0]
+trials = load_reference_trials()
+info, channel_names, X_test = trials.info, trials.channel_names, trials.X_test
+mdm, prediction, example = trials.mdm, trials.prediction, trials.example
 
 
 def centre_of(class_name):
@@ -100,12 +66,12 @@ def ray_result(found, C, S):
     return {"distance": found["distance"], "X": tangent_ray(C, S, found["distance"]), "pattern": None}
 
 
-def rank_one_result(C, u, sign, distance, counterfactual):
+def rank_one_result(C, u, sign, distance):
     if not np.isfinite(distance):
         return None
     pattern = sqrtm(C) @ u
     pattern = pattern * np.sign(pattern[np.argmax(np.abs(pattern))])
-    return {"distance": distance, "X": counterfactual(C, u, sign, distance), "pattern": pattern,
+    return {"distance": distance, "X": rank_one_counterfactual(C, u, sign, distance), "pattern": pattern,
             "power_word": "monte" if sign > 0 else "baisse"}
 
 
@@ -124,26 +90,22 @@ mdm_methods["Gradient complet\n(rang 22)"] = ray_result(
 eigenvalue, u_reference, S_reference_one = dominant_rank_one(S_reference)
 found = search_target_on_ray(mdm, C, S_reference_one, target, budget, grid_size=GRID_SIZE, tolerance=TOLERANCE)
 mdm_methods["Océane tronquée\n(rang 1)"] = rank_one_result(
-    C, u_reference, float(np.sign(eigenvalue)), found["distance"] if found["success"] else np.inf, rank_one_counterfactual)
+    C, u_reference, float(np.sign(eigenvalue)), found["distance"] if found["success"] else np.inf)
 u_gradient, sign = gradient_axis(mdm, C, target)
 found = search_target_on_ray(mdm, C, sign * np.outer(u_gradient, u_gradient), target, budget,
                              grid_size=GRID_SIZE, tolerance=TOLERANCE)
 mdm_methods["Méthode 1\n(rang 1)"] = rank_one_result(
-    C, u_gradient, sign, found["distance"] if found["success"] else np.inf, rank_one_counterfactual)
+    C, u_gradient, sign, found["distance"] if found["success"] else np.inf)
 optimised = optimize_rank_one_direction(mdm, C, target, budget, initial_u=u_gradient, initial_sign=sign, **OPTIMISATION)
 mdm_methods["Méthode 2\n(rang 1)"] = rank_one_result(
-    C, optimised["u"], sign, optimised["distance"] if optimised["success"] else np.inf, rank_one_counterfactual)
+    C, optimised["u"], sign, optimised["distance"] if optimised["success"] else np.inf)
 mdm_case = {"C": C, "budget": budget, "methods": mdm_methods, "model": "MDM", "trial": example,
             "current": current, "target": target}
 
 # SPDNet --------------------------------------------------------------------
-encoder = LabelEncoder().fit(y_train)
-spdnet = build_spdnet(input_dim=X_train.shape[1], n_outputs=2, seed=SPDNET_SEED)
-spdnet, _, seconds = train_spdnet(spdnet, X_train, encoder.transform(y_train), seed=SPDNET_SEED, device="cpu")
-network = freeze_spdnet_float64(spdnet)
-network_prediction = spdnet_logits(network, X_test).argmax(axis=1)
-network_correct = np.flatnonzero(network_prediction == encoder.transform(y_test))
-network_example = example if example in network_correct else int(network_correct[0])
+reference = train_reference_spdnet(trials)
+encoder, network = reference.encoder, reference.network
+network_prediction, network_example = reference.prediction, reference.example
 C = X_test[network_example]
 network_target = 1 - int(network_prediction[network_example])
 target_name = encoder.classes_[network_target]
@@ -161,11 +123,11 @@ u_gradient, sign = spdnet_gradient_axis(network, C, network_target)
 found = search_target_on_ray_spdnet(network, C, sign * np.outer(u_gradient, u_gradient), network_target, budget,
                                     grid_size=GRID_SIZE, tolerance=TOLERANCE)
 spdnet_methods["Méthode 1\n(rang 1)"] = rank_one_result(
-    C, u_gradient, sign, found["distance"] if found["success"] else np.inf, spdnet_rank_one_counterfactual)
+    C, u_gradient, sign, found["distance"] if found["success"] else np.inf)
 optimised = optimize_spdnet_rank_one_direction(network, C, network_target, budget, initial_u=u_gradient,
                                                initial_sign=sign, **OPTIMISATION)
 spdnet_methods["Méthode 2\n(rang 1)"] = rank_one_result(
-    C, optimised["u"], sign, optimised["distance"] if optimised["success"] else np.inf, spdnet_rank_one_counterfactual)
+    C, optimised["u"], sign, optimised["distance"] if optimised["success"] else np.inf)
 spdnet_case = {"C": C, "budget": budget, "methods": spdnet_methods, "model": "SPDNet", "trial": network_example,
                "current": encoder.classes_[network_prediction[network_example]], "target": target_name}
 
@@ -231,10 +193,7 @@ def make_figure(case, file_name, note):
         f"({CLASS_NAMES[case['current']]} → {CLASS_NAMES[case['target']]})",
         fontsize=12, fontweight="bold", color=TEXT_PRIMARY, y=0.995)
     figure.text(0.01, 0.005, note, fontsize=7.5, color=TEXT_SECONDARY, ha="left", va="bottom")
-    path = OUTPUT / file_name
-    figure.savefig(path, bbox_inches="tight", facecolor="white")
-    plt.close(figure)
-    print(path)
+    save(figure, OUTPUT / file_name)
 
 
 REFERENCE_PATTERN_NAME = "Méthode 1\n(rang 1)"

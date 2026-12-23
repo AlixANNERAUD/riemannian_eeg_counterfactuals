@@ -37,12 +37,8 @@ from utilities.rank_two_optimization import (
     check_stiefel_point,
     implicit_gradient,
 )
+from utilities.spdnet_counterfactuals import _torch
 from utilities.spdnet_rank_one_optimization import batched_first_flip_on_ray
-
-
-def _torch():
-    import torch
-    return torch
 
 
 class SpdnetRankTwoProblem:

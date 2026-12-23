@@ -408,14 +408,14 @@ def merge_axis_optimisation(trials: pd.DataFrame) -> dict[str, pd.DataFrame]:
 # Job 8: MDM minimum margin
 # ---------------------------------------------------------------------------
 
-MINIMUM_MARGIN_KEYS = ["subject", "split_seed", "subject_trial_index"]
+TRIAL_KEYS = ["subject", "split_seed", "subject_trial_index"]
 
 
 def add_zero_margin_distance(trials: pd.DataFrame) -> pd.DataFrame:
     """Add ``gradient_distance_at_zero``: the gradient-axis distance of the same trial for kappa = 0."""
-    zero = trials.loc[trials["minimum_margin"] == 0, MINIMUM_MARGIN_KEYS + ["gradient_distance"]]
+    zero = trials.loc[trials["minimum_margin"] == 0, TRIAL_KEYS + ["gradient_distance"]]
     zero = zero.rename(columns={"gradient_distance": "gradient_distance_at_zero"})
-    return trials.merge(zero, on=MINIMUM_MARGIN_KEYS, how="left")
+    return trials.merge(zero, on=TRIAL_KEYS, how="left")
 
 
 def summarise_minimum_margin(trials: pd.DataFrame) -> list[dict]:
@@ -586,7 +586,7 @@ def merge_within(rows: pd.DataFrame, procrustes: pd.DataFrame | None) -> dict[st
 # Job 11: MDM minimum margin with larger budgets
 # ---------------------------------------------------------------------------
 
-BUDGET_KEYS = ["subject", "split_seed", "subject_trial_index", "minimum_margin"]
+BUDGET_KEYS = [*TRIAL_KEYS, "minimum_margin"]
 
 
 def add_one_budget_distance(trials: pd.DataFrame) -> pd.DataFrame:
@@ -818,7 +818,6 @@ def merge_spdnet_axes(trials: pd.DataFrame) -> dict[str, pd.DataFrame]:
 
 LIMIT_AXES = ("gradient", "optimised")
 LIMIT_MARGINS = (0.1, 0.25, 0.5)
-LIMIT_KEYS = ["subject", "split_seed", "subject_trial_index"]
 
 
 def summarise_margin_limit(trials: pd.DataFrame) -> list[dict]:
@@ -873,8 +872,8 @@ def margin_limit_agreement(trials: pd.DataFrame, budget: pd.DataFrame) -> pd.Dat
     """
     rows = []
     for (kappa, multiplier), group in budget.groupby(["minimum_margin", "budget_multiplier"]):
-        joined = group[LIMIT_KEYS + ["gradient_distance", "budget"]].merge(
-            trials, on=LIMIT_KEYS, suffixes=("_measured", ""))
+        joined = group[TRIAL_KEYS + ["gradient_distance", "budget"]].merge(
+            trials, on=TRIAL_KEYS, suffixes=("_measured", ""))
         crossing = joined[f"gradient_crossing_{kappa:g}"].astype(float)
         measured = joined["gradient_distance"].astype(float)
         predicted = crossing <= multiplier * joined["budget"] * (1 + 1e-12)
@@ -906,7 +905,7 @@ def compare_limit_with_job_eight(trials: pd.DataFrame, minimum_margin: pd.DataFr
     if minimum_margin is None:
         return {}
     zero = minimum_margin[minimum_margin["minimum_margin"] == 0]
-    joined = trials.merge(zero[LIMIT_KEYS + ["gradient_distance", "optimised_distance"]], on=LIMIT_KEYS)
+    joined = trials.merge(zero[TRIAL_KEYS + ["gradient_distance", "optimised_distance"]], on=TRIAL_KEYS)
     check = {"paired_trials": len(joined), "trials": len(trials)}
     for axis in LIMIT_AXES:
         first, second = joined[f"{axis}_flip_distance"].astype(float), joined[f"{axis}_distance"].astype(float)

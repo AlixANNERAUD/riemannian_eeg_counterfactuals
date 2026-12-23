@@ -48,10 +48,9 @@ class SpdnetRankOneOptimizationTests(unittest.TestCase):
             raise unittest.SkipTest('no synthetic trial flips inside the budget')
 
     def test_batched_margin_matches_the_network(self):
+        from utilities.rank_one_optimization import rank_one_counterfactual
         from utilities.spdnet_counterfactuals import spdnet_margin
-        from utilities.spdnet_rank_one_optimization import (
-            SpdnetRankOneProblem, spdnet_rank_one_counterfactual,
-        )
+        from utilities.spdnet_rank_one_optimization import SpdnetRankOneProblem
         rng = np.random.default_rng(1)
         for C, target in self.cases[:2]:
             problem = SpdnetRankOneProblem(self.model, C, target)
@@ -61,7 +60,8 @@ class SpdnetRankOneOptimizationTests(unittest.TestCase):
                 distances = [0.0, 0.3, 1.1]
                 batched = problem.margins(u, sign, distances)
                 for distance, value in zip(distances, batched):
-                    expected = spdnet_margin(self.model, spdnet_rank_one_counterfactual(C, u, sign, distance), target)
+                    matrix = rank_one_counterfactual(C, u, sign, distance)
+                    expected = spdnet_margin(self.model, matrix, target)
                     self.assertAlmostEqual(value, expected, places=8)
 
     def test_margin_derivatives_match_finite_differences(self):
@@ -139,17 +139,16 @@ class SpdnetRankOneOptimizationTests(unittest.TestCase):
         self.assertGreater(checked, 0)
 
     def test_optimisation_is_never_worse_and_gives_a_valid_counterfactual(self):
+        from utilities.rank_one_optimization import rank_one_counterfactual
         from utilities.spdnet_counterfactuals import spdnet_margin
-        from utilities.spdnet_rank_one_optimization import (
-            optimize_spdnet_rank_one_direction, spdnet_rank_one_counterfactual,
-        )
+        from utilities.spdnet_rank_one_optimization import optimize_spdnet_rank_one_direction
         for C, target in self.cases:
             result = optimize_spdnet_rank_one_direction(self.model, C, target, self.BUDGET, max_iterations=10)
             self.assertTrue(result['success'])
             self.assertLessEqual(result['distance'], result['initial_distance'])
             self.assertTrue(np.all(np.diff(result['history']) <= 0))
             self.assertAlmostEqual(float(np.linalg.norm(result['u'])), 1.0, places=12)
-            matrix = spdnet_rank_one_counterfactual(C, result['u'], result['sign'], result['distance'])
+            matrix = rank_one_counterfactual(C, result['u'], result['sign'], result['distance'])
             self.assertTrue(is_positive_definite(matrix))
             self.assertGreater(spdnet_margin(self.model, matrix, target), 0)
             self.assertEqual(np.linalg.matrix_rank(matrix - C, tol=1e-9 * np.linalg.norm(C, 2)), 1)

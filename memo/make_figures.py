@@ -50,7 +50,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+from scripts.sweeps.electrode_map_figures import montage_info
 from scripts.sweeps.rank_two_optimisation_figure import ratios
+from scripts.sweeps.replication_figures import pooled_map
 from utilities.reporting import quantile
 
 # Parameters -------------------------------------------------------------------------------------------
@@ -350,27 +352,6 @@ def margin_ceiling_figure(directory: Path, path: Path) -> None:
     save(figure, path)
 
 
-def montage_info(names):
-    import mne
-
-    mne.set_log_level("WARNING")
-    info = mne.create_info(list(names), sfreq=250.0, ch_types="eeg")
-    info.set_montage("colin27_1005")
-    return info
-
-
-def pooled_map(electrodes: pd.DataFrame, column: str):
-    """Electrode names and mean energy, in units of the energy of a uniform distribution."""
-    selected = (electrodes["scope"] == "all") & (electrodes["target_name"] == "all")
-    selected = selected & (electrodes["direction"] == "gradient_rank1")
-    rows = electrodes[selected]
-    names = list(rows["electrode"])
-    energies = rows[column].to_numpy(dtype=float)
-    uniform_energy = 1 / len(names)
-    values = energies / uniform_energy
-    return names, values
-
-
 def reference_trial_figure(tables: Path, path: Path) -> None:
     """Full-rank change of the covariance, then the pattern and the filter of each component.
 
@@ -458,12 +439,15 @@ def scalp_maps_figure(directory: Path, path: Path) -> None:
     column_count = len(panels)
     figure, axes = plt.subplots(row_count, column_count, figsize=(PAGE_WIDTH, 3.6), squeeze=False,
                                 gridspec_kw={"wspace": 0.05, "hspace": 0.08})
+    # The maps are in units of the energy of a uniform distribution.
     panel_maps = []
     bound = 0.0
     for _, _, electrodes in panels:
         maps = []
         for name, _ in MAP_COLUMNS:
-            names, values = pooled_map(electrodes, name)
+            names, energies, _ = pooled_map(electrodes, name)
+            uniform_energy = 1 / len(names)
+            values = energies / uniform_energy
             maps.append((names, values))
             maximum = float(np.max(values))
             bound = max(bound, maximum)

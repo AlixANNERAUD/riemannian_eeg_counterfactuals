@@ -23,17 +23,19 @@ Three PNG files with French titles:
 
 from __future__ import annotations
 
-import argparse
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 from scripts.sweeps import datasets
-from scripts.sweeps.electrode_map_figures import TEXT_PRIMARY, TEXT_SECONDARY, montage_info, set_style
+from scripts.sweeps.electrode_map_figures import montage_info
+from scripts.sweeps.figure_tools import (
+    MODEL_COLOURS, MODEL_NAMES, TEXT_PRIMARY, TEXT_SECONDARY, mean_marker, save, start_batch_figures,
+    write_figure,
+)
 
 DATASET_ORDER = ("BNCI2014_001", "Lee2019_MI", "Cho2017")
-MODEL_NAMES = {"mdm": "MDM", "spdnet": "SPDNet"}
 SOURCE_NAMES = {"pattern": "Motif ṽ", "filter": "Filtre w̃", "random": "Axe au hasard"}
 SOURCE_COLOURS = {"pattern": "#c0392b", "filter": "#2c6fbb", "random": "#8c8c8c"}
 MAP_COLUMNS = {"pattern_energy_mean": "Motif ṽ (méthode 1)", "filter_energy_mean": "Filtre w̃ (méthode 1)",
@@ -46,8 +48,6 @@ JITTER = 0.08
 
 def subject_strip(axis, values: dict, uniform: float, title: str) -> None:
     """Points per subject for each source, lines between the sources of a subject, mean and 95 % interval."""
-    from scipy import stats
-
     sources = list(values)
     rng = np.random.default_rng(0)
     first = values[sources[0]]
@@ -61,13 +61,7 @@ def subject_strip(axis, values: dict, uniform: float, title: str) -> None:
         x = position + offsets
         axis.scatter(x, series, s=POINT_SIZE, color=SOURCE_COLOURS[source], alpha=0.75, zorder=2,
                      edgecolors="none")
-        count = len(series)
-        mean = float(series.mean())
-        error = float(series.std() / np.sqrt(count))
-        factor = float(stats.t.ppf(0.975, count - 1))
-        margin = factor * error
-        axis.errorbar(position + 0.28, mean, yerr=margin, fmt="o", color=TEXT_PRIMARY, markersize=4,
-                      capsize=3, zorder=3)
+        mean_marker(axis, position + 0.28, series, zorder=3)
     axis.axhline(uniform, color=TEXT_SECONDARY, linestyle="--", linewidth=0.8)
     axis.set_xticks(positions)
     labels = [SOURCE_NAMES[source] for source in sources]
@@ -100,18 +94,12 @@ def motor_energy_figure(subjects: pd.DataFrame, path: Path) -> None:
             title = f"{model_name}, {dataset}\n({count} sujets, {electrodes} électrodes)"
             subject_strip(axes[row, column], values, uniform, title)
         axes[row, 0].set_ylabel("Part de l'énergie sur C3, C4\net leurs 8 voisines")
-    figure.suptitle("Méthode 1 (axe le plus fort du gradient) : énergie sur les aires motrices, par sujet",
-                    fontsize=11, fontweight="bold", color=TEXT_PRIMARY)
-    figure.text(0.01, -0.01,
-                "Un point par sujet : moyenne de xᵢ² sur ses contrefactuels de rang 1 qui basculent dans le "
-                "budget (vecteurs x de norme 1), part sur FC3, C1, C3, C5, CP3, FC4, C2, C4, C6, CP4.\n"
-                "Trait gris : même sujet. Point noir : moyenne des sujets et intervalle à 95 % "
-                "(loi de Student). Tirets : part d'une énergie répartie également sur les électrodes.",
-                fontsize=7, color=TEXT_SECONDARY, ha="left", va="top")
-    figure.tight_layout()
-    figure.savefig(path, bbox_inches="tight", facecolor="white")
-    plt.close(figure)
-    print(path)
+    note = ("Un point par sujet : moyenne de xᵢ² sur ses contrefactuels de rang 1 qui basculent dans le "
+            "budget (vecteurs x de norme 1), part sur FC3, C1, C3, C5, CP3, FC4, C2, C4, C6, CP4.\n"
+            "Trait gris : même sujet. Point noir : moyenne des sujets et intervalle à 95 % "
+            "(loi de Student). Tirets : part d'une énergie répartie également sur les électrodes.")
+    title = "Méthode 1 (axe le plus fort du gradient) : énergie sur les aires motrices, par sujet"
+    save(figure, path, title, note)
 
 
 def pooled_map(electrodes: pd.DataFrame, column: str) -> tuple[list, np.ndarray, int]:
@@ -169,8 +157,7 @@ def scalp_maps_figure(results_directory: Path, path: Path) -> None:
                 "ramenés à une norme de 1 ; u : axe le plus fort du gradient de la marge.\n"
                 "Une échelle par ligne. Électrodes nommées : C3 et C4.",
                 fontsize=7, color=TEXT_SECONDARY, ha="left", va="top")
-    figure.savefig(path, bbox_inches="tight", facecolor="white")
-    plt.close(figure)
+    write_figure(figure, path)
     print(path)
 
 
@@ -182,7 +169,6 @@ def rank_one_figure(rank_one: pd.DataFrame, path: Path) -> None:
               ("rank_one_to_gradient_median", "Distance de l'axe / distance\ndu gradient complet (médiane)"))
     figure, axes = plt.subplots(1, len(panels), figsize=(11, 3.8))
     rng = np.random.default_rng(0)
-    colours = {"mdm": "#2c6fbb", "spdnet": "#c0392b"}
     for axis, (column, label) in zip(axes, panels):
         ticks = []
         tick_labels = []
@@ -194,8 +180,8 @@ def rank_one_figure(rank_one: pd.DataFrame, path: Path) -> None:
                 values = selected[column].to_numpy(dtype=float)
                 x = position + shift + rng.uniform(-0.06, 0.06, len(values))
                 name = MODEL_NAMES[model]
-                axis.scatter(x, values, s=POINT_SIZE, color=colours[model], alpha=0.75, edgecolors="none",
-                             label=name if position == 0 else None)
+                axis.scatter(x, values, s=POINT_SIZE, color=MODEL_COLOURS[model], alpha=0.75,
+                             edgecolors="none", label=name if position == 0 else None)
                 median = float(np.median(values))
                 axis.hlines(median, position + shift - 0.12, position + shift + 0.12, color=TEXT_PRIMARY,
                             linewidth=1.5)
@@ -210,25 +196,14 @@ def rank_one_figure(rank_one: pd.DataFrame, path: Path) -> None:
         axis.grid(axis="y", color="#eeeeee", linewidth=0.6)
         axis.set_axisbelow(True)
     axes[0].legend(frameon=False, fontsize=8, loc="lower left")
-    figure.suptitle("Contrefactuel de rang 1 le long de l'axe le plus fort du gradient, par sujet",
-                    fontsize=11, fontweight="bold", color=TEXT_PRIMARY)
-    figure.text(0.01, -0.02,
-                "Un point par sujet. Trait noir : médiane des sujets. Budget : distance AIRM au centre MDM "
-                "de la classe opposée. Panneau de droite : essais où les deux directions basculent.",
-                fontsize=7, color=TEXT_SECONDARY, ha="left", va="top")
-    figure.tight_layout()
-    figure.savefig(path, bbox_inches="tight", facecolor="white")
-    plt.close(figure)
-    print(path)
+    note = ("Un point par sujet. Trait noir : médiane des sujets. Budget : distance AIRM au centre MDM "
+            "de la classe opposée. Panneau de droite : essais où les deux directions basculent.")
+    save(figure, path, "Contrefactuel de rang 1 le long de l'axe le plus fort du gradient, par sujet", note,
+         note_height=-0.02)
 
 
 def main(arguments=None) -> None:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--results-directory", type=Path, default=Path("results/sweeps"))
-    parser.add_argument("--output-directory", type=Path, default=Path("figures"))
-    options = parser.parse_args(arguments)
-    options.output_directory.mkdir(parents=True, exist_ok=True)
-    set_style()
+    options = start_batch_figures(__doc__, arguments)
     subjects = pd.read_csv(options.results_directory / "replication_electrode_maps_subjects.csv")
     rank_one = pd.read_csv(options.results_directory / "replication_rank_one_subjects.csv")
     number = FIRST_NUMBER

@@ -7,7 +7,6 @@ plane of the descent and in random planes. Panel B: r* along each eigen axis of
 the gradient. Panel C: r* after each accepted step of the descent.
 """
 
-import sys
 import warnings
 
 import matplotlib
@@ -17,28 +16,20 @@ import matplotlib.pyplot as plt
 import mne
 import numpy as np
 from matplotlib.ticker import FuncFormatter, MaxNLocator
-from moabb.datasets import BNCI2014_001
-from pyriemann.classification import MDM
-from command_line import REPOSITORY, parse_output_directory
+from figure_tools import (
+    CLASS_NAMES, REPORT_STYLE, TEXT_PRIMARY, TEXT_SECONDARY, french, load_reference_trials,
+    parse_output_directory, save,
+)
 
 OUTPUT = parse_output_directory(__doc__)
-sys.path.insert(0, str(REPOSITORY))
 warnings.filterwarnings("ignore")
 mne.set_log_level("WARNING")
 
 from utilities.counterfactuals import mdm_margin_gradient, whitened_log
-from utilities.covariances import compute_covariances
-from utilities.preprocessing import load_motor_imagery_epochs, split_stratified
 from utilities.rank_one_optimization import (
     gradient_axis, optimize_rank_one_direction, prepare_rank_one_problem, rank_one_flip_distance,
 )
 
-SUBJECT_ID = 1
-FILTER_BAND = (7, 35)
-EVENTS = {"left_hand": 1, "right_hand": 2}
-TEST_SIZE = 0.2
-SPLIT_SEED = 0
-TRIALS_PER_CLASS = 2
 GRID_SIZE = 65
 TOLERANCE = 1e-9
 MAX_ITERATIONS = 100
@@ -49,26 +40,12 @@ MAXIMUM_ANGLE = 60
 RANDOM_PLANES = 4
 RANDOM_SEED = 0
 
-TEXT_PRIMARY = "#191919"
-TEXT_SECONDARY = "#666666"
-GRID = "#e6e6e6"
 OPTIMISED = "#257de0"
 GRADIENT = "#00b894"
 RANDOM = "#b0b0b0"
 FAILURE = "#ec4647"
-CLASS_NAMES = {"left_hand": "main gauche", "right_hand": "main droite"}
 
-plt.rcParams.update({
-    "savefig.dpi": 200, "font.size": 10, "axes.edgecolor": TEXT_SECONDARY, "axes.labelcolor": TEXT_PRIMARY,
-    "axes.titlesize": 11, "axes.titleweight": "bold", "axes.titlecolor": TEXT_PRIMARY,
-    "axes.spines.top": False, "axes.spines.right": False, "axes.grid": True, "grid.color": GRID,
-    "axes.axisbelow": True, "xtick.color": TEXT_SECONDARY, "ytick.color": TEXT_SECONDARY,
-    "legend.frameon": False, "figure.facecolor": "white",
-})
-
-
-def french(value, digits):
-    return f"{value:.{digits}f}".replace(".", ",")
+plt.rcParams.update(REPORT_STYLE)
 
 
 def unit(vector):
@@ -79,24 +56,9 @@ def orthogonal_unit(vector, axis):
     return unit(vector - (axis @ vector) * axis)
 
 
-OUTPUT.mkdir(parents=True, exist_ok=True)
-
 # Same data, model and trial as figure 12 -----------------------------------
-epochs, labels, metadata = load_motor_imagery_epochs(
-    BNCI2014_001(), subjects=[SUBJECT_ID], filters=[FILTER_BAND], events=EVENTS)
-covariances = compute_covariances(epochs.get_data())
-del epochs
-train_index, test_index = split_stratified(labels, test_size=TEST_SIZE, random_state=SPLIT_SEED)
-X_train, X_test = covariances[train_index], covariances[test_index]
-y_train, y_test = labels[train_index], labels[test_index]
-mdm = MDM(metric="riemann").fit(X_train, y_train)
-prediction = mdm.predict(X_test)
-correct = np.flatnonzero(prediction == y_test)
-
-chosen = []
-for class_name in mdm.classes_:
-    chosen.extend([index for index in correct if prediction[index] == class_name][:TRIALS_PER_CLASS])
-example = chosen[0]
+trials = load_reference_trials()
+X_test, mdm, prediction, example = trials.X_test, trials.mdm, trials.prediction, trials.example
 C = X_test[example]
 current = prediction[example]
 target = [name for name in mdm.classes_ if name != current][0]
@@ -210,6 +172,4 @@ figure.text(
     "Courbe interrompue : pas de bascule dans le budget. B : s = signe(λ_k) pour chaque axe. "
     "C : r* après chaque pas accepté (recherche d'Armijo).",
     fontsize=8, color=TEXT_SECONDARY, ha="left", va="top")
-path = OUTPUT / "16-methode-2-axe-optimise.png"
-figure.savefig(path, bbox_inches="tight", facecolor="white")
-print(path)
+save(figure, OUTPUT / "16-methode-2-axe-optimise.png")

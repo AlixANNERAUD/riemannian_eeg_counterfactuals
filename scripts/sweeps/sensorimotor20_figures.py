@@ -29,17 +29,17 @@ the electrodes) and its 95 % interval from
 
 from __future__ import annotations
 
-import argparse
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from scripts.sweeps.electrode_map_figures import TEXT_PRIMARY, TEXT_SECONDARY, french, set_style
+from scripts.sweeps.figure_tools import (
+    MODEL_COLOURS, MODEL_NAMES, TEXT_PRIMARY, TEXT_SECONDARY, holm_text, interval_text, mean_marker, save,
+    start_batch_figures,
+)
 
 FIRST_NUMBER = 33
-MODEL_NAMES = {"mdm": "MDM", "spdnet": "SPDNet"}
-MODEL_COLOURS = {"mdm": "#2c6fbb", "spdnet": "#c0392b"}
 POINT_SIZE = 12
 # Dataset with all the electrodes, subset of 20 electrodes, number of electrodes of the dataset.
 MONTAGES = {"Lee2019_MI": ("Lee2019_MI-sensorimotor20", 62), "Cho2017": ("Cho2017-sensorimotor20", 64)}
@@ -67,17 +67,9 @@ def comparison_text(comparisons: pd.DataFrame, dataset: str, measure: str, facto
     if selected.empty:
         return ""
     row = selected.iloc[0]
-    scaled_difference = factor * row["difference"]
-    scaled_lower = factor * row["lower_95"]
-    scaled_upper = factor * row["upper_95"]
-    difference = french(scaled_difference, digits)
-    lower = french(scaled_lower, digits)
-    upper = french(scaled_upper, digits)
-    holm_value = row["p_value_holm"]
-    holm = "= " + french(holm_value, 3)
-    if holm_value < 0.001:
-        holm = "< 0,001"
-    return f"20 − toutes : {difference}{unit} [{lower} ; {upper}]\np Holm {holm}"
+    interval = interval_text(row, factor, digits, unit)
+    holm = holm_text(row["p_value_holm"])
+    return f"20 − toutes : {interval}\np Holm {holm}"
 
 
 def paired_scatter(axis, first: pd.Series, second: pd.Series, colour: str, text: str) -> None:
@@ -100,17 +92,6 @@ def paired_scatter(axis, first: pd.Series, second: pd.Series, colour: str, text:
     axis.text(0.03, 0.97, text, transform=axis.transAxes, fontsize=7, va="top", ha="left", color=TEXT_PRIMARY)
     axis.grid(color="#eeeeee", linewidth=0.6)
     axis.set_axisbelow(True)
-
-
-def save(figure, path: Path, title: str, note: str) -> None:
-    import matplotlib.pyplot as plt
-
-    figure.suptitle(title, fontsize=11, fontweight="bold", color=TEXT_PRIMARY)
-    figure.text(0.01, -0.01, note, fontsize=7, color=TEXT_SECONDARY, ha="left", va="top")
-    figure.tight_layout()
-    figure.savefig(path, bbox_inches="tight", facecolor="white")
-    plt.close(figure)
-    print(path)
 
 
 def accuracy_figure(results_directory: Path, comparisons: pd.DataFrame, path: Path) -> None:
@@ -202,7 +183,6 @@ def rank_one_figure(rank_one: pd.DataFrame, comparisons: pd.DataFrame, path: Pat
 
 def pattern_filter_figure(subjects: pd.DataFrame, path: Path) -> None:
     import matplotlib.pyplot as plt
-    from scipy import stats
 
     labels = []
     for dataset, (subset, electrodes) in MONTAGES.items():
@@ -223,13 +203,7 @@ def pattern_filter_figure(subjects: pd.DataFrame, path: Path) -> None:
                 x = position + rng.uniform(-0.12, 0.12, len(difference))
                 axis.scatter(x, difference, s=POINT_SIZE, color=MODEL_COLOURS[model], alpha=0.6,
                              edgecolors="none")
-                count = len(difference)
-                mean = float(difference.mean())
-                error = float(difference.std() / np.sqrt(count))
-                factor = float(stats.t.ppf(0.975, count - 1))
-                margin = factor * error
-                axis.errorbar(position + 0.25, mean, yerr=margin, fmt="o", color=TEXT_PRIMARY, markersize=4,
-                              capsize=3)
+                mean_marker(axis, position + 0.25, difference)
             axis.axhline(0, color=TEXT_SECONDARY, linestyle="--", linewidth=0.8)
             axis.set_xticks(range(len(labels)))
             axis.set_xticklabels([text for _, text in labels], fontsize=7.5)
@@ -244,12 +218,7 @@ def pattern_filter_figure(subjects: pd.DataFrame, path: Path) -> None:
 
 
 def main(arguments=None) -> None:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--results-directory", type=Path, default=Path("results/sweeps"))
-    parser.add_argument("--output-directory", type=Path, default=Path("figures"))
-    options = parser.parse_args(arguments)
-    options.output_directory.mkdir(parents=True, exist_ok=True)
-    set_style()
+    options = start_batch_figures(__doc__, arguments)
     directory = options.results_directory
     comparisons = pd.read_csv(directory / "sensorimotor20_montage_comparisons.csv")
     rank_one = pd.read_csv(directory / "sensorimotor20_rank_one_subjects.csv")
