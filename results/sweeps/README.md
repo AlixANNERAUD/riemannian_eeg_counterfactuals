@@ -1981,7 +1981,7 @@ BNCI2014_001 is the main data set. Lee2019_MI and Cho2017 are replications of qu
 
 `C` is the covariance of a correctly classified test trial of class c, and `t` is the other class. `G` is the whitened margin gradient at `C`, with eigenpairs (λ_j, u_j) sorted by |λ|. `M_t` is the MDM mean of class t. δ is the AIRM distance. A ray is `X(r) = C^1/2 exp(r S) C^1/2` with `||S||_F = 1`. The MDM and the SPDNet use the splits, network seeds and trials of the electrode map jobs.
 
-Directions: `gradient_rank1` (the strongest component of `G`), `gradient_rank3` (the 3 strongest), `gradient` (`G`), `reference` (the geodesic to `M_t`) and the control `random_rank1`. The control is the random unit axis u of `electrode_map_rows.random_axis`, with the sign s of `s u^T G u > 0`. It does no search: it moves by the distance of `gradient_rank1` of the same trial and stop, and it fails when `gradient_rank1` fails.
+Directions: `gradient_rank1` (the strongest component of `G`), `gradient_rank3` (the 3 strongest), `gradient` (`G`), `reference` (the geodesic to `M_t`) and the control `random_rank1`. The control is a random unit axis u with the sign s of `s u^T G u > 0`. The axis has one draw per subject and trial (`control_axis`), so the subjects do not share the errors of the control. The earlier jobs use the same axes for all the subjects. It does no search: it moves by the distance of `gradient_rank1` of the same trial and stop, and it fails when `gradient_rank1` fails.
 
 Stops: `boundary` is the first margin above 0, within 1 δ(C, M_t). `typical` is the first margin above κ_typical, within 3 δ(C, M_t). For one model, split and target class, κ_typical is the median margin toward t of the test trials of class t that the model classifies correctly. A counterfactual on the boundary is at equal distance from the two classes, and a typical real trial is not there. A rank-one ray of the MDM has a finite margin limit, so it can fail to reach κ_typical (`success` is False). Each comparison gives the failure rate (`failure_rate`, mean over the subjects).
 
@@ -1991,7 +1991,7 @@ The unit is the subject. A value of a subject pools its counterfactuals over the
 
 **Question 1.** d5(Z) is the mean AIRM distance from Z to its 5 nearest training trials of class t. The reference values are d5 of all the test trials of class t. The percentile of Z is the share of the reference values that are at most d5(Z). `target_neighbour_share` is the share of class t among the 10 nearest training trials of both classes. The criteria apply to `gradient_rank1` and `gradient_rank3`, at both stops.
 
-- **Inside the data.** Value of a subject: the share of its counterfactuals with a percentile of at most 0.95 (expected for real trials: 0.95). `inside` if the lower bound of the interval is at least 0.85, `outside` if the upper bound is below 0.85, else `inconclusive`.
+- **Inside the data.** Value of a subject: the share of its counterfactuals with a percentile of at most 0.95. The expected share of real trials is slightly lower with few reference trials: 27/29 = 0.93 for 29 trials. `inside` if the lower bound of the interval is at least 0.85, `outside` if the upper bound is below 0.85, else `inconclusive`.
 - **Like the target class.** Value of a subject: the mean of `target_neighbour_share` of the counterfactual minus the mean `target_neighbour_share` of the real test trials of class t of the same split. `like_target` if the lower bound is above -0.10, `not_like_target` if the upper bound is below -0.10, else `inconclusive`.
 
 `gradient`, `reference`, `random_rank1`, the original trial `C` and the real trials are descriptive.
@@ -2014,7 +2014,7 @@ The unit is the subject. A value of a subject pools its counterfactuals over the
 
 ### Confounds and limits
 
-- Question 1: the percentile of a real test trial is inside its own reference, so the share of the real trials is near 0.95 by construction. A counterfactual starts at a real trial, so a short move stays inside the data: read it with the `original` rows. One split has few reference trials (about 29 per class on BNCI2014_001).
+- Question 1: the percentile of a real test trial is inside its own reference, so the share of the real trials is fixed by construction (0.93 for 29 trials). A counterfactual starts at a real trial, so a short move stays inside the data: read it with the `original` rows. One split has few reference trials (about 29 per class on BNCI2014_001).
 - Question 2: the control has the sign of the gradient, so it is not a neutral direction. It moves by the distance of `gradient_rank1`, also in the comparison with `gradient_rank3`. The comparison uses the trials where both searches succeed, which is a selection at the `typical` stop.
 - Question 3: the motor imagery also changes between the two windows. So a positive difference supports the explanation by the cue and does not prove it. The band-pass filter has zero phase and runs before the cut, so samples near 2 s mix the two windows. The two windows have different models and different correctly classified trials.
 - Question 4: one electrode among 22 to 64 changes few predictions, and neighbouring electrodes are redundant. So `accuracy_importance` can be mostly noise, and its step is one test trial.

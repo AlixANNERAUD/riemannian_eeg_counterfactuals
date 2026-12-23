@@ -167,10 +167,19 @@ class TaskRowTests(unittest.TestCase):
         self.assertEqual(list(rank_one["success"]), list(control["success"]))
         np.testing.assert_array_equal(rank_one["distance"].to_numpy(), control["distance"].to_numpy())
 
+    def test_the_control_axis_changes_with_the_subject_and_the_trial(self):
+        axis = rows_module.control_axis(1, 7, 4)
+        np.testing.assert_array_equal(axis, rows_module.control_axis(1, 7, 4))
+        self.assertAlmostEqual(float(np.linalg.norm(axis)), 1.0)
+        for subject, trial in ((2, 7), (1, 8), (7, 1)):
+            other = rows_module.control_axis(subject, trial, 4)
+            self.assertLess(abs(float(axis @ other)), 0.999)
+
     def test_the_control_increases_the_margin_to_first_order(self):
         C, centre = synthetic_data(n_channels=4)["covariances"][:2]
         gradient = np.diag([3.0, -2.0, 1.0, 0.5])
-        directions, axis = rows_module.trial_directions(C, gradient, centre, 7)
+        axis = rows_module.control_axis(1, 7, 4)
+        directions = rows_module.trial_directions(C, gradient, centre, axis)
         control = directions[rows_module.CONTROL]
         self.assertGreater(float(np.sum(control * gradient)), 0)
         np.testing.assert_allclose(np.abs(control), np.abs(np.outer(axis, axis)))

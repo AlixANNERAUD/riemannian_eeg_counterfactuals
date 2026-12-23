@@ -33,8 +33,9 @@ def compute(data, subject: int, split_seed: int, network_seed: int) -> list[dict
         margins, gradient, _ = margin_functions(model, network, classes.index(target))
         return margins, gradient
 
-    rows = task_rows(covariances[train_index], labels[train_index], X_test, task["y_test"], predictions,
-                     task["test_index"], centres, functions, channel_names(data, X_test.shape[1]))
+    rows = task_rows(subject, covariances[train_index], labels[train_index], X_test, task["y_test"],
+                     predictions, task["test_index"], centres, functions,
+                     channel_names(data, X_test.shape[1]))
     rows[-1].update(task["task_columns"])
     return rows
 

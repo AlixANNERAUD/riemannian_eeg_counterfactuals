@@ -7,9 +7,9 @@ coordinates of C, M_t is the MDM mean of class t, delta is the AIRM distance.
 Directions: ``gradient_rank1`` and ``gradient_rank3`` keep the 1 or 3
 components of G with the largest ``|lambda_j|``, ``gradient`` is G,
 ``reference`` is the geodesic to M_t, and the control ``random_rank1`` is the
-random unit axis u of `electrode_map_rows.random_axis` with the sign s of
-``s u^T G u > 0``. The control does no search: it moves by the distance of
-``gradient_rank1`` of the same trial and stop.
+random unit axis u of `control_axis` with the sign s of ``s u^T G u > 0``. The
+control does no search: it moves by the distance of ``gradient_rank1`` of the
+same trial and stop.
 
 Stops: ``boundary`` is the first margin above 0 within 1 delta(C, M_t),
 ``typical`` the first margin above kappa_typical within 3 delta(C, M_t).
@@ -116,25 +116,34 @@ def contrast_columns(C, X, target, lateral, names) -> dict:
     return columns
 
 
-def trial_directions(C, gradient, centre, trial_index: int) -> tuple[dict, np.ndarray]:
-    """Direction matrix S of each name of `DIRECTIONS`, and the random axis of the control."""
-    from scripts.sweeps.electrode_map_rows import random_axis
+def control_axis(subject: int, subject_trial_index: int, n_channels: int) -> np.ndarray:
+    """Random unit axis of the control, with one draw per subject and trial.
+
+    `electrode_map_rows.random_axis` depends on the trial number only, so all
+    the subjects share its axes. The errors of the control are then correlated
+    between the subjects, and the intervals over the subjects are too narrow.
+    """
+    rng = np.random.default_rng([common.RANDOM_DIRECTION_SEED, subject, subject_trial_index])
+    axis = rng.standard_normal(n_channels)
+    return axis / np.linalg.norm(axis)
+
+
+def trial_directions(C, gradient, centre, axis) -> dict:
+    """Direction matrix S of each name of `DIRECTIONS`; ``axis`` is the random axis of the control."""
     from utilities.counterfactuals import whitened_log
     from utilities.minimal_rank import magnitude_order, symmetric_components, truncated_direction
 
     values, vectors = symmetric_components(gradient)
     order = magnitude_order(values)
-    axis = random_axis(common.RANDOM_DIRECTION_SEED, trial_index, len(C))
     slope = axis @ gradient @ axis
     sign = 1.0 if slope >= 0 else -1.0
-    directions = {
+    return {
         "gradient_rank1": truncated_direction(values, vectors, order, 1),
         "gradient_rank3": truncated_direction(values, vectors, order, COMPONENTS),
         "gradient": gradient,
         "reference": whitened_log(C, centre),
         CONTROL: sign * np.outer(axis, axis),
     }
-    return directions, axis
 
 
 def search_directions(C, directions: dict, margins, budget: float, level: float):
@@ -180,8 +189,8 @@ def component_maps(C, gradient, axis) -> dict:
     return maps
 
 
-def task_rows(X_train, y_train, X_test, y_test, predictions, test_index, centres: dict, functions,
-              names: list[str]) -> list[dict]:
+def task_rows(subject: int, X_train, y_train, X_test, y_test, predictions, test_index, centres: dict,
+              functions, names: list[str]) -> list[dict]:
     """All the rows of one task. The labels are the class names.
 
     ``centres`` maps a class to its MDM mean. ``functions(target)`` returns the
@@ -214,7 +223,8 @@ def task_rows(X_train, y_train, X_test, y_test, predictions, test_index, centres
         try:
             budget = distance_to_centre(C, centres[target])
             gradient = gradient_function(C)
-            directions, axis = trial_directions(C, gradient, centres[target], int(index))
+            axis = control_axis(subject, int(test_index[index]), len(C))
+            directions = trial_directions(C, gradient, centres[target], axis)
             original_d5, original_share = neighbourhood(C, X_train, y_train, target)
             original = {"original_d5": original_d5,
                         "original_d5_percentile": percentile(original_d5, references[target]),

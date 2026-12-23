@@ -31,7 +31,7 @@ def compute(data, subject: int, split_seed: int) -> list[dict]:
         margins, gradient, _ = margin_functions(model, target)
         return margins, gradient
 
-    return task_rows(X_train, y_train, X_test, y_test, model.predict(X_test), test_index,
+    return task_rows(subject, X_train, y_train, X_test, y_test, model.predict(X_test), test_index,
                      centres_by_label(model), functions, names)
 
 
