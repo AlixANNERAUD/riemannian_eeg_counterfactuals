@@ -1,6 +1,7 @@
 """Synthetic checks of the electrode maps of batch 6 (no EEG data)."""
 
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
@@ -127,7 +128,9 @@ class MdmJobTests(unittest.TestCase):
             for split_seed in (0, 1):
                 for row in mdm_electrode_maps.compute(cls.data, subject=subject, split_seed=split_seed):
                     cls.rows.append({"subject": subject, "split_seed": split_seed, **row})
-                for row in mdm_directions.compute(cls.data, subject=subject, split_seed=split_seed):
+                with patch.object(mdm_directions.common, "RANDOM_DIRECTIONS", 1):
+                    rows = mdm_directions.compute(cls.data, subject=subject, split_seed=split_seed)
+                for row in rows:
                     cls.earlier.append({"subject": subject, "split_seed": split_seed, **row})
         cls.trials = pd.DataFrame(cls.rows)
 
@@ -164,8 +167,6 @@ class MdmJobTests(unittest.TestCase):
 @unittest.skipUnless(HAS_TORCH, "PyTorch is not installed")
 class SpdnetJobTests(unittest.TestCase):
     def test_flip_distances_are_those_of_job_three(self):
-        from unittest.mock import patch
-
         from scripts.sweeps import common, spdnet_directions, spdnet_electrode_maps
         data = shifted_subjects(subjects=(1,), trials_per_session=20)
         with patch.object(common, "EPOCHS", 2), patch.object(common, "RANDOM_DIRECTIONS", 1):
