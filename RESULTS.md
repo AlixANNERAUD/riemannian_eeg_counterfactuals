@@ -928,6 +928,7 @@ Contrôle : sur les mêmes sujets, l'écart S redonne les valeurs de 8.23 (MDM :
 Le détail et l'ordre de priorité sont dans l'issue [#1](https://github.com/AlixANNERAUD/riemannian_eeg_counterfactuals/issues/1).
 
 - **Marge minimale κ et budget** : à choisir avec l'encadrant. En rang 1, le MDM a un plafond par essai (8.12) : κ = 0,25 est atteignable pour 80,5 % des essais avec l'axe du gradient, κ = 0,5 pour 50,7 %, quel que soit le budget.
+- **Vérification des explications (lot 15)** : protocole et critères fixés dans la section 25 de `results/sweeps/README.md` (plausibilité, contraste gauche-droite, signal visuel, retrait d'électrodes). Calcul non lancé, aucun résultat.
 
 ## 11. Reproduire
 
