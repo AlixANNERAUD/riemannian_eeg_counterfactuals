@@ -952,7 +952,7 @@ def merge_procrustes_riemann(rows: pd.DataFrame, procrustes: pd.DataFrame | None
             for model in MODELS:
                 result = subject_comparison.compare(runs, model, variant_a, variant_b)
                 result["differences"] = " ".join(f"{subject}:{value:.4f}"
-      for subject, value in result["differences"].items())
+                                                 for subject, value in result["differences"].items())
                 comparisons.append(result)
         tables["procrustes_alignment_riemann_comparisons.csv"] = pd.DataFrame(comparisons)
     return tables
@@ -1098,7 +1098,7 @@ def merge_all(results_directory) -> tuple[dict[str, pd.DataFrame], dict]:
                                          loaded["mdm-minimum-margin-budget"]))
     if loaded["procrustes-alignment-riemann"] is not None:
         tables.update(merge_procrustes_riemann(loaded["procrustes-alignment-riemann"],
-    loaded["procrustes-alignment"], loaded["within-subject-recentred"]))
+                                               loaded["procrustes-alignment"], loaded["within-subject-recentred"]))
     if loaded["spdnet-margin-limit"] is not None:
         tables.update(merge_spdnet_limit(loaded["spdnet-margin-limit"], loaded["spdnet-rank-two"]))
     earlier = {job: loaded[job] for job in ("mdm-directions", "mdm-minimum-margin", "mdm-minimum-margin-budget",
