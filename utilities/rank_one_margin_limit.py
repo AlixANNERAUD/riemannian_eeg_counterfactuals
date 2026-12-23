@@ -63,6 +63,8 @@ from pyriemann.geometry.base import invsqrtm, sqrtm
 from scipy.linalg import eigh
 from scipy.optimize import minimize_scalar
 
+from utilities.rank_one_optimization import _check_unit_vector
+
 SUPREMUM_GRID_SIZE = 400
 SUPREMUM_LARGEST_FRACTION = 1 - 1e-4  # largest t of the grid: r = scale * t / (1 - t) = 1e4 * scale
 FINITE_GRADIENT_LIMIT = 20.0  # above this r, the ascent uses the gradient of the limit
@@ -72,16 +74,6 @@ def _check_sign(sign) -> int:
     if sign not in (1, -1):
         raise ValueError("sign must be +1 or -1")
     return int(sign)
-
-
-def _unit(u, n_channels: int) -> np.ndarray:
-    u = np.asarray(u, dtype=float)
-    if u.shape != (n_channels,) or not np.isfinite(u).all():
-        raise ValueError("u must be a finite vector with one value per channel")
-    norm = float(np.linalg.norm(u))
-    if abs(norm - 1) > 1e-8:
-        raise ValueError("u must have unit norm")
-    return u
 
 
 class RankOneMarginProblem:
@@ -115,7 +107,7 @@ class RankOneMarginProblem:
     def log_eigenvalues(self, name: str, u, sign, distances) -> np.ndarray:
         """Logarithms of the eigenvalues of A(r), one row per distance (first column: the growing one)."""
         sign = _check_sign(sign)
-        u = _unit(u, self.n_channels)
+        u = _check_unit_vector(u, self.n_channels)
         distances = np.atleast_1d(np.asarray(distances, dtype=float))
         if (distances < 0).any() or not np.isfinite(distances).all():
             raise ValueError("distances must be finite and non-negative")
@@ -148,7 +140,7 @@ class RankOneMarginProblem:
     def limit(self, u, sign) -> float:
         """Closed-form limit L(u, s) of the margin when r -> infinity."""
         sign = _check_sign(sign)
-        u = _unit(u, self.n_channels)
+        u = _check_unit_vector(u, self.n_channels)
         current = float(u @ self.factors["current", sign]["Q"] @ u)
         target = float(u @ self.factors["target", sign]["Q"] @ u)
         return float(np.log(current / target))
@@ -156,7 +148,7 @@ class RankOneMarginProblem:
     def limit_spread(self, name: str, u, sign) -> float:
         """D^2: sum of the squared logarithms of the n - 1 bounded eigenvalues at the limit."""
         sign = _check_sign(sign)
-        u = _unit(u, self.n_channels)
+        u = _check_unit_vector(u, self.n_channels)
         inverse = self.factors[name, sign]["inverse"]
         y = inverse.T @ u
         N = inverse.T @ inverse - np.outer(y, y)
@@ -170,7 +162,7 @@ class RankOneMarginProblem:
     def limit_gradient(self, u, sign) -> np.ndarray:
         """Euclidean gradient of L(u, s) in R^n."""
         sign = _check_sign(sign)
-        u = _unit(u, self.n_channels)
+        u = _check_unit_vector(u, self.n_channels)
         current, target = self.factors["current", sign]["Q"], self.factors["target", sign]["Q"]
         return 2 * current @ u / float(u @ current @ u) - 2 * target @ u / float(u @ target @ u)
 
@@ -302,7 +294,7 @@ def maximise_supremum(problem: RankOneMarginProblem, mdm_problem, initial_u, sig
             euclidean = problem.limit_gradient(axis, sign)
         return project_on_sphere_tangent(axis, -euclidean), 1.0
 
-    result = descend_on_sphere(objective, gradient, _unit(initial_u, problem.n_channels), sign,
+    result = descend_on_sphere(objective, gradient, _check_unit_vector(initial_u, problem.n_channels), sign,
                                max_iterations=max_iterations, initial_step=initial_step, max_step=max_step)
     final = problem.supremum(result["u"], sign, scale, grid_size)
     return {"u": result["u"], "sign": sign, "supremum": final["supremum"], "distance": final["distance"],
