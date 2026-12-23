@@ -14,6 +14,7 @@ from scripts.sweeps import causal_alignment_window_summary as summary
 from scripts.sweeps import merge_results, tasks
 from scripts.sweeps.leave_one_subject_out_recentred import riemannian_mean, whiten
 from scripts.sweeps.procrustes_alignment import stretch_power
+from scripts.sweeps.summary_statistics import paired_difference
 from tests.test_sweeps import cached_copy
 from tests.test_sweeps_batch_seven import TEST_SUBJECT, TRIALS_PER_SESSION
 from tests.test_sweeps_batch_seven import second_session_positions, synthetic_data
@@ -309,7 +310,7 @@ class WindowSummaryTests(unittest.TestCase):
         index = pd.Index([1, 2, 3, 4])
         first = pd.Series([0.5, 0.6, 0.9, 0.5], index=index)
         second = pd.Series([0.4, 0.4, 0.5, 0.5], index=index)
-        result = summary.paired_difference(first, second)
+        result = paired_difference(first, second)
         differences = np.array([0.1, 0.2, 0.4, 0.0])
         standard_error = differences.std(ddof=1) / 2
         self.assertEqual(result["subjects"], 4)

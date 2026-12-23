@@ -48,9 +48,10 @@ from __future__ import annotations
 import pandas as pd
 
 from scripts.sweeps import causal_alignment_summary as causal_base
+from scripts.sweeps import datasets
 from scripts.sweeps import lee2019_mi_summary
 from scripts.sweeps import replication_electrode_maps as replication
-from scripts.sweeps.causal_alignment_late_block_summary import add_holm, paired_test
+from scripts.sweeps.summary_statistics import add_holm, paired_test, summarise_cross_validation
 
 LEE = "Lee2019_MI"
 CHO = "Cho2017"
@@ -113,8 +114,6 @@ ALIGNMENTS = {"offline": "offline_session_two", "incremental": "incremental_iden
 
 def cross_validation_tables(dataset: str, folds: pd.DataFrame) -> dict[str, pd.DataFrame]:
     """The three cross-validation tables of batch 11, with the prefix of ``dataset``."""
-    from scripts.sweeps import datasets
-
     prefix = datasets.settings(dataset).file_prefix
     tables = lee2019_mi_summary.merge_cross_validation(folds)
     renamed = {}
@@ -126,8 +125,6 @@ def cross_validation_tables(dataset: str, folds: pd.DataFrame) -> dict[str, pd.D
 
 def causal_alignment_tables(dataset: str, rows: pd.DataFrame) -> tuple[dict[str, pd.DataFrame], pd.DataFrame]:
     """The causal alignment tables of batch 11 for ``dataset``, and the run scores."""
-    from scripts.sweeps import datasets
-
     prefix = datasets.settings(dataset).file_prefix
     trials, runs = lee2019_mi_summary.causal_runs(rows)
     kept_mask = trials["alignment"].isin(lee2019_mi_summary.TRIAL_ALIGNMENTS)
@@ -155,8 +152,6 @@ def electrode_map_trials(loaded: dict) -> dict:
     When the Lee2019_MI subset keeps more subjects than batch 11, the rows of
     the subjects of batch 11 also get the label ``<subset>-batch-11-subjects``.
     """
-    from scripts.sweeps import datasets
-
     batch_11_subjects = datasets.settings(LEE).subjects
     trials_by_label = {}
     for dataset, jobs in ELECTRODE_MAP_JOBS.items():
@@ -243,8 +238,6 @@ def montage_comparisons(cross_validation: dict, causal_runs: dict, rank_one: pd.
 
 def merge_sensorimotor20(loaded: dict) -> dict[str, pd.DataFrame]:
     """All the tables of batch 13 from the loaded jobs (a job without results is skipped)."""
-    from scripts.sweeps.merge_results import summarise_cross_validation
-
     tables = {}
     cross_validation = {}
     for dataset, job in CROSS_VALIDATION_JOBS.items():

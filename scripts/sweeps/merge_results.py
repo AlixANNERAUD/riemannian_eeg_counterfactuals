@@ -44,14 +44,22 @@ from scripts.sweeps import (
     replication_electrode_maps,
     control20_summary,
     sensorimotor20_summary,
+    subject_comparison,
     tasks,
+)
+from scripts.sweeps.summary_statistics import (
+    FLOAT_FORMAT,
+    both_success_ratio,
+    failure_aware_ratio,
+    quantiles,
+    require_ok_status,
+    summarise_cross_validation,
+    with_scopes,
 )
 from utilities.reporting import quantile
 
 MDM_DIRECTIONS = ("reference", "dominant", "dominant_flipped", "gradient", "gradient_rank1", "random")
 SPDNET_DIRECTIONS = ("reference", "gradient", "gradient_rank1", "gradient_rank1_flipped", "random")
-FLOAT_FORMAT = "%.8g"
-AT_LEAST_TOLERANCE = 1e-9
 
 
 # ---------------------------------------------------------------------------
@@ -93,46 +101,6 @@ def direction_distance(table: pd.DataFrame, direction: str) -> pd.Series:
     return distance.fillna(np.inf)
 
 
-def failure_aware_ratio(distance: pd.Series, denominator: pd.Series) -> pd.Series:
-    """``distance / denominator``, with ``inf`` wherever the distance is ``inf`` (a failure)."""
-    ratio = distance / denominator
-    ratio[np.isinf(distance)] = np.inf
-    return ratio
-
-
-def require_ok_status(trials: pd.DataFrame, job: str) -> None:
-    """Stop the merge if a task wrote rows with a numerical error (``status`` other than ``ok``)."""
-    errors = int((~trials["status"].eq("ok")).sum())
-    if errors:
-        raise ValueError(f"{job}: {errors} trials with numerical errors; inspect them before merging")
-
-
-def both_success_ratio(distance: pd.Series, reference: pd.Series) -> pd.Series:
-    """``distance / reference`` on the trials where both distances are finite (failures removed)."""
-    distance = distance.astype(float)
-    reference = reference.astype(float)
-    both = np.isfinite(distance) & np.isfinite(reference)
-    return distance[both] / reference[both]
-
-
-def quantiles(values: pd.Series, prefix: str) -> dict:
-    """Median and quartiles of a series that may contain ``inf``."""
-    return {
-        f"{prefix}_median": quantile(values, 0.5),
-        f"{prefix}_q1": quantile(values, 0.25),
-        f"{prefix}_q3": quantile(values, 0.75),
-    }
-
-
-def with_scopes(table: pd.DataFrame, summarise, by: str = "subject") -> pd.DataFrame:
-    """Apply ``summarise`` to all rows (scope ``all``) and to each subject."""
-    rows = []
-    for scope, group in [("all", table), *table.groupby(by)]:
-        for row in summarise(group):
-            rows.append({"scope": str(scope), **row})
-    return pd.DataFrame(rows)
-
-
 # ---------------------------------------------------------------------------
 # Job 1: MDM directions
 # ---------------------------------------------------------------------------
@@ -170,33 +138,6 @@ def merge_mdm_directions(trials: pd.DataFrame) -> dict[str, pd.DataFrame]:
 # ---------------------------------------------------------------------------
 # Job 2: SPDNet cross-validation
 # ---------------------------------------------------------------------------
-
-def summarise_cross_validation(folds: pd.DataFrame) -> pd.DataFrame:
-    """One row per subject: MDM and SPDNet accuracy (mean of the 3 folds), over the network seeds."""
-    by_seed = folds.groupby(["subject", "network_seed"])[["spdnet_accuracy", "mdm_accuracy"]].mean()
-    rows = []
-    for subject, group in by_seed.groupby(level="subject"):
-        spdnet = group["spdnet_accuracy"]
-        mdm_values = group["mdm_accuracy"].unique()
-        if len(mdm_values) != 1:
-            raise ValueError(f"subject {subject}: the MDM accuracy differs between network seeds")
-        mdm = float(mdm_values[0])
-        row = {
-            "subject": subject,
-            "seeds": len(spdnet),
-            "mdm_accuracy": mdm,
-            "spdnet_accuracy_mean": spdnet.mean(),
-            "spdnet_accuracy_std": spdnet.std(),
-            "spdnet_accuracy_min": spdnet.min(),
-            "spdnet_accuracy_max": spdnet.max(),
-            "difference_mean": spdnet.mean() - mdm,
-            "seeds_spdnet_at_least_mdm": int((spdnet >= mdm - AT_LEAST_TOLERANCE).sum()),
-        }
-        for (_, seed), value in spdnet.items():
-            row[f"spdnet_accuracy_seed_{seed}"] = value
-        rows.append(row)
-    return pd.DataFrame(rows)
-
 
 def merge_cross_validation(folds: pd.DataFrame) -> dict[str, pd.DataFrame]:
     return {
@@ -1028,8 +969,6 @@ RIEMANN_VARIANTS = ("rotated_riemann_calibration", "rotated_riemann_unsupervised
 
 def merge_procrustes_riemann(rows: pd.DataFrame, procrustes: pd.DataFrame | None,
                              control: pd.DataFrame | None) -> dict[str, pd.DataFrame]:
-    from scripts.sweeps import subject_comparison
-
     tables = {
         "procrustes_alignment_riemann_runs.csv": rows,
         "procrustes_alignment_riemann_summary.csv": summarise_procrustes(rows, RIEMANN_VARIANTS),
@@ -1041,7 +980,7 @@ def merge_procrustes_riemann(rows: pd.DataFrame, procrustes: pd.DataFrame | None
             for model in MODELS:
                 result = subject_comparison.compare(runs, model, variant_a, variant_b)
                 result["differences"] = " ".join(f"{subject}:{value:.4f}"
-                                                 for subject, value in result["differences"].items())
+      for subject, value in result["differences"].items())
                 comparisons.append(result)
         tables["procrustes_alignment_riemann_comparisons.csv"] = pd.DataFrame(comparisons)
     return tables
@@ -1187,7 +1126,7 @@ def merge_all(results_directory) -> tuple[dict[str, pd.DataFrame], dict]:
                                          loaded["mdm-minimum-margin-budget"]))
     if loaded["procrustes-alignment-riemann"] is not None:
         tables.update(merge_procrustes_riemann(loaded["procrustes-alignment-riemann"],
-                                               loaded["procrustes-alignment"], loaded["within-subject-recentred"]))
+    loaded["procrustes-alignment"], loaded["within-subject-recentred"]))
     if loaded["spdnet-margin-limit"] is not None:
         tables.update(merge_spdnet_limit(loaded["spdnet-margin-limit"], loaded["spdnet-rank-two"]))
     earlier = {job: loaded[job] for job in ("mdm-directions", "mdm-minimum-margin", "mdm-minimum-margin-budget",

@@ -12,6 +12,7 @@ import pandas as pd
 
 from scripts.sweeps import common, datasets, merge_results, prepare_covariances, select_channels, tasks
 from scripts.sweeps import sensorimotor20_summary as summary
+from scripts.sweeps.summary_statistics import summarise_cross_validation
 from tests.test_sweeps_batch_eleven import causal_rows
 from tests.test_sweeps_batch_twelve import synthetic_trials
 
@@ -342,7 +343,6 @@ class MontageComparisonTests(unittest.TestCase):
 class FigureTests(unittest.TestCase):
     def test_the_four_figures_are_written(self):
         from scripts.sweeps import sensorimotor20_figures
-        from scripts.sweeps.merge_results import summarise_cross_validation
 
         loaded, tables = montage_setup()
         full_folds = loaded["lee2019-mi-spdnet-cross-validation"]

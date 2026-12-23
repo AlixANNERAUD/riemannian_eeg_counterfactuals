@@ -34,6 +34,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from scripts.sweeps.summary_statistics import spearman
+
 DIRECTION_RANKS = {"reference": "full", "gradient": "full", "gradient_rank1": "one"}
 
 
@@ -116,13 +118,6 @@ def closed_form_shares(C, u, sign: float, distance: float) -> np.ndarray:
     f = filter_weights ** 2 / np.diag(np.linalg.inv(C))
     a = np.expm1(sign * distance)
     return 1 - np.abs(np.log1p(a * (1 - f))) / abs(np.log1p(a))
-
-
-def spearman(first, second) -> float:
-    """Spearman rank correlation of two electrode maps."""
-    from scipy.stats import spearmanr
-
-    return float(spearmanr(first, second).statistic)
 
 
 def electrode_columns(prefix: str, channel_names, values) -> dict:

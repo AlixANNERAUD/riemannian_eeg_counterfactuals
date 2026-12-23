@@ -25,6 +25,9 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from scripts.sweeps.summary_statistics import failure_aware_ratio, quantiles, require_ok_status, with_scopes
+from utilities.reporting import quantile
+
 TRIAL_KEYS = {"mdm": ["subject", "split_seed", "subject_trial_index"],
               "spdnet": ["subject", "split_seed", "network_seed", "trial_index"]}
 FIXED_DIRECTIONS = ("gradient", "first_axis", "rank_two")
@@ -80,8 +83,6 @@ def add_rank_one(model: str, trials: pd.DataFrame, earlier: dict) -> pd.DataFram
 
 def quantile_columns(values: pd.Series, prefix: str) -> dict:
     """Median, quartiles, minimum and maximum of a series that may contain ``inf``."""
-    from scripts.sweeps.merge_results import quantiles
-
     values = values.astype(float)
     smallest = float(values.min())
     largest = float(values.max())
@@ -90,8 +91,6 @@ def quantile_columns(values: pd.Series, prefix: str) -> dict:
 
 def summarise(group: pd.DataFrame, model: str) -> list[dict]:
     """One summary row (see the module docstring)."""
-    from scripts.sweeps.merge_results import failure_aware_ratio, quantile
-
     optimised = distance_column(group, "optimised_distance")
     start = distance_column(group, "optimised_initial_distance")
     rank_one = distance_column(group, "rank_one_optimised_distance")
@@ -226,8 +225,6 @@ def agreement(model: str, trials: pd.DataFrame, earlier: dict) -> pd.DataFrame:
 
 def merge_rank_two_optimisation(model: str, trials: pd.DataFrame, earlier: dict) -> dict[str, pd.DataFrame]:
     """The three tables of one model (see the module docstring)."""
-    from scripts.sweeps.merge_results import require_ok_status, with_scopes
-
     require_ok_status(trials, f"{model}-rank-two-optimisation")
     joined = add_rank_one(model, trials, earlier)
     summary = with_scopes(joined, lambda group: summarise(group, model))

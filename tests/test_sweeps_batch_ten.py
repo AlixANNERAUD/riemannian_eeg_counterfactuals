@@ -16,6 +16,7 @@ from scripts.sweeps import causal_alignment_window as window_job
 from scripts.sweeps import merge_results, tasks
 from scripts.sweeps.leave_one_subject_out_recentred import riemannian_mean, whiten
 from scripts.sweeps.procrustes_alignment import align_domain, stretch_power
+from scripts.sweeps.summary_statistics import add_holm, holm_adjust, paired_test
 from tests.test_sweeps import cached_copy, shifted_subjects
 from tests.test_sweeps_batch_three import fake_train_and_predict, shuffle_second_session_labels
 
@@ -249,11 +250,11 @@ class LateBlockTaskTests(unittest.TestCase):
 
 class StatisticTests(unittest.TestCase):
     def test_holm_adjustment(self):
-        adjusted = summary.holm_adjust([0.01, 0.04, 0.03, 0.005])
+        adjusted = holm_adjust([0.01, 0.04, 0.03, 0.005])
         # Sorted: 0.005 x 4, 0.01 x 3, 0.03 x 2, 0.04 x 1, then the running maximum.
         np.testing.assert_allclose(adjusted, [0.03, 0.06, 0.06, 0.02])
-        np.testing.assert_allclose(summary.holm_adjust([0.5, 0.9]), [1.0, 1.0])
-        with_missing = summary.holm_adjust([0.01, np.nan, 0.04])
+        np.testing.assert_allclose(holm_adjust([0.5, 0.9]), [1.0, 1.0])
+        with_missing = holm_adjust([0.01, np.nan, 0.04])
         np.testing.assert_allclose(with_missing[[0, 2]], [0.02, 0.04])
         self.assertTrue(np.isnan(with_missing[1]))
 
@@ -262,7 +263,7 @@ class StatisticTests(unittest.TestCase):
         rng = np.random.default_rng(3)
         first = pd.Series(0.7 + 0.05 * rng.standard_normal(9), index=index)
         second = pd.Series(0.65 + 0.05 * rng.standard_normal(9), index=index)
-        result = summary.paired_test(first, second)
+        result = paired_test(first, second)
         expected = stats.ttest_rel(first, second)
         self.assertAlmostEqual(result["t_statistic"], expected.statistic)
         self.assertAlmostEqual(result["p_value"], expected.pvalue)
@@ -270,7 +271,7 @@ class StatisticTests(unittest.TestCase):
 
     def test_holm_is_applied_inside_each_group(self):
         table = pd.DataFrame({"family": ["a", "a", "b"], "p_value": [0.01, 0.02, 0.03]})
-        result = summary.add_holm(table, "family")
+        result = add_holm(table, "family")
         np.testing.assert_allclose(result["p_value_holm"], [0.02, 0.02, 0.03])
 
 

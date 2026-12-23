@@ -6,7 +6,7 @@ sessions mixed, 5 network seeds. Tables:
 
 - ``lee2019_mi_spdnet_cross_validation_folds.csv``: the task rows;
 - ``lee2019_mi_spdnet_cross_validation_subjects.csv``: one row per subject
-  (`merge_results.summarise_cross_validation`);
+  (`summary_statistics.summarise_cross_validation`);
 - ``lee2019_mi_spdnet_cross_validation_summary.csv``: the distribution over
   the subjects of the MDM accuracy and of the SPDNet accuracy (mean of the
   seeds), and the paired difference SPDNet - MDM over the subjects.
@@ -30,10 +30,10 @@ a subject, then over the subjects. Tables:
   the mean of the subject differences, its standard error (standard
   deviation with ``ddof=1`` divided by the square root of the number of
   subjects), the t statistic and the 95 % Student interval with n - 1
-  degrees of freedom (`causal_alignment_window_summary.paired_difference`).
+  degrees of freedom (`summary_statistics.paired_difference`).
   It also gives the two-sided p-value of the paired t test, with a Holm
   correction inside each dataset and ``holm_family``
-  (`causal_alignment_late_block_summary.holm_adjust`). The family
+  (`summary_statistics.holm_adjust`). The family
   ``causal_minus_offline`` holds the 6 comparisons of the question of batch
   11 (incremental minus offline alignment, 3 models x 2 classifiers). For
   this family only, the table also gives a non-inferiority test with the
@@ -53,8 +53,8 @@ from scipy import stats
 
 from scripts.sweeps import causal_alignment_summary as base
 from scripts.sweeps import datasets
-from scripts.sweeps.causal_alignment_late_block_summary import holm_adjust
-from scripts.sweeps.causal_alignment_window_summary import paired_difference
+from scripts.sweeps.summary_statistics import (FLOAT_FORMAT, holm_adjust, paired_difference,
+                                               summarise_cross_validation)
 
 CROSS_VALIDATION_JOB = "lee2019-mi-spdnet-cross-validation"
 CAUSAL_ALIGNMENT_JOB = "lee2019-mi-causal-alignment"
@@ -109,8 +109,6 @@ def cross_validation_summary(subjects: pd.DataFrame) -> pd.DataFrame:
 
 
 def merge_cross_validation(folds: pd.DataFrame) -> dict[str, pd.DataFrame]:
-    from scripts.sweeps.merge_results import summarise_cross_validation
-
     subjects = summarise_cross_validation(folds)
     return {
         "lee2019_mi_spdnet_cross_validation_folds.csv": folds,
@@ -245,7 +243,6 @@ def main(arguments=None) -> None:
     import argparse
 
     from scripts.sweeps.common import load_covariances
-    from scripts.sweeps.merge_results import FLOAT_FORMAT
 
     parser = argparse.ArgumentParser(description="Trial counts of a covariance file")
     parser.add_argument("--covariances", required=True)

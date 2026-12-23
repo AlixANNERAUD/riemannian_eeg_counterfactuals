@@ -24,10 +24,9 @@ import numpy as np
 import pandas as pd
 
 from scripts.sweeps import datasets, tasks
-from scripts.sweeps.causal_alignment_late_block_summary import add_holm, paired_test
-from scripts.sweeps.electrode_map_rows import spearman
 from scripts.sweeps.explanation_check_rows import CONTROL
-from scripts.sweeps.replication_electrode_maps import mean_interval
+from scripts.sweeps.summary_statistics import (add_holm, mean_interval, paired_test, require_ok_status,
+                                               spearman)
 
 DATASETS = ("BNCI2014_001", "Lee2019_MI", "Cho2017")
 EARLY, LATE = "BNCI2014_001-early-window", "BNCI2014_001-late-window"
@@ -76,8 +75,6 @@ def output_prefixes() -> dict[str, str]:
 
 def merge_explanation_checks(loaded: dict) -> dict[str, pd.DataFrame]:
     """Merged tables of the jobs of batch 15 that have results."""
-    from scripts.sweeps.merge_results import require_ok_status
-
     tables = {}
     for job, table in loaded.items():
         module = job_module(job)

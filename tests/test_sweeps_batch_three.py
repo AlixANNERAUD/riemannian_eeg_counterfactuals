@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 
 from scripts.sweeps import merge_results, tasks
+from scripts.sweeps.summary_statistics import bootstrap_interval
 from tests.test_sweeps import shifted_subjects
 
 try:
@@ -644,10 +645,8 @@ class SubjectComparisonTests(unittest.TestCase):
         self.assertAlmostEqual(result["mean_difference"], 5.0)
 
     def test_the_bootstrap_interval_is_reproducible_and_collapses_for_equal_values(self):
-        from scripts.sweeps import subject_comparison
-        self.assertEqual(subject_comparison.bootstrap_interval([1.0, 2.0, 5.0]),
-                         subject_comparison.bootstrap_interval([1.0, 2.0, 5.0]))
-        self.assertEqual(subject_comparison.bootstrap_interval([2.0, 2.0, 2.0]), (2.0, 2.0))
+        self.assertEqual(bootstrap_interval([1.0, 2.0, 5.0]), bootstrap_interval([1.0, 2.0, 5.0]))
+        self.assertEqual(bootstrap_interval([2.0, 2.0, 2.0]), (2.0, 2.0))
 
     def test_an_unknown_variant_is_rejected(self):
         from scripts.sweeps import subject_comparison

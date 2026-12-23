@@ -8,6 +8,7 @@ import pandas as pd
 
 from scripts.sweeps import electrode_map_rows as rows_module
 from scripts.sweeps import electrode_map_summary, tasks
+from scripts.sweeps.summary_statistics import spearman
 from tests.test_sweeps import shifted_subjects
 
 try:
@@ -62,13 +63,13 @@ class ElectrodeMapTests(unittest.TestCase):
             closed = rows_module.closed_form_shares(self.C, self.u, sign, 0.7)
             np.testing.assert_allclose(shares, closed, atol=1e-10)
             filter_energy = rows_module.normalised_filter(self.C, self.u) ** 2
-            self.assertAlmostEqual(rows_module.spearman(shares, filter_energy), 1.0)
+            self.assertAlmostEqual(spearman(shares, filter_energy), 1.0)
 
     def test_rank_one_power_map_follows_the_normalised_pattern(self):
         X = rank_one_counterfactual(self.C, self.u, -1.0, 0.5)
         pattern = rows_module.normalised_pattern(self.C, self.u)
         power = rows_module.power_change_db(self.C, X)
-        self.assertAlmostEqual(rows_module.spearman(np.abs(power), pattern ** 2), 1.0)
+        self.assertAlmostEqual(spearman(np.abs(power), pattern ** 2), 1.0)
         expected = np.sum(pattern ** 4) / np.sum(pattern ** 2) ** 2
         self.assertAlmostEqual(rows_module.diagonal_share(self.C, X), expected, places=10)
 

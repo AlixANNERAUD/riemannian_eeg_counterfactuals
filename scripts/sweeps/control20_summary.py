@@ -43,11 +43,13 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from scripts.sweeps import datasets
 from scripts.sweeps import electrode_map_summary
 from scripts.sweeps import lee2019_mi_summary
 from scripts.sweeps import replication_electrode_maps as replication
 from scripts.sweeps import sensorimotor20_summary as sensorimotor
-from scripts.sweeps.causal_alignment_late_block_summary import add_holm, paired_test
+from scripts.sweeps.summary_statistics import (add_holm, paired_test, require_ok_status,
+                                               summarise_cross_validation)
 
 LEE = "Lee2019_MI"
 CHO = "Cho2017"
@@ -158,9 +160,6 @@ def compact_trials(trials: pd.DataFrame) -> pd.DataFrame:
 
 def electrode_map_tables(dataset: str, model: str, trials: pd.DataFrame, job: str) -> dict[str, pd.DataFrame]:
     """Direction summary and compact trial table of one control dataset and model."""
-    from scripts.sweeps import datasets
-    from scripts.sweeps.merge_results import require_ok_status
-
     prefix = datasets.settings(dataset).file_prefix
     require_ok_status(trials, job)
     summary = electrode_map_summary.summarise_directions(trials, model)
@@ -177,8 +176,6 @@ def electrode_map_trials(loaded: dict) -> dict:
     the rows of the subjects of batch 11 also get the label
     ``<dataset>-batch-11-subjects``.
     """
-    from scripts.sweeps import datasets
-
     batch_11_subjects = datasets.settings(LEE).subjects
     trials_by_label = {}
     for dataset, jobs in ELECTRODE_MAP_JOBS.items():
@@ -211,8 +208,6 @@ def montage_measures(cross_validation: dict, causal_runs: dict, rank_one: pd.Dat
 
 def common_subjects(dataset: str, measure: str, montages: dict) -> pd.Index:
     """Subjects that have ``measure`` for every montage that has it (and of batch 11 for Lee2019_MI)."""
-    from scripts.sweeps import datasets
-
     common = None
     for values in montages.values():
         if measure not in values:
@@ -346,8 +341,6 @@ def readings_table(comparisons: pd.DataFrame) -> pd.DataFrame:
 
 def merge_control20(loaded: dict) -> dict[str, pd.DataFrame]:
     """All the tables of batch 14 from the loaded jobs (no table when no job of batch 14 has results)."""
-    from scripts.sweeps.merge_results import summarise_cross_validation
-
     new_jobs = [CROSS_VALIDATION_JOBS[dataset] for dataset in NEW_CROSS_VALIDATION]
     new_jobs += [CAUSAL_ALIGNMENT_JOBS[dataset] for dataset in NEW_CAUSAL_ALIGNMENT]
     for dataset in NEW_ELECTRODE_MAPS:

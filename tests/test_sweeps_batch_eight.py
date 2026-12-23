@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 
 from scripts.sweeps import merge_results, rank_two_optimisation_rows, rank_two_optimisation_summary, tasks
+from scripts.sweeps.summary_statistics import failure_aware_ratio
 from tests.test_sweeps import shifted_subjects, synthetic_spdnet_task
 
 try:
@@ -77,7 +78,7 @@ class MdmJobTests(unittest.TestCase):
         self.assertEqual(list(summary["scope"]), ["all", "1"])
         self.assertEqual(int(summary.loc[0, "trials"]), len(rows))
         trials = tables["mdm_rank_two_optimisation_trials.csv.gz"]
-        expected = merge_results.failure_aware_ratio(
+        expected = failure_aware_ratio(
             rank_two_optimisation_summary.distance_column(trials, "optimised_distance"),
             rank_two_optimisation_summary.distance_column(trials, "rank_one_optimised_distance"))
         self.assertAlmostEqual(summary.loc[0, "optimised_to_rank_one_optimised_median"],
