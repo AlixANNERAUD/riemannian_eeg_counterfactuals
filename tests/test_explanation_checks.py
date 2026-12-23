@@ -16,7 +16,7 @@ from scripts.sweeps import common, datasets, explanation_check_rows as rows_modu
 from scripts.sweeps import explanation_checks_summary as summary, mdm_explanation_checks, merge_results
 from scripts.sweeps import prepare_covariances, spdnet_explanation_checks, tasks
 from scripts.sweeps.electrode_map_rows import airm_distance, without_electrode
-from tests.helpers import scratch_directory, shifted_subjects
+from tests.helpers import requires_torch, scratch_directory, shifted_subjects
 
 # The group electrodes of both sides and the four posterior electrodes.
 CHANNELS = ("C3", "FC3", "C5", "C1", "CP3", "C4", "FC4", "C2", "C6", "CP4", "P1", "Pz", "P2", "POz")
@@ -166,6 +166,7 @@ class TaskRowTests(unittest.TestCase):
         energies = maps[[f"energy_{name}" for name in CHANNELS]]
         np.testing.assert_allclose(energies.sum(axis=1), 1.0)
 
+    @requires_torch
     def test_the_spdnet_task_writes_the_same_kinds_of_rows(self):
         import torch
 

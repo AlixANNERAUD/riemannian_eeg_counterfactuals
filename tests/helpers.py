@@ -14,13 +14,13 @@ import numpy as np
 import pandas as pd
 
 
-def requires_torch(test_class):
-    """Skip a test class when the PyTorch extra is not installed. The decorator imports PyTorch."""
+def requires_torch(test):
+    """Skip a test or a test class when the PyTorch extra is not installed. The decorator imports PyTorch."""
     try:
         import torch  # noqa: F401
     except ImportError:
-        return unittest.skip("PyTorch extra not installed")(test_class)
-    return test_class
+        return unittest.skip("PyTorch extra not installed")(test)
+    return test
 
 
 def scratch_directory():
@@ -325,7 +325,8 @@ def synthetic_spdnet_task():
     predictions = spdnet_logits(model, X).argmax(axis=1)
     # Every trial is "correct" for the network, so that the job processes all of them.
     return {"model": model, "mdm": mdm, "encoder": encoder, "X_test": X,
-            "y_test": encoder.classes_[predictions], "y_test_int": predictions, "test_index": np.arange(len(y)), "mdm_predictions": mdm.predict(X),
+            "y_test": encoder.classes_[predictions], "y_test_int": predictions,
+            "test_index": np.arange(len(y)), "mdm_predictions": mdm.predict(X),
             "float64_predictions": predictions, "centres": centres, "task_columns": {"spdnet_accuracy": 1.0}}
 
 
