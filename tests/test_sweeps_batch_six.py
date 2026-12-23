@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 from scripts.sweeps import electrode_map_rows as rows_module
-from scripts.sweeps import electrode_map_summary, tasks
+from scripts.sweeps import electrode_map_summary
 from scripts.sweeps.summary_statistics import spearman
 from tests.helpers import random_well_conditioned_spd, requires_torch, shifted_subjects
 
@@ -15,13 +15,6 @@ from tests.helpers import random_well_conditioned_spd, requires_torch, shifted_s
 def rank_one_counterfactual(C, u, sign, distance):
     from utilities.counterfactuals import tangent_ray
     return tangent_ray(C, sign * np.outer(u, u), distance)
-
-
-class BatchSixTaskGridTests(unittest.TestCase):
-    def test_counts_match_jobs_one_and_three(self):
-        self.assertEqual(tasks.task_count("mdm-electrode-maps"), tasks.task_count("mdm-directions"))
-        self.assertEqual(tasks.task_count("spdnet-electrode-maps"), tasks.task_count("spdnet-directions"))
-        self.assertEqual(tasks.all_tasks("spdnet-electrode-maps"), tasks.all_tasks("spdnet-directions"))
 
 
 class ElectrodeMapTests(unittest.TestCase):

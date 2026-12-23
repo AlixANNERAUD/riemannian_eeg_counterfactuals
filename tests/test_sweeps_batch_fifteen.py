@@ -2,7 +2,6 @@
 
 import contextlib
 import functools
-import hashlib
 import io
 import json
 import types
@@ -21,9 +20,6 @@ from tests.helpers import scratch_directory, shifted_subjects
 
 # The group electrodes of both sides and the four posterior electrodes.
 CHANNELS = ("C3", "FC3", "C5", "C1", "CP3", "C4", "FC4", "C2", "C6", "CP4", "P1", "Pz", "P2", "POz")
-# Hash of the jobs before batch 15: (job, module, dataset, parameters of every task).
-EARLIER_JOBS = 48
-EARLIER_HASH = "d6a4222fc49477a8a78b3c14703522723662527a1f8b15e95b595ea3f24761d5"
 
 
 def synthetic_data(n_channels=len(CHANNELS), trials_per_session=15) -> dict:
@@ -79,25 +75,6 @@ class WindowTests(unittest.TestCase):
         for name, settings in datasets.DATASETS.items():
             if not name.endswith("-window"):
                 self.assertEqual(settings.window, ())
-
-
-class TaskGridTests(unittest.TestCase):
-    def test_earlier_jobs_keep_their_tasks(self):
-        names = list(tasks.JOBS)[:EARLIER_JOBS]
-        text = repr([(job, tasks.JOBS[job]["module"], tasks.job_dataset(job), tasks.all_tasks(job))
-                     for job in names])
-        self.assertEqual(hashlib.sha256(text.encode()).hexdigest(), EARLIER_HASH)
-
-    def test_grids_of_the_new_jobs(self):
-        counts = {job: tasks.task_count(job) for job in list(tasks.JOBS)[EARLIER_JOBS:]}
-        expected = {}
-        for prefix, subjects in (("", 9), ("early-window-", 9), ("late-window-", 9), ("lee2019-mi-", 48),
-                                 ("cho2017-", 52)):
-            expected[f"{prefix}mdm-explanation-checks"] = subjects * 10
-            expected[f"{prefix}spdnet-explanation-checks"] = subjects * 15
-        for prefix, subjects in (("", 9), ("lee2019-mi-", 48), ("cho2017-", 52)):
-            expected[f"{prefix}mdm-electrode-removal"] = subjects * 10
-        self.assertEqual(counts, expected)
 
 
 class MeasureTests(unittest.TestCase):

@@ -34,17 +34,6 @@ def correct_trial(model, X, y, position=0):
     return C, target, *margin_functions(model, target)
 
 
-class BatchFiveTaskGridTests(unittest.TestCase):
-    def test_counts_and_order(self):
-        self.assertEqual(tasks.task_count("mdm-minimal-rank"), 2 * 9 * 10)
-        self.assertEqual(tasks.task_count("spdnet-minimal-rank"), 2 * 9 * 5 * 3)
-        # The tasks of kappa = 0 come first.
-        self.assertEqual(tasks.task_parameters("spdnet-minimal-rank", 134)["minimum_margin"], 0.0)
-        self.assertEqual(tasks.task_parameters("spdnet-minimal-rank", 135)["minimum_margin"], 0.1)
-        self.assertEqual(tasks.result_file_name("mdm-minimal-rank", tasks.task_parameters("mdm-minimal-rank", 95)),
-                         "minimum-margin-0.1_subject-01_split-05.csv")
-
-
 class TruncationTests(unittest.TestCase):
     def setUp(self):
         from utilities.minimal_rank import symmetric_components

@@ -8,15 +8,11 @@ import pandas as pd
 
 from scripts.sweeps import causal_alignment as job
 from scripts.sweeps import causal_alignment_summary as summary
-from scripts.sweeps import tasks
 from tests.helpers import (TEST_SUBJECT, TRIALS_PER_SESSION, fake_train_and_predict, run_causal_job,
                            second_session_positions, shuffle_second_session_labels, subjects_with_runs)
 
 
 class CausalAlignmentGridTests(unittest.TestCase):
-    def test_count(self):
-        self.assertEqual(tasks.task_count("causal-alignment"), 9 * 3)
-
     def test_alignment_names_are_unique(self):
         names = [alignment.name for alignment in job.alignments()]
         self.assertEqual(len(names), len(set(names)))

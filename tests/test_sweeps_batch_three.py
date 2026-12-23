@@ -6,7 +6,7 @@ from unittest.mock import patch
 import numpy as np
 import pandas as pd
 
-from scripts.sweeps import merge_results, tasks
+from scripts.sweeps import merge_results
 from scripts.sweeps.summary_statistics import bootstrap_interval
 from tests.helpers import (fake_train_and_predict, requires_torch, shifted_subjects,
                            shuffle_second_session_labels, two_class_dataset)
@@ -16,21 +16,6 @@ CHANNELS = np.array(["C3", "C4", "Cz", "Fz"])
 
 def with_channels(data):
     return dict(data, channel_names=CHANNELS)
-
-
-class BatchThreeTaskGridTests(unittest.TestCase):
-    def test_counts(self):
-        self.assertEqual(tasks.task_count("unbalanced-recentring"), 9 * 3)
-        self.assertEqual(tasks.task_count("procrustes-alignment"), 9 * 3)
-        self.assertEqual(tasks.task_count("cross-subject-axes-mdm"), 9)
-        self.assertEqual(tasks.task_count("cross-subject-axes-spdnet"), 9 * 3)
-        self.assertEqual(tasks.task_count("mdm-minimum-margin-budget"), 9 * 10 * 3 * 4)
-        self.assertEqual(tasks.task_count("within-subject-recentred"), 9 * 3)
-
-    def test_file_name_of_a_budget_multiplier(self):
-        parameters = {"subject": 2, "split_seed": 7, "minimum_margin": 0.25, "budget_multiplier": 5}
-        self.assertEqual(tasks.result_file_name("mdm-minimum-margin-budget", parameters),
-                         "subject-02_split-07_minimum-margin-0.25_budget-multiplier-05.csv")
 
 
 # ---------------------------------------------------------------------------

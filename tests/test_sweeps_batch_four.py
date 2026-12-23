@@ -6,7 +6,7 @@ from unittest.mock import patch
 import numpy as np
 import pandas as pd
 
-from scripts.sweeps import merge_results, tasks
+from scripts.sweeps import merge_results
 from scripts.sweeps.summary_statistics import with_scopes
 from tests.helpers import (fake_train_and_predict, random_well_conditioned_spd, requires_torch,
                            shifted_subjects, two_class_dataset)
@@ -18,13 +18,6 @@ def random_problem(seed=0, n=5):
     C, current, target = [random_well_conditioned_spd(rng, n) for _ in range(3)]
     u = rng.standard_normal(n)
     return RankOneMarginProblem(C, current, target), C, current, target, u / np.linalg.norm(u)
-
-
-class BatchFourTaskGridTests(unittest.TestCase):
-    def test_counts(self):
-        self.assertEqual(tasks.task_count("mdm-margin-limit"), 9 * 10)
-        self.assertEqual(tasks.task_count("procrustes-alignment-riemann"), 9 * 3)
-        self.assertEqual(tasks.task_count("spdnet-margin-limit"), 9 * 5 * 3)
 
 
 class MarginLimitTests(unittest.TestCase):

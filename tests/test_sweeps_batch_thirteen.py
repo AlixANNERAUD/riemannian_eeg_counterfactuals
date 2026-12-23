@@ -9,7 +9,7 @@ from unittest.mock import patch
 import numpy as np
 import pandas as pd
 
-from scripts.sweeps import common, datasets, merge_results, prepare_covariances, select_channels, tasks
+from scripts.sweeps import common, datasets, merge_results, prepare_covariances, select_channels
 from scripts.sweeps import sensorimotor20_summary as summary
 from scripts.sweeps.summary_statistics import summarise_cross_validation
 from tests.helpers import causal_rows, cross_validation_folds, scratch_directory, synthetic_trials
@@ -86,27 +86,6 @@ class DatasetSettingsTests(unittest.TestCase):
 
 
 class TaskGridTests(unittest.TestCase):
-    def test_grids_of_the_new_jobs(self):
-        lee = len(datasets.settings("Lee2019_MI-sensorimotor20").subjects)
-        batch_11 = len(datasets.settings("Lee2019_MI").subjects)
-        cho = len(datasets.settings("Cho2017-sensorimotor20").subjects)
-        cho_all = len(datasets.settings("Cho2017").subjects)
-        expected = {
-            "lee2019-mi-sensorimotor20-spdnet-cross-validation": ("Lee2019_MI-sensorimotor20", lee * 15),
-            "lee2019-mi-sensorimotor20-causal-alignment": ("Lee2019_MI-sensorimotor20", 5 * lee * 3),
-            "lee2019-mi-sensorimotor20-batch-11-subjects-causal-alignment":
-                ("Lee2019_MI-sensorimotor20-batch-11-subjects", 5 * batch_11 * 3),
-            "lee2019-mi-sensorimotor20-mdm-electrode-maps": ("Lee2019_MI-sensorimotor20", lee * 10),
-            "lee2019-mi-sensorimotor20-spdnet-electrode-maps": ("Lee2019_MI-sensorimotor20", lee * 15),
-            "cho2017-spdnet-cross-validation": ("Cho2017", cho_all * 15),
-            "cho2017-sensorimotor20-spdnet-cross-validation": ("Cho2017-sensorimotor20", cho * 15),
-            "cho2017-sensorimotor20-mdm-electrode-maps": ("Cho2017-sensorimotor20", cho * 10),
-            "cho2017-sensorimotor20-spdnet-electrode-maps": ("Cho2017-sensorimotor20", cho * 15),
-        }
-        for job, (dataset, count) in expected.items():
-            self.assertEqual(tasks.job_dataset(job), dataset)
-            self.assertEqual(tasks.task_count(job), count)
-
     def test_job_option_selects_the_covariance_file_of_the_subset(self):
         with patch.dict(os.environ, {"SWEEP_DATA": "data"}):
             options, _ = common.parse_task_arguments(

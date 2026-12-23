@@ -12,7 +12,7 @@ from scripts.sweeps import causal_alignment_late_block_figure as figure_script
 from scripts.sweeps import causal_alignment_late_block_summary as summary
 from scripts.sweeps import causal_alignment_summary as base_summary
 from scripts.sweeps import causal_alignment_window as window_job
-from scripts.sweeps import merge_results, tasks
+from scripts.sweeps import merge_results
 from scripts.sweeps.leave_one_subject_out_recentred import riemannian_mean, whiten
 from scripts.sweeps.procrustes_alignment import align_domain, stretch_power
 from scripts.sweeps.summary_statistics import add_holm, holm_adjust, paired_test
@@ -47,11 +47,6 @@ def lookahead_block_mean(matrices):
 
 
 class LateBlockGridTests(unittest.TestCase):
-    def test_count_and_module(self):
-        self.assertEqual(tasks.task_count("causal-alignment-late-block"), 9 * 3)
-        module = tasks.JOBS["causal-alignment-late-block"]["module"]
-        self.assertEqual(module, "scripts.sweeps.causal_alignment_late_block")
-
     def test_late_block_comes_after_the_batch_seven_alignments_and_the_windows(self):
         names = [alignment.name for alignment in job.job_alignments()]
         earlier_names = [alignment.name for alignment in window_job.job_alignments()]

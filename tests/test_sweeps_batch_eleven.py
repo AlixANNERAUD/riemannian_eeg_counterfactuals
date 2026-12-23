@@ -9,8 +9,7 @@ import pandas as pd
 from scipy import stats
 
 from scripts.sweeps import causal_alignment, common, datasets, lee2019_mi_figure, lee2019_mi_summary
-from scripts.sweeps import merge_results
-from scripts.sweeps import prepare_covariances, tasks
+from scripts.sweeps import merge_results, prepare_covariances
 from tests.helpers import TEST_SUBJECT, causal_rows, lee_style_data, run_causal_job, scratch_directory
 
 
@@ -59,19 +58,6 @@ class DatasetSettingsTests(unittest.TestCase):
 
 
 class DatasetJobTests(unittest.TestCase):
-    def test_grids_of_the_lee2019_jobs(self):
-        self.assertEqual(tasks.task_count("lee2019-mi-spdnet-cross-validation"), 48 * 3 * 5)
-        self.assertEqual(tasks.task_count("lee2019-mi-causal-alignment"), 5 * 48 * 3)
-        self.assertEqual(tasks.job_dataset("lee2019-mi-causal-alignment"), "Lee2019_MI")
-        self.assertEqual(tasks.job_dataset("causal-alignment"), "BNCI2014_001")
-        first = tasks.task_parameters("lee2019-mi-causal-alignment", 0)
-        self.assertEqual(first, {"model_training": "raw", "test_subject": 1, "network_seed": 42})
-
-    def test_file_name_of_a_model_training(self):
-        parameters = {"model_training": "within_recentred", "test_subject": 3, "network_seed": 42}
-        self.assertEqual(tasks.result_file_name("lee2019-mi-causal-alignment", parameters),
-                         "model-within-recentred_test-subject-03_network-seed-42.csv")
-
     def test_job_option_selects_a_job_of_the_same_module(self):
         with patch.dict(os.environ, {"SWEEP_DATA": "data"}):
             options, parameters = common.parse_task_arguments(

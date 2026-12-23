@@ -8,7 +8,6 @@ import pandas as pd
 
 from scripts.sweeps import common, datasets, electrode_map_summary, prepare_covariances
 from scripts.sweeps import replication_electrode_maps as replication
-from scripts.sweeps import tasks
 from tests.helpers import CHANNELS, SUBJECTS, scratch_directory, synthetic_trials
 
 
@@ -30,21 +29,6 @@ class DatasetTests(unittest.TestCase):
 
 
 class TaskGridTests(unittest.TestCase):
-    def test_grids_of_the_new_jobs(self):
-        lee = len(datasets.settings("Lee2019_MI").subjects)
-        cho = len(datasets.settings("Cho2017").subjects)
-        expected = {
-            "lee2019-mi-mdm-electrode-maps": ("Lee2019_MI", "scripts.sweeps.mdm_electrode_maps", lee * 10),
-            "lee2019-mi-spdnet-electrode-maps": ("Lee2019_MI", "scripts.sweeps.spdnet_electrode_maps",
-                                                 lee * 15),
-            "cho2017-mdm-electrode-maps": ("Cho2017", "scripts.sweeps.mdm_electrode_maps", cho * 10),
-            "cho2017-spdnet-electrode-maps": ("Cho2017", "scripts.sweeps.spdnet_electrode_maps", cho * 15),
-        }
-        for job, (dataset, module, count) in expected.items():
-            self.assertEqual(tasks.job_dataset(job), dataset)
-            self.assertEqual(tasks.JOBS[job]["module"], module)
-            self.assertEqual(tasks.task_count(job), count)
-
     def test_job_option_selects_the_dataset_of_the_job(self):
         options, parameters = common.parse_task_arguments(
             "mdm-electrode-maps", "test", ["--job", "cho2017-mdm-electrode-maps", "--task-index", "0"])

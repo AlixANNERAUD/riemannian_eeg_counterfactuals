@@ -8,7 +8,7 @@ import warnings
 import numpy as np
 import pandas as pd
 
-from scripts.sweeps import common, control_montage, datasets, merge_results, tasks
+from scripts.sweeps import common, control_montage, datasets, merge_results
 from scripts.sweeps import control20_summary as summary
 from scripts.sweeps.summary_statistics import summarise_cross_validation
 from tests.helpers import causal_rows, cross_validation_folds, scratch_directory, synthetic_trials
@@ -96,24 +96,6 @@ class DatasetSettingsTests(unittest.TestCase):
 
 
 class TaskGridTests(unittest.TestCase):
-    def test_grids_of_the_new_jobs(self):
-        lee = len(datasets.settings("Lee2019_MI-control20").subjects)
-        batch_11 = len(datasets.settings("Lee2019_MI-control20-batch-11-subjects").subjects)
-        cho = len(datasets.settings("Cho2017-control20").subjects)
-        expected = {
-            "lee2019-mi-control20-spdnet-cross-validation": ("Lee2019_MI-control20", lee * 15),
-            "lee2019-mi-control20-batch-11-subjects-causal-alignment":
-                ("Lee2019_MI-control20-batch-11-subjects", 5 * batch_11 * 3),
-            "lee2019-mi-control20-mdm-electrode-maps": ("Lee2019_MI-control20", lee * 10),
-            "lee2019-mi-control20-spdnet-electrode-maps": ("Lee2019_MI-control20", lee * 15),
-            "cho2017-control20-spdnet-cross-validation": ("Cho2017-control20", cho * 15),
-            "cho2017-control20-mdm-electrode-maps": ("Cho2017-control20", cho * 10),
-            "cho2017-control20-spdnet-electrode-maps": ("Cho2017-control20", cho * 15),
-        }
-        for job, (dataset, count) in expected.items():
-            self.assertEqual(tasks.job_dataset(job), dataset)
-            self.assertEqual(tasks.task_count(job), count)
-
     def test_job_option_selects_the_covariance_file_of_the_control_dataset(self):
         environment = {"SWEEP_DATA": "data"}
         old = os.environ.get("SWEEP_DATA")

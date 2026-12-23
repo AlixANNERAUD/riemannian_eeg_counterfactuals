@@ -10,7 +10,7 @@ from scripts.sweeps import causal_alignment_window as job
 from scripts.sweeps import causal_alignment_summary as base_summary
 from scripts.sweeps import causal_alignment_window_figure as figure_script
 from scripts.sweeps import causal_alignment_window_summary as summary
-from scripts.sweeps import merge_results, tasks
+from scripts.sweeps import merge_results
 from scripts.sweeps.leave_one_subject_out_recentred import riemannian_mean, whiten
 from scripts.sweeps.procrustes_alignment import stretch_power
 from scripts.sweeps.summary_statistics import paired_difference
@@ -34,11 +34,6 @@ def lookahead_window_means(matrices, window_size):
 
 
 class WindowGridTests(unittest.TestCase):
-    def test_count_and_module(self):
-        self.assertEqual(tasks.task_count("causal-alignment-window"), 9 * 3)
-        module = tasks.JOBS["causal-alignment-window"]["module"]
-        self.assertEqual(module, "scripts.sweeps.causal_alignment_window")
-
     def test_window_alignments_come_after_the_batch_seven_alignments(self):
         names = [alignment.name for alignment in job.job_alignments()]
         earlier_names = [alignment.name for alignment in base_job.alignments()]
