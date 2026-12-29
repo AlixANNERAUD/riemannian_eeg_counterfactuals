@@ -148,10 +148,9 @@ def flip_distance(model, C, target, u, sign, budget) -> float:
 
 
 def budget_of(model, C, target) -> float:
-    from utilities.counterfactuals import whitened_log
+    from utilities.counterfactuals import centres_by_label, distance_to_centre
 
-    index = list(model.classes_).index(target)
-    return float(np.linalg.norm(whitened_log(C, model.covmeans_[index])))
+    return distance_to_centre(C, centres_by_label(model)[target])
 
 
 def compute(data, test_subject: int) -> list[dict]:

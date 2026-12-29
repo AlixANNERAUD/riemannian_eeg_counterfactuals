@@ -30,7 +30,7 @@ from scripts.sweeps.spdnet_directions import prepare_spdnet_task
 
 def compute(data, subject: int, split_seed: int, network_seed: int) -> list[dict]:
     from scripts.sweeps.electrode_map_rows import gradient_directions, random_axis, trial_rows
-    from utilities.counterfactuals import whitened_log
+    from utilities.counterfactuals import distance_to_centre
     from utilities.covariances import validate_covariances
     from utilities.spdnet_counterfactuals import search_target_on_ray_spdnet, spdnet_logits, spdnet_margin_gradient
 
@@ -50,7 +50,7 @@ def compute(data, subject: int, split_seed: int, network_seed: int) -> list[dict
                  "target_name": str(encoder.classes_[target]),
                  "mdm_correct": bool(task["mdm_predictions"][index] == y_test[index])}
         try:
-            budget = float(np.linalg.norm(whitened_log(C, task["centres"][target])))
+            budget = distance_to_centre(C, task["centres"][target])
 
             def search(S):
                 return search_target_on_ray_spdnet(model, C, S, target, budget, grid_size=common.GRID_SIZE,
