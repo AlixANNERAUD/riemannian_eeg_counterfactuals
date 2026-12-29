@@ -31,11 +31,9 @@ def evaluate(X_train, y_train, X_test, y_test) -> tuple[float, float]:
 
 def compute(data, subject: int, split_seed: int) -> list[dict]:
     from scripts.sweeps.mdm_electrode_maps import channel_names
-    from utilities.preprocessing import split_stratified
 
-    covariances, labels = common.subject_trials(data, subject)
+    covariances, labels, train_index, test_index = common.split_subject(data, subject, split_seed)
     names = channel_names(data, covariances.shape[1])
-    train_index, test_index = split_stratified(labels, test_size=common.TEST_SIZE, random_state=split_seed)
     y_train, y_test = labels[train_index], labels[test_index]
     accuracy, margin = evaluate(covariances[train_index], y_train, covariances[test_index], y_test)
 

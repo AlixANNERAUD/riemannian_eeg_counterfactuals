@@ -31,16 +31,9 @@ from scripts.sweeps import common
 
 
 def compute(data, subject: int, split_seed: int) -> list[dict]:
-    from pyriemann.classification import MDM
-
     from utilities.counterfactuals import compare_rank_one_directions, mdm_margin, mdm_margin_gradient
-    from utilities.preprocessing import split_stratified
 
-    covariances, labels = common.subject_trials(data, subject)
-    train_index, test_index = split_stratified(labels, test_size=common.TEST_SIZE, random_state=split_seed)
-    X_test, y_test = covariances[test_index], labels[test_index]
-    model = MDM(metric="riemann").fit(covariances[train_index], labels[train_index])
-    accuracy = float(np.mean(model.predict(X_test) == y_test))
+    model, X_test, y_test, test_index, accuracy = common.fit_subject_mdm(data, subject, split_seed)
 
     rows = compare_rank_one_directions(
         model, X_test, y_test, n_random=common.RANDOM_DIRECTIONS, seed=common.RANDOM_DIRECTION_SEED,

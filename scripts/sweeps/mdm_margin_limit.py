@@ -87,30 +87,21 @@ def axis_columns(problem, model, C, u, sign, target, scale) -> dict:
 
 
 def compute(data, subject: int, split_seed: int) -> list[dict]:
-    from pyriemann.classification import MDM
-
-    from utilities.counterfactuals import _correctly_classified_trials, mdm_margin, whitened_log
-    from utilities.preprocessing import split_stratified
+    from utilities.counterfactuals import distance_to_centre, mdm_margin
     from utilities.rank_one_margin_limit import RankOneMarginProblem, centre_statistics, maximise_supremum
     from utilities.rank_one_optimization import gradient_axis, optimize_rank_one_direction, prepare_rank_one_problem
 
-    covariances, labels = common.subject_trials(data, subject)
-    train_index, test_index = split_stratified(labels, test_size=common.TEST_SIZE, random_state=split_seed)
-    X_test, y_test = covariances[test_index], labels[test_index]
-    model = MDM(metric="riemann").fit(covariances[train_index], labels[train_index])
-    accuracy = float(np.mean(model.predict(X_test) == y_test))
+    model, X_test, y_test, test_index, accuracy = common.fit_subject_mdm(data, subject, split_seed)
 
     rows = []
-    for index, C, initial, target in _correctly_classified_trials(model, X_test, y_test):
+    for C, target, trial in common.correct_mdm_trials(model, X_test, y_test, test_index):
         target_index = list(model.classes_).index(target)
         current, target_centre = model.covmeans_[1 - target_index], model.covmeans_[target_index]
-        row = {"trial_index": index, "subject_trial_index": int(test_index[index]),
-               "initial_class": initial, "target_class": target,
-               "initial_margin": mdm_margin(model, C, target),
+        row = {**trial, "initial_margin": mdm_margin(model, C, target),
                **centre_statistics(current, target_centre),
                "status": "ok", "error": ""}
         try:
-            budget = float(np.linalg.norm(whitened_log(C, target_centre)))
+            budget = distance_to_centre(C, target_centre)
             u, sign = gradient_axis(model, C, target)
             sign = int(sign)
             optimised = optimize_rank_one_direction(

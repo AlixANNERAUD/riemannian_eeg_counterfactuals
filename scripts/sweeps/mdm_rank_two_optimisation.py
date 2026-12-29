@@ -72,28 +72,16 @@ def model_functions(model, C, target, budget: float) -> rows_module.ModelFunctio
 
 
 def compute(data, subject: int, split_seed: int) -> list[dict]:
-    from pyriemann.classification import MDM
+    from utilities.counterfactuals import centres_by_label, distance_to_centre, mdm_margin, mdm_margin_gradient
 
-    from utilities.counterfactuals import (
-        _correctly_classified_trials, mdm_margin, mdm_margin_gradient, whitened_log,
-    )
-    from utilities.preprocessing import split_stratified
-
-    covariances, labels = common.subject_trials(data, subject)
-    train_index, test_index = split_stratified(labels, test_size=common.TEST_SIZE, random_state=split_seed)
-    X_test, y_test = covariances[test_index], labels[test_index]
-    model = MDM(metric="riemann").fit(covariances[train_index], labels[train_index])
-    accuracy = float(np.mean(model.predict(X_test) == y_test))
+    model, X_test, y_test, test_index, accuracy = common.fit_subject_mdm(data, subject, split_seed)
 
     rows = []
-    trials = _correctly_classified_trials(model, X_test, y_test)
-    for position, (index, C, initial, target) in enumerate(trials):
-        target_index = list(model.classes_).index(target)
-        row = {"trial_index": index, "subject_trial_index": int(test_index[index]),
-               "initial_class": initial, "target_class": target,
-               "initial_margin": mdm_margin(model, C, target), "status": "ok", "error": ""}
+    trials = common.correct_mdm_trials(model, X_test, y_test, test_index)
+    for position, (C, target, trial) in enumerate(trials):
+        row = {**trial, "initial_margin": mdm_margin(model, C, target), "status": "ok", "error": ""}
         try:
-            budget = float(np.linalg.norm(whitened_log(C, model.covmeans_[target_index])))
+            budget = distance_to_centre(C, centres_by_label(model)[target])
             row["budget"] = budget
             functions = model_functions(model, C, target, budget)
             row.update(rows_module.trial_columns(

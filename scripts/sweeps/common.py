@@ -122,6 +122,40 @@ def subject_trials(data: dict, subject: int) -> tuple[np.ndarray, np.ndarray]:
     return data["covariances"][mask], data["labels"][mask]
 
 
+def split_subject(data: dict, subject: int, split_seed: int) -> tuple:
+    """Covariances and labels of one subject, and the indices of one 80/20 split (train, test)."""
+    from utilities.preprocessing import split_stratified
+
+    covariances, labels = subject_trials(data, subject)
+    train_index, test_index = split_stratified(labels, test_size=TEST_SIZE, random_state=split_seed)
+    return covariances, labels, train_index, test_index
+
+
+def fit_subject_mdm(data: dict, subject: int, split_seed: int) -> tuple:
+    """MDM of one subject and one 80/20 split.
+
+    Returns the model, the test covariances, the test labels, the indices of
+    the test trials among the trials of the subject and the test accuracy.
+    """
+    from pyriemann.classification import MDM
+
+    covariances, labels, train_index, test_index = split_subject(data, subject, split_seed)
+    X_test, y_test = covariances[test_index], labels[test_index]
+    model = MDM(metric="riemann").fit(covariances[train_index], labels[train_index])
+    accuracy = float(np.mean(model.predict(X_test) == y_test))
+    return model, X_test, y_test, test_index, accuracy
+
+
+def correct_mdm_trials(model, X_test, y_test, test_index):
+    """For each test trial that the MDM classifies correctly: covariance, target class, first columns of a row."""
+    from utilities.counterfactuals import _correctly_classified_trials
+
+    for index, C, initial, target in _correctly_classified_trials(model, X_test, y_test):
+        trial = {"trial_index": index, "subject_trial_index": int(test_index[index]),
+                 "initial_class": initial, "target_class": target}
+        yield C, target, trial
+
+
 def first_session_mask(sessions, subject: int) -> tuple[np.ndarray, np.ndarray]:
     """Mask of the first of the two sessions of one subject, and the two session names."""
     session_names = np.unique(sessions)
