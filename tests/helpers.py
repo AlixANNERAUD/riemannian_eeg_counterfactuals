@@ -318,7 +318,6 @@ def synthetic_spdnet_task():
 
     X, y = two_class_dataset(seed=1, n_per_class=8, n_channels=5)
     encoder = LabelEncoder().fit(y)
-    y_int = encoder.transform(y)
     model = freeze_spdnet_float64(build_spdnet(5, seed=3).eval())
     mdm = MDM(metric="riemann").fit(X, y)
     centres = {code: mdm.covmeans_[list(mdm.classes_).index(encoder.classes_[code])] for code in (0, 1)}
