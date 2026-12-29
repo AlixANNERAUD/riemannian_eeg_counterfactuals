@@ -2,7 +2,7 @@
 
 Ce document résume les résultats des notebooks 01 à 09 et des calculs sur le cluster, pour la rédaction du rapport et des comptes rendus. Chaque chiffre vient de la version commitée du notebook indiqué (exécution sur CPU). Les notebooks donnent le détail, les figures et le code.
 
-État au 23 décembre 2026. Les travaux en cours sont listés en section 10 et dans l'issue [#1](https://github.com/AlixANNERAUD/riemannian_eeg_counterfactuals/issues/1).
+État au 29 décembre 2026. Les travaux en cours sont listés en section 10 et dans l'issue [#1](https://github.com/AlixANNERAUD/riemannian_eeg_counterfactuals/issues/1).
 
 ## 1. Question
 
@@ -20,8 +20,8 @@ Deux classifieurs sont expliqués : le **MDM** (distance minimale aux centres de
 | Élément | Choix |
 |---|---|
 | Jeu de données | BNCI2014_001 (MOABB), 9 sujets, 2 sessions |
-| Second jeu de données (8.21 à 8.23) | Lee2019_MI (MOABB), 48 sujets sur 54, 2 sessions, 62 électrodes, 200 essais par session |
-| Troisième jeu de données (8.22 et 8.23) | Cho2017 (MOABB), 52 sujets, 1 session, 64 électrodes, 200 essais (240 pour 3 sujets) |
+| Second jeu de données (8.21 à 8.25) | Lee2019_MI (MOABB), 48 sujets sur 54, 2 sessions, 62 électrodes, 200 essais par session |
+| Troisième jeu de données (8.22 à 8.25) | Cho2017 (MOABB), 52 sujets, 1 session, 64 électrodes, 200 essais (240 pour 3 sujets) |
 | Sous-ensemble d'électrodes (8.23) | 20 électrodes sensorimotrices de Lee2019_MI (54 sujets) et de Cho2017 (52 sujets), sous-matrices des covariances |
 | Montage témoin (8.24) | 20 électrodes loin du cortex moteur de Lee2019_MI (53 sujets) et de Cho2017 (52 sujets), sous-matrices des covariances |
 | Classes | main gauche, main droite |
@@ -763,6 +763,54 @@ Trois écarts appariés : S, sensorimoteur − toutes ; C, témoin − toutes ; 
 
 **Ce qui n'est pas montré** : que la plus petite perte du SPDNet avec rotation vienne d'une meilleure rotation plutôt que d'un effet de plancher ; un effet de la position pour le SPDNet en validation croisée ; quelle propriété des électrodes sensorimotrices aide le MDM. Le montage témoin est un seul montage, choisi par une seule règle. Ses électrodes frontales enregistrent les mouvements des yeux, ses occipitales le rythme alpha visuel, et ses pariétales (P1, Pz, P2, P7, P8) sont proches des électrodes sensorimotrices : un petit effet de la position peut rester caché. La correction de Holm est faite par jeu de données et par famille, pas entre jeux de données ; les précisions de chaque modèle de l'alignement et les rapports C / S ont été calculés après le calcul.
 
+### 8.25 Vérification des explications (quinzième lot)
+
+Quatre questions sur les contrefactuels de l'axe du gradient : (1) sont-ils plausibles ? (2) changent-ils les côtés gauche et droit comme le fait l'imagination d'un mouvement ? (3) l'énergie postérieure vient-elle de la flèche affichée à l'écran ? (4) les cartes sont-elles d'accord avec l'importance des électrodes mesurée par retrait (de Surrel et al.) ? BNCI2014_001 est le jeu principal ; Lee2019_MI (48 sujets) et Cho2017 (52 sujets) répliquent les questions 1, 2 et 4. Les critères ont été fixés avant le calcul. Une règle d'arrêt numérique a été ajoutée après l'échec de la première fusion, avant la lecture des verdicts. Détail : section 25 de `results/sweeps/README.md`, figure `figures/41-plausibilite-contrefactuels.png`.
+
+Deux arrêts : **sur la frontière** (marge juste au-dessus de 0) et **à la marge typique** (marge médiane des vrais essais bien classés de la classe cible).
+
+**Question 1, plausibilité.** « Dans le nuage » : part des contrefactuels aussi proches des essais d'entraînement de la classe cible que 95 % des vrais essais de cette classe (seuil fixé : 0,85). « Voisins » : part de la classe cible parmi les 10 plus proches essais, moins la même part pour les vrais essais (seuil fixé : −0,10). Moyenne des sujets, axe du gradient (rang 1) :
+
+| Jeu de données, modèle | Dans le nuage : essai de départ | frontière [IC 95 %] | marge typique [IC 95 %] | Voisins : essai de départ | frontière [IC 95 %] | marge typique [IC 95 %] |
+|---|---|---|---|---|---|---|
+| BNCI2014_001, MDM | 0,81 | 0,69 [0,56 ; 0,83], dehors | 0,41 [0,22 ; 0,61], dehors | −0,35 | −0,14 [−0,26 ; −0,03], non conclu | +0,07 [+0,03 ; +0,11], comme la cible |
+| BNCI2014_001, SPDNet | 0,82 | 0,82 [0,74 ; 0,90], non conclu | 0,71 [0,56 ; 0,87], non conclu | −0,32 | −0,21 [−0,37 ; −0,06], non conclu | −0,11 [−0,20 ; −0,02], non conclu |
+| Lee2019_MI, MDM | 0,91 | 0,70 [0,66 ; 0,74], dehors | 0,36 [0,30 ; 0,42], dehors | −0,17 | −0,06 [−0,09 ; −0,03], comme la cible | +0,05 [+0,04 ; +0,07], comme la cible |
+| Lee2019_MI, SPDNet | 0,91 | 0,91 [0,88 ; 0,95], dedans | 0,90 [0,85 ; 0,94], dedans | −0,15 | −0,13 [−0,17 ; −0,08], non conclu | −0,10 [−0,14 ; −0,07], non conclu |
+| Cho2017, MDM | 0,93 | 0,82 [0,78 ; 0,86], non conclu | 0,60 [0,53 ; 0,67], dehors | −0,09 | −0,01 [−0,03 ; +0,01], comme la cible | +0,07 [+0,06 ; +0,08], comme la cible |
+| Cho2017, SPDNet | 0,94 | 0,93 [0,91 ; 0,95], dedans | 0,92 [0,89 ; 0,94], dedans | −0,07 | −0,06 [−0,08 ; −0,03], comme la cible | −0,04 [−0,07 ; −0,01], comme la cible |
+
+- **MDM : à la marge typique, le contrefactuel de rang 1 a les voisins de la classe cible, mais il est hors du nuage de données**, sur les trois jeux de données. S'éloigner de la frontière améliore les voisins et aggrave la sortie.
+- **SPDNet, sur Lee2019_MI et Cho2017 : le contrefactuel reste dans le nuage, mais ses voisins changent peu.** Il est à la frontière aussi souvent dans le nuage que l'essai de départ, et ses voisins changent de 0,02 seulement. La décision du réseau change donc presque sans que l'essai change de voisinage, ce qui ressemble plus à une attaque adverse qu'à un essai de l'autre classe (interprétation, non testée).
+- **Trois composantes restent plus souvent dans le nuage qu'une seule**, dans les 12 cas (sans test) : par exemple 0,80 contre 0,69 (MDM, BNCI2014_001, frontière). Pour le SPDNet à la frontière sur Lee2019_MI et Cho2017, le gain est inférieur à 0,01. Les voisins sont presque les mêmes avec 1 et 3 composantes.
+- Les deux critères ne sont remplis ensemble que sur Cho2017 (SPDNet ; MDM à la frontière avec 3 composantes), où les essais de départ ont déjà presque les voisins de la classe cible.
+- La géodésique vers la moyenne de l'autre classe reste dans le nuage (0,98 à 1,00), mais elle est de rang plein, et plus longue à la frontière. La mesure favorise les points proches de la moyenne.
+
+**Question 2, contraste gauche-droite.** Part des contrefactuels dont la puissance de C3 et de C4 change dans le sens attendu, moins la même part pour un axe au hasard (rang 1, frontière) :
+
+| Jeu de données | MDM [IC 95 %], p Holm | SPDNet [IC 95 %], p Holm |
+|---|---|---|
+| BNCI2014_001 | +0,34 [+0,16 ; +0,53], p = 0,005 | +0,13 [−0,15 ; +0,40], p = 0,83 |
+| Lee2019_MI | +0,25 [+0,16 ; +0,33], p = 8·10⁻⁷ | +0,26 [+0,19 ; +0,33], p = 6·10⁻⁹ |
+| Cho2017 | +0,13 [+0,04 ; +0,22], p = 0,014 | +0,12 [+0,05 ; +0,18], p = 0,003 |
+
+- **Le contraste attendu apparaît plus souvent qu'au hasard dans 5 cas sur 6** (montré ; le cas restant, SPDNet sur BNCI2014_001, n'est pas démontré avec 9 sujets). Les verdicts sont les mêmes à la marge typique et avec 3 composantes.
+- La carte des changements de puissance ressemble à la différence entre les classes du sujet plus qu'avec un axe au hasard, dans les 6 cas (corrélation : +0,35 à +0,67 de plus, rang 1, frontière). Les modèles apprennent sur ces mêmes essais : c'est un accord avec les données, pas une preuve physiologique.
+
+**Question 3, flèche à l'écran** (BNCI2014_001) : l'énergie postérieure des cartes n'est pas plus grande de façon démontrée dans la fenêtre qui contient la flèche (0 à 2 s) que dans la suivante (2 à 4 s) : écarts de −0,001 à +0,029, p Holm de 0,59 à 0,97. Avec 9 sujets, un effet jusqu'à 0,09 n'est pas exclu.
+
+**Question 4, retrait d'électrodes** (MDM ; corrélation de Spearman avec la perte de précision, moins celle d'un axe au hasard ; 3 composantes pondérées) :
+
+| Jeu de données | Motif [IC 95 %], p Holm | Filtre [IC 95 %], p Holm |
+|---|---|---|
+| BNCI2014_001 | −0,18 [−0,52 ; +0,15], p = 0,24 | +0,26 [+0,02 ; +0,49], p = 0,075 |
+| Lee2019_MI | +0,19 [+0,10 ; +0,28], p = 7·10⁻⁵ | +0,23 [+0,17 ; +0,29], p = 5·10⁻⁹ |
+| Cho2017 | +0,05 [−0,01 ; +0,10], p = 0,096 | +0,12 [+0,07 ; +0,18], p = 10⁻⁴ |
+
+- **Le filtre est d'accord avec l'importance des électrodes sur les deux réplications, le motif sur Lee2019_MI seulement.** Rien n'est démontré sur BNCI2014_001. Les corrélations sont petites.
+
+**Ce qui n'est pas montré** : qu'un contrefactuel de rang 1 soit un essai plausible de l'autre classe sur BNCI2014_001 ou Lee2019_MI ; l'absence d'effet de la flèche ; un écart entre le motif et le filtre (non testé ici). La distance de la question 1 est celle du MDM, donc la mesure n'est pas neutre entre les deux modèles. Pour le MDM sur Lee2019_MI, 10 % (frontière) et 16 % (marge typique) des recherches de rang 1 échouent, et les valeurs portent sur les autres ; à la marge typique, le sujet 29 n'a aucune valeur (47 sujets sur 48).
+
 ## 9. Ce qui est montré et ce qui ne l'est pas
 
 **Montré** :
@@ -781,13 +829,16 @@ Trois écarts appariés : S, sensorimoteur − toutes ; C, témoin − toutes ; 
 - sur Lee2019_MI (48 sujets) et Cho2017 (52 sujets), l'axe du gradient fait basculer le SPDNet pour presque tous les essais et le MDM pour 89,9 % et 98,9 % des essais, à 1,9 à 2,9 fois la distance du gradient complet ; sur Lee2019_MI, les motifs de rang 1 des deux modèles ont plus d'énergie sur les électrodes motrices que des axes au hasard (+0,12 et +0,09, p Holm 6·10⁻⁵) ; sur Cho2017, ce n'est pas établi (MDM : +0,04, p Holm 0,062), sauf pour le MDM sur C3 et C4 seules (+0,015, p Holm 0,034) (8.22).
 - à enregistrements égaux, garder 20 électrodes sensorimotrices rend le MDM plus précis (+7,7 points sur Lee2019_MI, +3,8 sur Cho2017) et réduit l'écart avec le SPDNet de 41 % et 50 % (pour Cho2017, en partie par une baisse non démontrée du SPDNet) ; les 62 et 64 électrodes sans sélection sont donc une des causes de la faiblesse du MDM. Le même sous-ensemble réduit le coût du rang 1 pour les deux modèles et les deux jeux de données (MDM : de 2,45 à 1,72 et de 2,94 à 1,82 fois la distance du gradient complet ; SPDNet : −0,08), et réduit d'environ 3 points la perte du SPDNet avec la rotation de Procrustes sur Lee2019_MI, sans la supprimer (le SPDNet recentré baisse aussi de 1,4 point, sans test) (8.23). Seul, ce lot ne sépare pas le nombre d'électrodes de leur position ; 8.24 les sépare pour le MDM.
 - avec 20 électrodes témoins loin du cortex moteur, sur les mêmes enregistrements et les mêmes sujets, le MDM n'est pas plus précis qu'avec toutes les électrodes, et il est moins précis qu'avec les 20 électrodes sensorimotrices (−7,7 points sur Lee2019_MI, −4,5 sur Cho2017, p Holm 0,044, près du seuil) : le gain du MDM en 8.23 suit la position des électrodes, pas leur nombre seul. Limites : les électrodes frontales et occipitales du montage témoin enregistrent aussi les mouvements des yeux et le rythme alpha visuel, et ses électrodes pariétales (P1, Pz, P2) sont proches des électrodes sensorimotrices, donc un petit effet de la position peut rester caché. Le coût du rang 1 du MDM baisse presque autant avec le montage témoin qu'avec le montage sensorimoteur (80 % et 97 % de la baisse, sans intervalle) : cette baisse suit surtout le nombre d'électrodes. Le montage témoin fait baisser la précision du SPDNet (−5,5 et −3,2 points) (8.24).
+- les contrefactuels de rang 1 changent la puissance de C3 et de C4 dans le sens attendu plus souvent que des axes au hasard, dans 5 cas (jeu de données, modèle) sur 6 (8.25).
+- le contrefactuel de rang 1 du MDM sort du nuage de données de la classe cible sur BNCI2014_001 et Lee2019_MI (0,69 et 0,70 des contrefactuels dans le nuage à la frontière, 0,41 et 0,36 à la marge typique) ; celui du SPDNet y reste sur Lee2019_MI et Cho2017, mais il bouge peu et garde presque les voisins de l'essai de départ (8.25).
 
 **Pas montré** :
 
 - que l'axe **le plus fort** du SPDNet ressemble à celui du MDM : c'est vrai sur le cas du notebook 07, faux sur la moitié des essais en général ;
 - la plus courte modification de rang 1 possible : l'optimisation trouve un minimum local, et le plancher |marge| / 2 est trop loin pour borner ce qui reste à gagner ;
 - la plus courte modification de rang 2 possible : l'optimisation trouve un minimum local près du plan du gradient (8.19) ;
-- la plausibilité physiologique des covariances modifiées : les basculements sont pile sur la frontière (marge de l'ordre de 10⁻⁷), donc fragiles ;
+- la plausibilité des covariances modifiées : sur BNCI2014_001 et Lee2019_MI, il n'est pas montré que les contrefactuels de rang 1 ou 3 remplissent à la fois les deux critères (être dans le nuage de données, avoir les voisins d'un vrai essai de la classe cible) (8.25). Les basculements sur la frontière (marge de l'ordre de 10⁻⁷) sont fragiles, et s'en éloigner fait sortir le MDM du nuage ;
+- que l'énergie postérieure des cartes vienne ou ne vienne pas de la flèche affichée à l'écran (8.25) ;
 - la stabilité des filtres et des motifs d'un tirage, d'une graine ou d'un sujet à l'autre ;
 - un budget justifié pour le SPDNet, qui n'a pas de centres de classe ;
 - qu'un modèle appris sur d'autres sujets fasse mieux qu'un modèle appris sur le sujet lui-même, à alignement égal (8.9) ;
@@ -802,7 +853,6 @@ Trois écarts appariés : S, sensorimoteur − toutes ; C, témoin − toutes ; 
 Le détail et l'ordre de priorité sont dans l'issue [#1](https://github.com/AlixANNERAUD/riemannian_eeg_counterfactuals/issues/1).
 
 - **Marge minimale κ et budget** : à choisir avec l'encadrant. En rang 1, le MDM a un plafond par essai (8.12) : κ = 0,25 est atteignable pour 80,5 % des essais avec l'axe du gradient, κ = 0,5 pour 50,7 %, quel que soit le budget.
-- **Vérification des explications (lot 15)** : protocole et critères fixés dans la section 25 de `results/sweeps/README.md` (plausibilité, contraste gauche-droite, signal visuel, retrait d'électrodes). Calcul non lancé, aucun résultat.
 
 ## 11. Reproduire
 

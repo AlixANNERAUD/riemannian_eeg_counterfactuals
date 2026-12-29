@@ -59,8 +59,9 @@ python -m scripts.sweeps.merge_results --results-directory sweep-results --outpu
 | 12 | 22 | `lee2019-mi-spdnet-electrode-maps`, `lee2019-mi-mdm-electrode-maps`, `cho2017-spdnet-electrode-maps`, `cho2017-mdm-electrode-maps` | `f3ceade` (Lee2019_MI and preparation of Cho2017), `2941e16` (Cho2017) | 14 December | 3510783 (Lee2019_MI), preparation 3510785, 3510931 (Cho2017), resume 3510932 | 1200 + 1300 = 2500 | 22 min 12 s; 11 min 44 s (preparation 3 min 10 s) | Median 310 s and 142 s per SPDNet task, 31 s and 14 s per MDM task. |
 | 13 | 23 | the 9 jobs of section 23 | `0b4eca1` (preparation `4281c78`) | 15 December | preparation 3521252, sweep 3521267, resume 3521268 | 6550 | 1 h 34 min 20 s (preparation 2 min 46 s) | No task log has an error. |
 | 14 | 24 | the 7 jobs of section 24 | `86f361e` (preparation `c8ab740`) | 15 December | preparation 3521976, sweep 3522015, resume 3522016 | 4920 | 48 min 22 s (preparation 2 min 22 s) | No task log has an error. |
+| 15 | 25 | the 13 jobs of section 25 | `6cd7af8`; 856 tasks again with `413dbc0` | 29 December | preparation 3538232, sweep 3538233, resume 3538234, tasks computed again 3541826, merge 3541827 | 4265; 856 | 2 h 9 min 29 s (preparation 19 min 24 s); 47 min 5 s | 856 tasks computed again after the numerical limit rule of section 25. |
 
-All the tasks of each batch completed without errors, and each resume job found no pending task. Batch 15 has no row (section 25 gives its commands).
+All the tasks of each batch completed without errors, and each resume job found no pending task.
 
 ### Special preparations
 
@@ -198,6 +199,7 @@ python -m scripts.sweeps.lee2019_mi_figure                   # figures/29-replic
 python -m scripts.sweeps.replication_figures                 # figures/30-*.png to figures/32-*.png
 python -m scripts.sweeps.sensorimotor20_figures              # figures/33-*.png to figures/36-*.png
 python -m scripts.sweeps.control20_figures                   # figures/37-*.png to figures/40-*.png
+python -m scripts.sweeps.explanation_checks_figure           # figures/41-plausibilite-contrefactuels.png
 ```
 
 ### Seeds, splits and conventions
@@ -1914,7 +1916,7 @@ Figures: `figures/37-montage-temoin-precision.png` (cross-validation accuracy of
 
 ## 25. Explanation checks of the counterfactuals (`*_explanation_checks_*`, `*_electrode_removal_*`, `explanation_checks_*`)
 
-No result yet: the criteria were fixed before the computation.
+The criteria were fixed before the computation. The rule of the numerical limit was added after the first merge failed and before a verdict was read.
 
 Questions:
 
@@ -1932,6 +1934,8 @@ BNCI2014_001 is the main data set. Lee2019_MI and Cho2017 are replications of qu
 Directions: `gradient_rank1` (the strongest component of `G`), `gradient_rank3` (the 3 strongest), `gradient` (`G`), `reference` (the geodesic to `M_t`) and the control `random_rank1`. The control is a random unit axis u with the sign s of `s u^T G u > 0`. The axis has one draw per subject and trial (`control_axis`), so the subjects do not share the errors of the control. The earlier jobs use the same axes for all the subjects. It does no search: it moves by the distance of `gradient_rank1` of the same trial and stop, and it fails when `gradient_rank1` fails.
 
 Stops: `boundary` is the first margin above 0, within 1 δ(C, M_t). `typical` is the first margin above κ_typical, within 3 δ(C, M_t). For one model, split and target class, κ_typical is the median margin toward t of the test trials of class t that the model classifies correctly. A counterfactual on the boundary is at equal distance from the two classes, and a typical real trial is not there. A rank-one ray of the MDM has a finite margin limit, so it can fail to reach κ_typical (`success` is False). Each comparison gives the failure rate (`failure_rate`, mean over the subjects).
+
+**Numerical limit.** A long rank-one ray leaves the range of double precision. So a search and the control stop when the condition number of `X` passes 1e13 (`MAXIMUM_CONDITION`). A search that reaches this limit without a crossing is a failed search, and its column `error` is `numerical limit`. The limit comes from a comparison with 40-digit arithmetic on 36 cases (Lee2019_MI, subjects 17, 29 and 34, gradient axis and random axis). At a condition number of 1e13, the error is at most 4.3e-5 on the margin and 1.6e-3 on the AIRM distance. At 1e15, it is 1e-3 and 0.17.
 
 The unit is the subject. A value of a subject pools its counterfactuals over the splits and network seeds. A failed search has no counterfactual. Intervals are 95 % Student intervals over the subjects. A Holm family is inside one model and one data set. A difference is significant when its Holm p-value is below 0.05.
 
@@ -1960,8 +1964,133 @@ The unit is the subject. A value of a subject pools its counterfactuals over the
 - **Criterion.** Value of a subject: the Spearman correlation over the electrodes of `accuracy_importance` with a map, minus the same correlation with the map of the random axis. Holm over {pattern, filter}, once for the weighted map of components 1 to 3 and once for component 1: `above_random`, `below_random` or `not_shown`.
 - A constant importance map gives no correlation. The subject leaves the comparison, and `subjects_without_value` counts it. With no subject left, the verdict is `not_available`.
 
+### Results, question 1: plausibility
+
+Mean of the subjects and 95 % interval. The verdicts use the unrounded values.
+
+| Data set, model | Direction, stop | Failed searches | Share inside the data | Verdict | Target neighbours, difference from the real trials | Verdict |
+|---|---|---|---|---|---|---|
+| BNCI2014_001, MDM | `gradient_rank1`, `boundary` | 2.3 % | 0.69 [0.56; 0.83] | `outside` | −0.14 [−0.26; −0.03] | `inconclusive` |
+| BNCI2014_001, MDM | `gradient_rank3`, `boundary` | 0.1 % | 0.80 [0.70; 0.90] | `inconclusive` | −0.14 [−0.25; −0.02] | `inconclusive` |
+| BNCI2014_001, MDM | `gradient_rank1`, `typical` | 5.3 % | 0.41 [0.22; 0.61] | `outside` | +0.07 [+0.03; +0.11] | `like_target` |
+| BNCI2014_001, MDM | `gradient_rank3`, `typical` | 0.6 % | 0.63 [0.46; 0.80] | `outside` | +0.08 [+0.05; +0.11] | `like_target` |
+| BNCI2014_001, SPDNet | `gradient_rank1`, `boundary` | 0.0 % | 0.82 [0.74; 0.90] | `inconclusive` | −0.21 [−0.37; −0.06] | `inconclusive` |
+| BNCI2014_001, SPDNet | `gradient_rank3`, `boundary` | 0.0 % | 0.88 [0.82; 0.93] | `inconclusive` | −0.22 [−0.38; −0.06] | `inconclusive` |
+| BNCI2014_001, SPDNet | `gradient_rank1`, `typical` | 2.0 % | 0.71 [0.56; 0.87] | `inconclusive` | −0.11 [−0.20; −0.02] | `inconclusive` |
+| BNCI2014_001, SPDNet | `gradient_rank3`, `typical` | 2.0 % | 0.86 [0.79; 0.93] | `inconclusive` | −0.12 [−0.21; −0.02] | `inconclusive` |
+| Lee2019_MI, MDM | `gradient_rank1`, `boundary` | 10.2 % | 0.70 [0.66; 0.74] | `outside` | −0.06 [−0.09; −0.03] | `like_target` |
+| Lee2019_MI, MDM | `gradient_rank3`, `boundary` | 3.7 % | 0.79 [0.75; 0.83] | `outside` | −0.05 [−0.09; −0.02] | `like_target` |
+| Lee2019_MI, MDM | `gradient_rank1`, `typical` | 15.9 % | 0.36 [0.30; 0.42] | `outside` | +0.05 [+0.04; +0.07] | `like_target` |
+| Lee2019_MI, MDM | `gradient_rank3`, `typical` | 6.9 % | 0.56 [0.50; 0.62] | `outside` | +0.06 [+0.05; +0.08] | `like_target` |
+| Lee2019_MI, SPDNet | `gradient_rank1`, `boundary` | 0.0 % | 0.91 [0.88; 0.95] | `inside` | −0.13 [−0.17; −0.08] | `inconclusive` |
+| Lee2019_MI, SPDNet | `gradient_rank3`, `boundary` | 0.0 % | 0.92 [0.88; 0.95] | `inside` | −0.13 [−0.17; −0.09] | `inconclusive` |
+| Lee2019_MI, SPDNet | `gradient_rank1`, `typical` | 1.0 % | 0.90 [0.85; 0.94] | `inside` | −0.10 [−0.14; −0.07] | `inconclusive` |
+| Lee2019_MI, SPDNet | `gradient_rank3`, `typical` | 0.4 % | 0.91 [0.88; 0.95] | `inside` | −0.11 [−0.15; −0.07] | `inconclusive` |
+| Cho2017, MDM | `gradient_rank1`, `boundary` | 1.1 % | 0.82 [0.78; 0.86] | `inconclusive` | −0.01 [−0.03; +0.01] | `like_target` |
+| Cho2017, MDM | `gradient_rank3`, `boundary` | 0.1 % | 0.89 [0.87; 0.92] | `inside` | −0.01 [−0.03; +0.01] | `like_target` |
+| Cho2017, MDM | `gradient_rank1`, `typical` | 2.3 % | 0.60 [0.53; 0.67] | `outside` | +0.07 [+0.06; +0.08] | `like_target` |
+| Cho2017, MDM | `gradient_rank3`, `typical` | 0.2 % | 0.78 [0.73; 0.83] | `outside` | +0.07 [+0.06; +0.08] | `like_target` |
+| Cho2017, SPDNet | `gradient_rank1`, `boundary` | 0.0 % | 0.93 [0.91; 0.95] | `inside` | −0.06 [−0.08; −0.03] | `like_target` |
+| Cho2017, SPDNet | `gradient_rank3`, `boundary` | 0.0 % | 0.94 [0.92; 0.96] | `inside` | −0.06 [−0.09; −0.03] | `like_target` |
+| Cho2017, SPDNet | `gradient_rank1`, `typical` | 0.0 % | 0.92 [0.89; 0.94] | `inside` | −0.04 [−0.07; −0.01] | `like_target` |
+| Cho2017, SPDNet | `gradient_rank3`, `typical` | 0.0 % | 0.93 [0.91; 0.96] | `inside` | −0.04 [−0.07; −0.01] | `like_target` |
+
+Descriptive values of the same two measures (means of the subjects):
+
+| Data set, model | Inside: original trial | `reference`, `boundary` | `reference`, `typical` | `random_rank1`, `boundary` | `random_rank1`, `typical` | Neighbours: original trial | `reference`, `boundary` | `reference`, `typical` | `random_rank1`, `boundary` | `random_rank1`, `typical` |
+|---|---|---|---|---|---|---|---|---|---|---|
+| BNCI2014_001, MDM | 0.81 | 1.00 | 1.00 | 0.58 | 0.30 | −0.35 | −0.14 | −0.02 | −0.33 | −0.29 |
+| BNCI2014_001, SPDNet | 0.82 | 0.99 | 0.98 | 0.72 | 0.57 | −0.32 | −0.13 | +0.12 | −0.31 | −0.30 |
+| Lee2019_MI, MDM | 0.91 | 1.00 | 0.99 | 0.64 | 0.28 | −0.17 | −0.06 | −0.00 | −0.16 | −0.14 |
+| Lee2019_MI, SPDNet | 0.91 | 1.00 | 0.98 | 0.90 | 0.87 | −0.15 | −0.07 | +0.07 | −0.15 | −0.15 |
+| Cho2017, MDM | 0.93 | 1.00 | 1.00 | 0.78 | 0.53 | −0.09 | −0.01 | +0.04 | −0.09 | −0.08 |
+| Cho2017, SPDNet | 0.94 | 1.00 | 1.00 | 0.93 | 0.90 | −0.07 | +0.02 | +0.14 | −0.07 | −0.07 |
+
+- **MDM: the counterfactual gets target neighbours and leaves the data.** From the boundary to the typical margin, the neighbours become those of the target class, and the share inside the data falls. `gradient_rank1` is `outside` in 5 of 6 rows, and `inconclusive` in the sixth (Cho2017, boundary). Three components stay inside more often than one in every row.
+- **SPDNet on Lee2019_MI and Cho2017: the counterfactual stays inside the data, but its neighbours change little.** The share inside the data at the boundary is the share of the original trial within 0.01. The share of target neighbours increases by 0.02 only. So `inside` does not show that the counterfactual became a trial of the target class.
+- **Three components do not change the neighbours**: the difference between `gradient_rank3` and `gradient_rank1` is at most 0.02.
+- **The failed searches are concentrated.** Subject 29 of Lee2019_MI has no successful `gradient_rank1` search at the typical margin (MDM), so these rows have 47 subjects. Subjects 15, 17 and 34 fail for 57 % to 72 % of their trials.
+- **The two verdicts `inside` and `like_target` are together only on Cho2017** (SPDNet, 4 rows; MDM, `gradient_rank3` at the boundary). There, the original trials already have almost the share of target neighbours of the real trials (−0.09 and −0.07). No row of BNCI2014_001 or Lee2019_MI has the two verdicts.
+- The geodesic to the class mean (`reference`) stays inside the data (0.98 to 1.00), but it is of full rank. At the boundary, it is also longer. At the typical margin on BNCI2014_001 (MDM), its length is close to the length of `gradient_rank1`. For the SPDNet at the boundary, the geodesic fails for 14 % (BNCI2014_001) and 11 % (Lee2019_MI) of the trials. This share is higher than the share of the real trials (0.93 to 0.95): a point near the mean is more central than a real trial, and the measure does not detect this.
+- On BNCI2014_001, the original trials are inside the data of the target class with a share of only 0.81 to 0.82. A share of 0.85 there needs a counterfactual that is more central than its original trial.
+
+### Results, question 2: left and right contrast
+
+Difference from the random axis at the stop `boundary`: mean of the subjects and 95 % interval, with the Holm p-value. The rows of the stop `typical` have the same verdicts, and their means differ by at most 0.03.
+
+| Data set, model | Direction | `contrast_agrees` minus control | Holm p | Verdict | `map_correlation` minus control | Holm p | Verdict |
+|---|---|---|---|---|---|---|---|
+| BNCI2014_001, MDM | `gradient_rank1` | +0.34 [+0.16; +0.53] | 0.005 | `above_control` | +0.67 [+0.59; +0.75] | 9e-08 | `above_control` |
+| BNCI2014_001, MDM | `gradient_rank3` | +0.41 [+0.26; +0.55] | 0.00069 | `above_control` | +0.79 [+0.71; +0.87] | 4.1e-08 | `above_control` |
+| BNCI2014_001, SPDNet | `gradient_rank1` | +0.13 [−0.15; +0.40] | 0.83 | `not_shown` | +0.50 [+0.34; +0.67] | 0.00017 | `above_control` |
+| BNCI2014_001, SPDNet | `gradient_rank3` | +0.17 [−0.11; +0.45] | 0.83 | `not_shown` | +0.63 [+0.47; +0.79] | 8.5e-05 | `above_control` |
+| Lee2019_MI, MDM | `gradient_rank1` | +0.25 [+0.16; +0.33] | 8.5e-07 | `above_control` | +0.51 [+0.46; +0.57] | 9.6e-23 | `above_control` |
+| Lee2019_MI, MDM | `gradient_rank3` | +0.32 [+0.23; +0.41] | 5.3e-09 | `above_control` | +0.66 [+0.62; +0.71] | 3.5e-31 | `above_control` |
+| Lee2019_MI, SPDNet | `gradient_rank1` | +0.26 [+0.19; +0.33] | 6e-09 | `above_control` | +0.36 [+0.31; +0.42] | 2.5e-17 | `above_control` |
+| Lee2019_MI, SPDNet | `gradient_rank3` | +0.28 [+0.20; +0.35] | 5.5e-09 | `above_control` | +0.48 [+0.42; +0.54] | 2.5e-20 | `above_control` |
+| Cho2017, MDM | `gradient_rank1` | +0.13 [+0.04; +0.22] | 0.014 | `above_control` | +0.41 [+0.35; +0.47] | 3.8e-17 | `above_control` |
+| Cho2017, MDM | `gradient_rank3` | +0.19 [+0.11; +0.28] | 0.00015 | `above_control` | +0.65 [+0.61; +0.69] | 3.9e-35 | `above_control` |
+| Cho2017, SPDNet | `gradient_rank1` | +0.12 [+0.05; +0.18] | 0.003 | `above_control` | +0.35 [+0.30; +0.40] | 2.7e-18 | `above_control` |
+| Cho2017, SPDNet | `gradient_rank3` | +0.15 [+0.07; +0.22] | 0.00096 | `above_control` | +0.49 [+0.45; +0.53] | 1.8e-27 | `above_control` |
+
+- **The counterfactual changes the two sides in the expected direction more often than a random axis**, for the two models on Lee2019_MI and Cho2017 and for the MDM on BNCI2014_001. The share of `contrast_agrees` of `gradient_rank1` at the boundary is 0.86 (BNCI2014_001, MDM), 0.65 (BNCI2014_001, SPDNet), 0.76 and 0.78 (Lee2019_MI, MDM and SPDNet) and 0.62 (Cho2017, the two models).
+- For the SPDNet on BNCI2014_001, `contrast_agrees` is `not_shown` (9 subjects, wide intervals), but `map_correlation` is `above_control`.
+- `map_correlation` compares the counterfactual with the class difference of the training trials. The models learn from the same trials. So this measure shows agreement with the data of the subject, not a physiological cause.
+
+### Results, question 3: visual cue
+
+| Model | Map | Early minus late window, weighted posterior energy | Holm p | Verdict |
+|---|---|---|---|---|
+| MDM | pattern | −0.001 [−0.065; +0.063] | 0.97 | `not_shown` |
+| MDM | filter | +0.029 [−0.031; +0.089] | 0.59 | `not_shown` |
+| SPDNet | pattern | +0.024 [−0.025; +0.072] | 0.59 | `not_shown` |
+| SPDNet | filter | +0.022 [−0.034; +0.078] | 0.59 | `not_shown` |
+
+**No effect of the cue is shown.** The intervals include differences up to 0.09, about half of the uniform share (0.18), so the test does not exclude an effect. The accuracy is 0.74 (early) and 0.69 (late) for the MDM, 0.75 and 0.71 for the SPDNet.
+
+### Results, question 4: electrode removal
+
+Spearman correlation with the importance, minus the same correlation for the random axis (MDM). The importance of the margin is descriptive.
+
+| Data set | Components | Map | Importance of the accuracy | Holm p | Verdict | Importance of the margin |
+|---|---|---|---|---|---|---|
+| BNCI2014_001 | 1 to 3, weighted | pattern | −0.18 [−0.52; +0.15] | 0.24 | `not_shown` | +0.34 [+0.15; +0.53] |
+| BNCI2014_001 | 1 to 3, weighted | filter | +0.26 [+0.02; +0.49] | 0.075 | `not_shown` | +0.82 [+0.64; +1.00] |
+| BNCI2014_001 | 1 | pattern | −0.13 [−0.51; +0.25] | 0.63 | `not_shown` | +0.33 [+0.18; +0.47] |
+| BNCI2014_001 | 1 | filter | +0.14 [−0.16; +0.44] | 0.63 | `not_shown` | +0.66 [+0.45; +0.87] |
+| Lee2019_MI | 1 to 3, weighted | pattern | +0.19 [+0.10; +0.28] | 6.8e-05 | `above_random` | +0.41 [+0.31; +0.52] |
+| Lee2019_MI | 1 to 3, weighted | filter | +0.23 [+0.17; +0.29] | 5.1e-09 | `above_random` | +0.48 [+0.42; +0.55] |
+| Lee2019_MI | 1 | pattern | +0.14 [+0.07; +0.22] | 0.00037 | `above_random` | +0.34 [+0.23; +0.44] |
+| Lee2019_MI | 1 | filter | +0.19 [+0.14; +0.25] | 1.6e-08 | `above_random` | +0.39 [+0.32; +0.45] |
+| Cho2017 | 1 to 3, weighted | pattern | +0.05 [−0.01; +0.10] | 0.096 | `not_shown` | +0.20 [+0.12; +0.27] |
+| Cho2017 | 1 to 3, weighted | filter | +0.12 [+0.07; +0.18] | 0.00014 | `above_random` | +0.45 [+0.39; +0.51] |
+| Cho2017 | 1 | pattern | +0.02 [−0.04; +0.07] | 0.60 | `not_shown` | +0.12 [+0.04; +0.21] |
+| Cho2017 | 1 | filter | +0.10 [+0.05; +0.16] | 0.00047 | `above_random` | +0.34 [+0.28; +0.40] |
+
+- **The filter agrees with the electrode importance on Lee2019_MI and Cho2017. The pattern agrees on Lee2019_MI only.** On BNCI2014_001, no agreement is shown (weighted filter: Holm p = 0.075).
+- For the importance of the accuracy, the differences from the random axis are small (at most 0.26): the map of a counterfactual does not replace the removal of electrodes.
+- The mean of the filter is above the mean of the pattern in every row. This is the expected order (the removal of an electrode follows the filter, section 18), but no test compares the two maps here.
+
+### Computed after the results
+
+These values are not in the protocol and have no correction. They are the change from the original trials to the counterfactuals `gradient_rank1`, paired by subject (the original trials include the trials with a failed search), mean of the subjects and 95 % interval, computed from `explanation_checks_subjects.csv`.
+
+| Data set, model | Inside, `boundary` | Inside, `typical` | Neighbours, `boundary` | Neighbours, `typical` |
+|---|---|---|---|---|
+| BNCI2014_001, MDM | −0.12 [−0.19; −0.04] | −0.39 [−0.51; −0.28] | +0.20 [+0.12; +0.29] | +0.42 [+0.23; +0.60] |
+| BNCI2014_001, SPDNet | −0.00 [−0.03; +0.03] | −0.11 [−0.16; −0.06] | +0.10 [+0.05; +0.15] | +0.21 [+0.09; +0.33] |
+| Lee2019_MI, MDM | −0.21 [−0.25; −0.17] | −0.57 [−0.63; −0.51] | +0.11 [+0.09; +0.12] | +0.20 [+0.17; +0.24] |
+| Lee2019_MI, SPDNet | −0.00 [−0.00; +0.00] | −0.02 [−0.02; −0.01] | +0.02 [+0.02; +0.03] | +0.05 [+0.03; +0.06] |
+| Cho2017, MDM | −0.11 [−0.14; −0.08] | −0.33 [−0.39; −0.27] | +0.08 [+0.07; +0.10] | +0.17 [+0.13; +0.20] |
+| Cho2017, SPDNet | −0.00 [−0.01; −0.00] | −0.02 [−0.03; −0.01] | +0.02 [+0.01; +0.02] | +0.03 [+0.03; +0.04] |
+
+The mean of the subject medians of the flip distance (`gradient_rank1`, `boundary`) is 0.95, 2.42 and 1.41 for the MDM and 0.59, 0.62 and 0.43 for the SPDNet (BNCI2014_001, Lee2019_MI, Cho2017).
+
+Figure: `figures/41-plausibilite-contrefactuels.png` (path from the original trial to the boundary and to the typical margin, for the two measures of question 1).
+
 ### Confounds and limits
 
+- Question 1: `d5` and the neighbours use the AIRM distance, which is the distance of the MDM. The measure is not neutral between the two models.
 - Question 1: the percentile of a real test trial is inside its own reference, so the share of the real trials is fixed by construction (0.93 for 29 trials). A counterfactual starts at a real trial, so a short move stays inside the data: read it with the `original` rows. One split has few reference trials (about 29 per class on BNCI2014_001).
 - Question 2: the control has the sign of the gradient, so it is not a neutral direction. It moves by the distance of `gradient_rank1`, also in the comparison with `gradient_rank3`. The comparison uses the trials where both searches succeed, which is a selection at the `typical` stop.
 - Question 3: the motor imagery also changes between the two windows. So a positive difference supports the explanation by the cue and does not prove it. The band-pass filter has zero phase and runs before the cut, so samples near 2 s mix the two windows. The two windows have different models and different correctly classified trials.
@@ -1979,9 +2108,9 @@ The grids are those of the electrode map jobs (10 splits for the MDM, 5 splits x
 | `spdnet-explanation-checks` | 135 | 135 | 135 | 720 | 780 |
 | `mdm-electrode-removal` | 90 | none | none | 480 | 520 |
 
-The 13 jobs have 4265 tasks. A task writes one CSV file, and the column `row_kind` gives the kind of a row: `counterfactual` (one row per trial, direction and stop), `real` (the reference values of the real test trials), `map` (mean energy maps of the task) or `split` (accuracy, κ_typical, `D_C3 - D_C4`). The merge writes one table per kind, `<prefix>_<model>_explanation_checks_{trials,real,maps,splits}`, and `<prefix>_mdm_electrode_removal_electrodes.csv`. The summary writes `explanation_checks_subjects.csv`, `explanation_checks_comparisons.csv` and `explanation_checks_verdicts.csv`. There is no figure.
+The 13 jobs have 4265 tasks. A task writes one CSV file, and the column `row_kind` gives the kind of a row: `counterfactual` (one row per trial, direction and stop), `real` (the reference values of the real test trials), `map` (mean energy maps of the task) or `split` (accuracy, κ_typical, `D_C3 - D_C4`). The merge writes one table per kind, `<prefix>_<model>_explanation_checks_{trials,real,maps,splits}`, and `<prefix>_mdm_electrode_removal_electrodes.csv`. The summary writes `explanation_checks_subjects.csv`, `explanation_checks_comparisons.csv` and `explanation_checks_verdicts.csv`. The trial tables of Lee2019_MI and Cho2017 (`{lee2019_mi,cho2017}_{mdm,spdnet}_explanation_checks_trials.csv.gz`, 48 MB) are too large for the repository. They are on the cluster in `<batch 15 directory>/merge-output/`, and `explanation_checks_summary` needs them. All the other tables are in the repository.
 
-Commands, not run yet. `SWEEP_DATA` needs `covariances.npz`, `lee2019-mi-covariances.npz` (batch 11), `cho2017-covariances.npz` (batch 12) and the raw files of BNCI2014_001 in `MNE_DATA`:
+Commands. `SWEEP_DATA` needs `covariances.npz`, `lee2019-mi-covariances.npz` (batch 11), `cho2017-covariances.npz` (batch 12) and the raw files of BNCI2014_001 in `MNE_DATA`:
 
 ```bash
 source scripts/sweeps/slurm/environment.sh
@@ -2001,6 +2130,8 @@ sbatch --dependency=afterany:<first job> --job-name=sweeps-batch-15-resume --tim
 python -m scripts.sweeps.merge_results --results-directory <results> --output-directory results/sweeps
 python -m scripts.sweeps.explanation_checks_summary --results-directory results/sweeps
 ```
+
+**Superseded runs.** The first merge (3538235) stopped, because 1638 trials had a numerical error: 1286 (MDM) and 342 (SPDNet) of Lee2019_MI, and 10 (MDM) of Cho2017. A first rule (`664f38b`, 168 tasks computed again, job 3540731) left 137 errors. The final rule (`413dbc0`) replaced it, and 856 tasks were computed again. They are all the tasks with a ray that can pass the limit: the condition number of `X(r)` is at most the condition number of `C` multiplied by exp(√2 r), and a task is selected if this bound passes 1e13 for one of its rows. A row of these 856 tasks that did not reach the numerical limit is identical before and after the final rule, except 507 rows of `random_rank1` at the stop `typical`: they fail because `gradient_rank1` now fails. After the final run, the searches at the numerical limit are at the stop `typical`, except 5 rows at the boundary. For `gradient_rank1`, they are 2998 of the 23322 trials of Lee2019_MI (MDM), 346 of 43708 (Lee2019_MI, SPDNet) and 162 of 12504 (Cho2017, MDM). BNCI2014_001 has none.
 
 `<results>` must hold the result directories of all the earlier jobs (symbolic links, as in the earlier batches) and of batch 15. Else the merge writes `manifest.json` without the earlier jobs.
 
