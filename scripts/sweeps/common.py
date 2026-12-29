@@ -108,12 +108,65 @@ def load_covariances(path) -> dict:
         return {name: archive[name] for name in archive.files}
 
 
-def subject_trials(data: dict, subject: int) -> tuple[np.ndarray, np.ndarray]:
-    """Covariances and labels of one subject, in the order of MOABB."""
+def subject_mask(data: dict, subject: int) -> np.ndarray:
+    """Mask of the trials of one subject."""
     mask = data["subjects"] == subject
     if not mask.any():
         raise ValueError(f"subject {subject} is absent from the covariance file")
+    return mask
+
+
+def subject_trials(data: dict, subject: int) -> tuple[np.ndarray, np.ndarray]:
+    """Covariances and labels of one subject, in the order of MOABB."""
+    mask = subject_mask(data, subject)
     return data["covariances"][mask], data["labels"][mask]
+
+
+def split_subject(data: dict, subject: int, split_seed: int) -> tuple:
+    """Covariances and labels of one subject, and the indices of one 80/20 split (train, test)."""
+    from utilities.preprocessing import split_stratified
+
+    covariances, labels = subject_trials(data, subject)
+    train_index, test_index = split_stratified(labels, test_size=TEST_SIZE, random_state=split_seed)
+    return covariances, labels, train_index, test_index
+
+
+def fit_subject_mdm(data: dict, subject: int, split_seed: int) -> tuple:
+    """MDM of one subject and one 80/20 split.
+
+    Returns the model, the test covariances, the test labels, the indices of
+    the test trials among the trials of the subject and the test accuracy.
+    """
+    from pyriemann.classification import MDM
+
+    covariances, labels, train_index, test_index = split_subject(data, subject, split_seed)
+    X_test, y_test = covariances[test_index], labels[test_index]
+    model = MDM(metric="riemann").fit(covariances[train_index], labels[train_index])
+    accuracy = float(np.mean(model.predict(X_test) == y_test))
+    return model, X_test, y_test, test_index, accuracy
+
+
+def correct_mdm_trials(model, X_test, y_test, test_index):
+    """For each correctly classified test trial of an MDM: covariance, target class, first row columns."""
+    from utilities.counterfactuals import _correctly_classified_trials
+
+    for index, C, initial, target in _correctly_classified_trials(model, X_test, y_test):
+        trial = {"trial_index": index, "subject_trial_index": int(test_index[index]),
+                 "initial_class": initial, "target_class": target}
+        yield C, target, trial
+
+
+def first_session_mask(sessions, subject: int) -> tuple[np.ndarray, np.ndarray]:
+    """Mask of the first of the two sessions of one subject, and the two session names."""
+    session_names = np.unique(sessions)
+    if len(session_names) != 2:
+        raise ValueError(f"subject {subject}: expected 2 sessions, found {list(session_names)}")
+    return sessions == session_names[0], session_names
+
+
+def format_vector(vector) -> str:
+    """Vector as space-separated numbers with 10 significant digits."""
+    return " ".join(f"{value:.10g}" for value in np.asarray(vector, dtype=float))
 
 
 def write_rows(rows: list[dict], path: Path) -> None:

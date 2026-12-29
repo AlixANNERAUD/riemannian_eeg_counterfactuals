@@ -34,25 +34,17 @@ def channel_names(data, n_channels: int) -> list[str]:
 
 
 def compute(data, subject: int, split_seed: int) -> list[dict]:
-    from pyriemann.classification import MDM
-
     from scripts.sweeps.electrode_map_rows import gradient_directions, random_axis, trial_rows
     from utilities.counterfactuals import (
-        _correctly_classified_trials, _target_index, mdm_margin_gradient, search_target_on_ray, whitened_log,
+        _target_index, mdm_margin_gradient, search_target_on_ray, whitened_log,
     )
-    from utilities.preprocessing import split_stratified
 
-    covariances, labels = common.subject_trials(data, subject)
-    names = channel_names(data, covariances.shape[1])
-    train_index, test_index = split_stratified(labels, test_size=common.TEST_SIZE, random_state=split_seed)
-    X_test, y_test = covariances[test_index], labels[test_index]
-    model = MDM(metric="riemann").fit(covariances[train_index], labels[train_index])
-    accuracy = float(np.mean(model.predict(X_test) == y_test))
+    model, X_test, y_test, test_index, accuracy = common.fit_subject_mdm(data, subject, split_seed)
+    names = channel_names(data, X_test.shape[1])
 
     rows = []
-    for index, C, initial, target in _correctly_classified_trials(model, X_test, y_test):
-        trial = {"trial_index": index, "subject_trial_index": int(test_index[index]), "initial_class": initial,
-                 "target_class": target, "target_name": target}
+    for C, target, trial in common.correct_mdm_trials(model, X_test, y_test, test_index):
+        trial["target_name"] = target
         try:
             reference = whitened_log(C, model.covmeans_[_target_index(model, target)])
             budget = float(np.linalg.norm(reference, "fro"))
@@ -62,7 +54,7 @@ def compute(data, subject: int, split_seed: int) -> list[dict]:
                                             tolerance=common.DISTANCE_TOLERANCE)
 
             directions = gradient_directions(mdm_margin_gradient(model, C, target), reference)
-            axis = random_axis(common.RANDOM_DIRECTION_SEED, index, len(C))
+            axis = random_axis(common.RANDOM_DIRECTION_SEED, trial["trial_index"], len(C))
             for row in trial_rows(C, directions, search, budget, names, axis):
                 rows.append({**trial, **row, "status": "ok", "error": ""})
         except (ValueError, np.linalg.LinAlgError, FloatingPointError) as error:

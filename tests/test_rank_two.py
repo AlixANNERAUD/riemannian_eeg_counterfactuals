@@ -86,24 +86,6 @@ class AxesTests(unittest.TestCase):
             expected = np.sum(gradient * direction) / np.linalg.norm(direction)
             self.assertAlmostEqual(slopes[name], expected, places=10)
 
-    def test_directions_agree_with_the_cluster_sweep_script(self):
-        from scripts.sweeps import spdnet_rank_two as sweep
-
-        rng = np.random.default_rng(9)
-        for size in (4, 7, 22):
-            H = rng.standard_normal((size, size))
-            gradient = H + H.T
-            directions, axes = rank_two_directions(gradient)
-            sweep_directions, sweep_axes = sweep.rank_two_directions(gradient)
-            self.assertEqual(set(directions), set(sweep_directions))
-            self.assertEqual(sweep.RANK_TWO_DIRECTIONS, RANK_TWO_DIRECTIONS)
-            for name in RANK_TWO_DIRECTIONS:
-                np.testing.assert_allclose(directions[name], sweep_directions[name], atol=1e-12)
-            np.testing.assert_allclose(axes["eigenvalues"], sweep_axes["eigenvalues"], atol=1e-12)
-            for key in ("first_axis", "second_axis"):
-                np.testing.assert_allclose(
-                    np.outer(axes[key], axes[key]), np.outer(sweep_axes[key], sweep_axes[key]), atol=1e-10)
-
     def test_rank_two_has_the_largest_slope_among_rank_two_directions(self):
         # Eckart-Young: no symmetric matrix of rank at most two has a larger <G, D> / ||D||.
         rng = np.random.default_rng(10)

@@ -46,8 +46,7 @@ from __future__ import annotations
 import numpy as np
 
 from scripts.sweeps import common
-from scripts.sweeps.spdnet_directions import prepare_spdnet_task
-from scripts.sweeps.spdnet_rank_two import signed_axes
+from scripts.sweeps.spdnet_directions import correct_trials, prepare_spdnet_task
 
 DIRECTIONS = ("first_axis", "second_axis", "rank_two")
 BUDGET_MULTIPLIERS = (1, 2, 5)
@@ -126,20 +125,18 @@ def direction_columns(model, C, target: int, axes, weights, budget: float) -> di
 
 
 def compute(data, subject: int, split_seed: int, network_seed: int) -> list[dict]:
-    from utilities.counterfactuals import whitened_log
+    from utilities.counterfactuals import distance_to_centre
+    from utilities.rank_two import signed_axes
     from utilities.spdnet_counterfactuals import spdnet_margin, spdnet_margin_gradient
 
     task = prepare_spdnet_task(data, subject, split_seed, network_seed)
-    model, X_test, y_test_int = task["model"], task["X_test"], task["y_test_int"]
-    predictions = task["float64_predictions"]
+    model = task["model"]
 
     rows = []
-    for index in np.flatnonzero(predictions == y_test_int):
-        C, target = X_test[index], 1 - int(predictions[index])
-        row = {"trial_index": int(index), "subject_trial_index": int(task["test_index"][index]),
-               "initial_class": int(predictions[index]), "target_class": target, "status": "ok", "error": ""}
+    for C, target, trial, _ in correct_trials(task):
+        row = {**trial, "status": "ok", "error": ""}
         try:
-            budget = float(np.linalg.norm(whitened_log(C, task["centres"][target])))
+            budget = distance_to_centre(C, task["centres"][target])
             eigenvalues, vectors = signed_axes(spdnet_margin_gradient(model, C, target))
             first, second = vectors[:, 0], vectors[:, 1]
             norm = float(np.hypot(eigenvalues[0], eigenvalues[1]))

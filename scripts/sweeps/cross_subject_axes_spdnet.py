@@ -42,7 +42,6 @@ import numpy as np
 from scripts.sweeps import common
 from scripts.sweeps.cross_subject_axes_mdm import (
     absolute_cosine,
-    format_vector,
     pattern,
     pattern_columns,
     recentring_rotation,
@@ -50,21 +49,16 @@ from scripts.sweeps.cross_subject_axes_mdm import (
     within_models,
 )
 from scripts.sweeps.leave_one_subject_out_recentred import recentre_by_group, riemannian_mean, whiten
+from scripts.sweeps.spdnet_cross_validation import train_network
 
 AXES = ("first", "positive", "negative")
 
 
 def train_frozen(X, y_int, network_seed: int):
     """Train the SPDNet of notebook 06 on the CPU and freeze it in float64."""
-    from utilities.classification.spdnet import build_spdnet, train_spdnet
     from utilities.spdnet_counterfactuals import freeze_spdnet_float64
 
-    network = build_spdnet(input_dim=X.shape[1], n_outputs=2, seed=network_seed)
-    network, losses, seconds = train_spdnet(
-        network, X, y_int, epochs=common.EPOCHS, learning_rate=common.LEARNING_RATE,
-        batch_size=common.BATCH_SIZE, lr_step=common.LR_STEP, lr_gamma=common.LR_GAMMA,
-        seed=network_seed, device="cpu",
-    )
+    network, _, _ = train_network(X, y_int, 2, network_seed)
     return freeze_spdnet_float64(network)
 
 
@@ -82,13 +76,12 @@ def compute(data, test_subject: int, network_seed: int) -> list[dict]:
     from utilities.spdnet_counterfactuals import spdnet_logits, spdnet_margin_gradient
 
     covariances, labels, subjects = data["covariances"], data["labels"], data["subjects"]
-    if not np.any(subjects == test_subject):
-        raise ValueError(f"subject {test_subject} is absent from the covariance file")
     channel_names = data["channel_names"]
     encoder = LabelEncoder().fit(labels)
-    train_mask = subjects != test_subject
-    X_subject, y_subject = covariances[~train_mask], encoder.transform(labels[~train_mask])
-    sessions = data["sessions"][~train_mask]
+    test_mask = common.subject_mask(data, test_subject)
+    train_mask = ~test_mask
+    X_subject, y_subject = covariances[test_mask], encoder.transform(labels[test_mask])
+    sessions = data["sessions"][test_mask]
 
     cross = train_frozen(recentre_by_group(covariances[train_mask], subjects[train_mask]),
                          encoder.transform(labels[train_mask]), network_seed)
@@ -127,8 +120,8 @@ def compute(data, test_subject: int, network_seed: int) -> list[dict]:
                     row[f"cosine_{axis}_pattern"] = absolute_cosine(cross_v, within_v)
                     row.update(pattern_columns(f"cross_{axis}", cross_v, channel_names))
                     row.update(pattern_columns(f"within_{axis}", within_v, channel_names))
-                    row[f"cross_{axis}_pattern"] = format_vector(unit(cross_v))
-                    row[f"within_{axis}_pattern"] = format_vector(unit(within_v))
+                    row[f"cross_{axis}_pattern"] = common.format_vector(unit(cross_v))
+                    row[f"within_{axis}_pattern"] = common.format_vector(unit(within_v))
                 projection = cross_vectors[:, :2].T @ within_axes["first"]
                 row["cosine_plane"] = float(np.linalg.norm(projection))
                 row["rotation_orthogonality_error"] = float(np.abs(Q @ Q.T - np.eye(len(Q))).max())

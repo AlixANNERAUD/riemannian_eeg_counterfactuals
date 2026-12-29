@@ -116,10 +116,6 @@ def pattern_columns(prefix: str, v, channel_names) -> dict:
     return columns
 
 
-def format_vector(vector) -> str:
-    return " ".join(f"{value:.10g}" for value in np.asarray(vector, dtype=float))
-
-
 def within_models(X_subject, y_subject, sessions, fit) -> list[tuple[str, object, np.ndarray]]:
     """(protocol, model, indices of the trials it classifies) for the within-subject protocols.
 
@@ -152,10 +148,9 @@ def flip_distance(model, C, target, u, sign, budget) -> float:
 
 
 def budget_of(model, C, target) -> float:
-    from utilities.counterfactuals import whitened_log
+    from utilities.counterfactuals import centres_by_label, distance_to_centre
 
-    index = list(model.classes_).index(target)
-    return float(np.linalg.norm(whitened_log(C, model.covmeans_[index])))
+    return distance_to_centre(C, centres_by_label(model)[target])
 
 
 def compute(data, test_subject: int) -> list[dict]:
@@ -165,12 +160,11 @@ def compute(data, test_subject: int) -> list[dict]:
     from utilities.counterfactuals import dominant_rank_one, mdm_margin_gradient
 
     covariances, labels, subjects = data["covariances"], data["labels"], data["subjects"]
-    if not np.any(subjects == test_subject):
-        raise ValueError(f"subject {test_subject} is absent from the covariance file")
     channel_names = data["channel_names"]
-    train_mask = subjects != test_subject
-    X_subject, y_subject = covariances[~train_mask], labels[~train_mask]
-    sessions = data["sessions"][~train_mask]
+    test_mask = common.subject_mask(data, test_subject)
+    train_mask = ~test_mask
+    X_subject, y_subject = covariances[test_mask], labels[test_mask]
+    sessions = data["sessions"][test_mask]
 
     cross = MDM(metric="riemann").fit(recentre_by_group(covariances[train_mask], subjects[train_mask]),
                                       labels[train_mask])
@@ -221,7 +215,8 @@ def compute(data, test_subject: int) -> list[dict]:
                     cross_within_axis_distance=flip_distance(cross, C_whitened, target, Q @ within_u, within_sign,
                                                              cross_budget),
                 )
-                row.update(cross_pattern=format_vector(unit(cross_v)), within_pattern=format_vector(unit(within_v)))
+                row.update(cross_pattern=common.format_vector(unit(cross_v)),
+                           within_pattern=common.format_vector(unit(within_v)))
             except (ValueError, np.linalg.LinAlgError, FloatingPointError) as error:
                 row["status"], row["error"] = "error", f"{type(error).__name__}: {error}"
             row.update(cross_accuracy=cross_accuracy, within_accuracy=within_accuracy,

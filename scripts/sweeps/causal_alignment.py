@@ -410,17 +410,16 @@ def compute_alignments(data, test_subject: int, network_seed: int, aligned_align
     from utilities.classification.mdm import evaluate_mdm
 
     covariances, labels, subjects = data["covariances"], data["labels"], data["subjects"]
-    if not np.any(subjects == test_subject):
-        raise ValueError(f"subject {test_subject} is absent from the covariance file")
-    train_mask = subjects != test_subject
+    test_mask = common.subject_mask(data, test_subject)
+    train_mask = ~test_mask
     X_train, y_train, groups = covariances[train_mask], labels[train_mask], subjects[train_mask]
-    X_test, y_test = covariances[~train_mask], labels[~train_mask]
+    X_test, y_test = covariances[test_mask], labels[test_mask]
     for model in model_trainings:
         if model not in MODEL_TRAININGS:
             known = list(MODEL_TRAININGS)
             raise ValueError(f"unknown model training {model!r}; expected one of {known}")
-    test_runs = data["runs"][~train_mask] if "runs" in data else None
-    test_samples = data["event_samples"][~train_mask] if "event_samples" in data else None
+    test_runs = data["runs"][test_mask] if "runs" in data else None
+    test_samples = data["event_samples"][test_mask] if "event_samples" in data else None
     dataset_name = datasets.dataset_of(data)
     if test_samples is None and dataset_name != datasets.DEFAULT_DATASET:
         raise ValueError(f"the {dataset_name} covariance file has no 'event_samples' array, "
@@ -429,7 +428,7 @@ def compute_alignments(data, test_subject: int, network_seed: int, aligned_align
     if len(expected_sessions) != 2:
         session_count = len(expected_sessions)
         raise ValueError(f"the causal alignment needs two sessions, {dataset_name} has {session_count}")
-    first, session_names = first_session_mask_and_names(data["sessions"][~train_mask], test_runs,
+    first, session_names = first_session_mask_and_names(data["sessions"][test_mask], test_runs,
                                                         expected_sessions, test_samples)
     X_first, y_first = X_test[first], y_test[first]
     X_second, y_second = X_test[~first], y_test[~first]

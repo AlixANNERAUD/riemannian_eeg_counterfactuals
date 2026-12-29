@@ -41,17 +41,12 @@ def compute(data, test_subject: int, network_seed: int) -> list[dict]:
 
     from utilities.classification.mdm import evaluate_mdm
 
-    covariances, labels, subjects = data["covariances"], data["labels"], data["subjects"]
+    covariances, labels = data["covariances"], data["labels"]
     sessions = data["sessions"]
-    if not np.any(subjects == test_subject):
-        raise ValueError(f"subject {test_subject} is absent from the covariance file")
-    test_mask = subjects == test_subject
+    test_mask = common.subject_mask(data, test_subject)
     X_test, y_test = covariances[test_mask], labels[test_mask]
     test_sessions = sessions[test_mask]
-    session_names = np.unique(test_sessions)
-    if len(session_names) != 2:
-        raise ValueError(f"subject {test_subject}: expected 2 sessions, found {list(session_names)}")
-    first = test_sessions == session_names[0]
+    first, session_names = common.first_session_mask(test_sessions, test_subject)
     X_first, y_first = X_test[first], y_test[first]
     X_second, y_second = X_test[~first], y_test[~first]
 

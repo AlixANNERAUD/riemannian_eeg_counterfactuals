@@ -218,7 +218,7 @@ class TrialRowBranchTests(unittest.TestCase):
 
     def row(self, budget):
         from scripts.sweeps.minimal_rank_rows import trial_row
-        return trial_row(self.C, self.target, budget, self.gradient_function(self.C), margin_function=self.margins,
+        return trial_row(self.C, budget, self.gradient_function(self.C), margin_function=self.margins,
                          gradient_function=self.gradient_function, independent_check=self.independent)
 
     def test_nothing_flips(self):

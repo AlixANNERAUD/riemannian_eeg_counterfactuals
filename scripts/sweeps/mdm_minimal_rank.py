@@ -52,18 +52,11 @@ def margin_functions(model, target):
 
 
 def compute(data, minimum_margin: float, subject: int, split_seed: int) -> list[dict]:
-    from pyriemann.classification import MDM
-
-    from utilities.counterfactuals import mdm_margin_gradient, whitened_log
-    from utilities.preprocessing import split_stratified
+    from utilities.counterfactuals import centres_by_label, distance_to_centre, mdm_margin_gradient
     from scripts.sweeps.minimal_rank_rows import trial_row
 
-    covariances, labels = common.subject_trials(data, subject)
-    train_index, test_index = split_stratified(labels, test_size=common.TEST_SIZE, random_state=split_seed)
-    X_test, y_test = covariances[test_index], labels[test_index]
-    model = MDM(metric="riemann").fit(covariances[train_index], labels[train_index])
+    model, X_test, y_test, test_index, accuracy = common.fit_subject_mdm(data, subject, split_seed)
     predictions = model.predict(X_test)
-    accuracy = float(np.mean(predictions == y_test))
 
     rows = []
     for index in np.flatnonzero(predictions == y_test):
@@ -73,10 +66,10 @@ def compute(data, minimum_margin: float, subject: int, split_seed: int) -> list[
                "initial_class": predictions[index], "target_class": target, "status": "ok", "error": ""}
         try:
             margins, gradient_function, independent_check = margin_functions(model, target)
-            budget = float(np.linalg.norm(whitened_log(C, model.covmeans_[list(model.classes_).index(target)])))
+            budget = distance_to_centre(C, centres_by_label(model)[target])
             row.update(budget=budget, initial_margin=float(margins(C[None])[0]))
             row.update(trial_row(
-                C, target, budget, mdm_margin_gradient(model, C, target), margin_function=margins,
+                C, budget, mdm_margin_gradient(model, C, target), margin_function=margins,
                 gradient_function=gradient_function, independent_check=independent_check,
                 minimum_margin=minimum_margin, grid_size=common.GRID_SIZE, tolerance=common.DISTANCE_TOLERANCE))
         except (ValueError, np.linalg.LinAlgError, FloatingPointError, RuntimeError) as error:

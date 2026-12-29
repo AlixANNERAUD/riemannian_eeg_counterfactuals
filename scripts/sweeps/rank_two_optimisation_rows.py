@@ -108,11 +108,6 @@ class ModelFunctions:
     check: Callable
 
 
-def format_vector(vector) -> str:
-    """Vector as space-separated numbers with 10 significant digits."""
-    return " ".join(f"{value:.10g}" for value in np.asarray(vector, dtype=float))
-
-
 def relative_difference(exact: float, numeric: float) -> float:
     """|exact - numeric| / max(|numeric|, 1e-8)."""
     scale = max(abs(numeric), 1e-8)
@@ -190,8 +185,8 @@ def optimisation_columns(result: dict) -> dict:
         "optimised_opposite_signs": bool(np.sign(final_large) != np.sign(final_small)),
         "principal_angle_small": float(angles[0]),
         "principal_angle_large": float(angles[1]),
-        "optimised_first_axis": format_vector(result["U"][:, 0]),
-        "optimised_second_axis": format_vector(result["U"][:, 1]),
+        "optimised_first_axis": common.format_vector(result["U"][:, 0]),
+        "optimised_second_axis": common.format_vector(result["U"][:, 1]),
     }
 
 

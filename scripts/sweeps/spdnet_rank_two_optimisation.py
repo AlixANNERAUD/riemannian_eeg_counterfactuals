@@ -26,7 +26,7 @@ import numpy as np
 
 from scripts.sweeps import common
 from scripts.sweeps import rank_two_optimisation_rows as rows_module
-from scripts.sweeps.spdnet_directions import prepare_spdnet_task
+from scripts.sweeps.spdnet_directions import correct_trials, prepare_spdnet_task
 
 
 def model_functions(model, network, C, target: int, budget: float) -> rows_module.ModelFunctions:
@@ -83,24 +83,18 @@ def model_functions(model, network, C, target: int, budget: float) -> rows_modul
 
 
 def compute(data, subject: int, split_seed: int, network_seed: int) -> list[dict]:
-    from utilities.counterfactuals import whitened_log
+    from utilities.counterfactuals import distance_to_centre
     from utilities.spdnet_counterfactuals import spdnet_margin, spdnet_margin_gradient
 
     task = prepare_spdnet_task(data, subject, split_seed, network_seed)
     model, network = task["model"], task["network"]
     network.eval()
-    X_test, y_test, y_test_int = task["X_test"], task["y_test"], task["y_test_int"]
-    predictions = task["float64_predictions"]
 
     rows = []
-    for position, index in enumerate(np.flatnonzero(predictions == y_test_int)):
-        C, target = X_test[index], 1 - int(predictions[index])
-        row = {"trial_index": int(index), "subject_trial_index": int(task["test_index"][index]),
-               "initial_class": int(predictions[index]), "target_class": target,
-               "mdm_correct": bool(task["mdm_predictions"][index] == y_test[index]),
-               "status": "ok", "error": ""}
+    for position, (C, target, trial, mdm_correct) in enumerate(correct_trials(task)):
+        row = {**trial, "mdm_correct": mdm_correct, "status": "ok", "error": ""}
         try:
-            budget = float(np.linalg.norm(whitened_log(C, task["centres"][target])))
+            budget = distance_to_centre(C, task["centres"][target])
             row.update(budget=budget, initial_margin=spdnet_margin(model, C, target))
             functions = model_functions(model, network, C, target, budget)
             row.update(rows_module.trial_columns(

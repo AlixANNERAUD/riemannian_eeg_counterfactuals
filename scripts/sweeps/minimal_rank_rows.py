@@ -51,6 +51,8 @@ import math
 
 import numpy as np
 
+from scripts.sweeps import common
+
 STEP = 0.005
 FINE_STEP = STEP / 4
 BUDGET_MULTIPLIER = 3
@@ -60,11 +62,6 @@ CHECK_FIELDS = ("passed", "spd", "change_rank", "rank_ok", "distance_error", "wi
                 "predicted_target", "search_margin", "independent_margin", "rebuild_difference")
 
 
-def format_vector(vector) -> str:
-    """Vector as space-separated numbers with 10 significant digits."""
-    return " ".join(f"{value:.10g}" for value in np.asarray(vector, dtype=float))
-
-
 def empty_check(name: str, extra_fields=()) -> dict:
     """Check columns of a counterfactual that does not exist."""
     columns = {f"{name}_check_{field}": np.nan for field in (*CHECK_FIELDS, *extra_fields)}
@@ -72,7 +69,7 @@ def empty_check(name: str, extra_fields=()) -> dict:
     return columns
 
 
-def check_counterfactual(name, C, matrix, *, target, distance, rank, budget, search_margin, search_covariance,
+def check_counterfactual(name, C, matrix, *, distance, rank, budget, search_margin, search_covariance,
                          minimum_margin, independent_check) -> dict:
     """Independent checks of one counterfactual, as ``<name>_check_<field>`` columns.
 
@@ -133,7 +130,7 @@ def truncation_profile(method, C, eigenvalues, vectors, order, *, margin_functio
     return columns, results
 
 
-def check_smallest_ranks(method, columns, results, C, eigenvalues, vectors, order, *, target, budget,
+def check_smallest_ranks(method, columns, results, C, eigenvalues, vectors, order, *, budget,
                          minimum_margin, independent_check, extra_fields) -> dict:
     """Checks of the counterfactuals at ``<method>_kmin_1x`` and ``<method>_kmin_3x``."""
     from utilities.minimal_rank import rebuild_on_ray
@@ -150,13 +147,13 @@ def check_smallest_ranks(method, columns, results, C, eigenvalues, vectors, orde
         kept = np.asarray(order)[:rank]
         matrix = rebuild_on_ray(C, np.asarray(eigenvalues)[kept], np.asarray(vectors)[:, kept], result["distance"])
         checks.update(check_counterfactual(
-            name, C, matrix, target=target, distance=result["distance"], rank=rank, budget=budget,
+            name, C, matrix, distance=result["distance"], rank=rank, budget=budget,
             search_margin=result["margin"], search_covariance=result["covariance"], minimum_margin=minimum_margin,
             independent_check=independent_check))
     return checks
 
 
-def trial_row(C, target, budget, gradient, *, margin_function, gradient_function, independent_check,
+def trial_row(C, budget, gradient, *, margin_function, gradient_function, independent_check,
               minimum_margin=0.0, grid_size=65, tolerance=1e-6, step=STEP, fine_step=FINE_STEP,
               extra_check_fields=()) -> dict:
     """All the columns of one trial (without the task and trial identifiers).
@@ -174,7 +171,7 @@ def trial_row(C, target, budget, gradient, *, margin_function, gradient_function
     grid = ray_grid(budget, grid_size, BUDGET_MULTIPLIER)
     search = dict(margin_function=margin_function, grid=grid, budget=budget, minimum_margin=minimum_margin,
                   tolerance=tolerance)
-    checks = dict(target=target, budget=budget, minimum_margin=minimum_margin, independent_check=independent_check,
+    checks = dict(budget=budget, minimum_margin=minimum_margin, independent_check=independent_check,
                   extra_fields=extra_check_fields)
     row = {}
 
@@ -187,7 +184,7 @@ def trial_row(C, target, budget, gradient, *, margin_function, gradient_function
         gradient_first_share=float(abs(ordered[0]) / np.linalg.norm(ordered)),
         gradient_first_eigenvalue=float(ordered[0]),
         gradient_second_eigenvalue=float(ordered[1]),
-        gradient_eigenvalues=format_vector(ordered),
+        gradient_eigenvalues=common.format_vector(ordered),
     )
     columns, results = truncation_profile("gradient", C, gradient_values, gradient_vectors, gradient_order,
                                           cache={}, **search)
@@ -241,7 +238,7 @@ def trial_row(C, target, budget, gradient, *, margin_function, gradient_function
                                              / (np.linalg.norm(step_direction) * np.linalg.norm(gradient))),
         counterfactual_negative_contributions=int(np.sum(contributions(values, vectors, gradient) < 0)),
         orderings_same_first_axis=bool(by_magnitude[0] == by_contribution[0]),
-        counterfactual_eigenvalues=format_vector(values[by_magnitude]),
+        counterfactual_eigenvalues=common.format_vector(values[by_magnitude]),
     )
     if fine["success"]:
         fine_values, fine_vectors = symmetric_components(whitened_log(C, fine["covariance"]))
@@ -249,7 +246,7 @@ def trial_row(C, target, budget, gradient, *, margin_function, gradient_function
         row["ascent_fine_first_axis_cosine"] = float(abs(fine_first @ first_axis))
         row["ascent_fine_effective_rank_entropy"] = effective_ranks(fine_values)["entropy"]
     row.update(check_counterfactual(
-        "ascent", C, ascent["covariance"], target=target, distance=ascent["distance"], rank=len(C), budget=budget,
+        "ascent", C, ascent["covariance"], distance=ascent["distance"], rank=len(C), budget=budget,
         search_margin=ascent["margin"], search_covariance=ascent["covariance"], minimum_margin=minimum_margin,
         independent_check=independent_check))
 

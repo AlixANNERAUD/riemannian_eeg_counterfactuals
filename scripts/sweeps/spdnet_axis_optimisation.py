@@ -32,7 +32,7 @@ from __future__ import annotations
 import numpy as np
 
 from scripts.sweeps import common
-from scripts.sweeps.spdnet_directions import prepare_spdnet_task
+from scripts.sweeps.spdnet_directions import correct_trials, prepare_spdnet_task
 
 MAX_ITERATIONS = 100
 INNER_TOLERANCE = 1e-9
@@ -88,28 +88,21 @@ def optimise_from(model, C, target: int, budget: float, u, sign) -> dict:
 
 
 def compute(data, subject: int, split_seed: int, network_seed: int) -> list[dict]:
-    from utilities.counterfactuals import dominant_rank_one, mdm_margin_gradient, whitened_log
+    from utilities.counterfactuals import dominant_rank_one, distance_to_centre, mdm_margin_gradient
+    from utilities.rank_two import signed_axes
     from utilities.spdnet_counterfactuals import spdnet_margin, spdnet_margin_gradient
-
-    from scripts.sweeps.spdnet_rank_two import signed_axes
 
     task = prepare_spdnet_task(data, subject, split_seed, network_seed)
     model, mdm, encoder = task["model"], task["mdm"], task["encoder"]
-    X_test, y_test, y_test_int = task["X_test"], task["y_test"], task["y_test_int"]
-    predictions = task["float64_predictions"]
 
     rows = []
-    for index in np.flatnonzero(predictions == y_test_int):
-        C, target = X_test[index], 1 - int(predictions[index])
-        row = {"trial_index": int(index), "subject_trial_index": int(task["test_index"][index]),
-               "initial_class": int(predictions[index]), "target_class": target,
-               "mdm_correct": bool(task["mdm_predictions"][index] == y_test[index]),
-               "status": "ok", "error": ""}
+    for C, target, trial, mdm_correct in correct_trials(task):
+        row = {**trial, "mdm_correct": mdm_correct, "status": "ok", "error": ""}
         for start in STARTS:
             row[f"{start}_initial_distance"] = row[f"{start}_distance"] = np.inf
             row[f"{start}_verified"] = False
         try:
-            budget = float(np.linalg.norm(whitened_log(C, task["centres"][target])))
+            budget = distance_to_centre(C, task["centres"][target])
             eigenvalues, vectors = signed_axes(spdnet_margin_gradient(model, C, target))
             row.update(budget=budget, initial_margin=spdnet_margin(model, C, target))
             optimised = {}
