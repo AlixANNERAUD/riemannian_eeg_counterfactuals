@@ -116,10 +116,6 @@ def pattern_columns(prefix: str, v, channel_names) -> dict:
     return columns
 
 
-def format_vector(vector) -> str:
-    return " ".join(f"{value:.10g}" for value in np.asarray(vector, dtype=float))
-
-
 def within_models(X_subject, y_subject, sessions, fit) -> list[tuple[str, object, np.ndarray]]:
     """(protocol, model, indices of the trials it classifies) for the within-subject protocols.
 
@@ -221,7 +217,7 @@ def compute(data, test_subject: int) -> list[dict]:
                     cross_within_axis_distance=flip_distance(cross, C_whitened, target, Q @ within_u, within_sign,
                                                              cross_budget),
                 )
-                row.update(cross_pattern=format_vector(unit(cross_v)), within_pattern=format_vector(unit(within_v)))
+                row.update(cross_pattern=common.format_vector(unit(cross_v)), within_pattern=common.format_vector(unit(within_v)))
             except (ValueError, np.linalg.LinAlgError, FloatingPointError) as error:
                 row["status"], row["error"] = "error", f"{type(error).__name__}: {error}"
             row.update(cross_accuracy=cross_accuracy, within_accuracy=within_accuracy,

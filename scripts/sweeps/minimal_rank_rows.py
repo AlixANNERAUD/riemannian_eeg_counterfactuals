@@ -51,6 +51,8 @@ import math
 
 import numpy as np
 
+from scripts.sweeps import common
+
 STEP = 0.005
 FINE_STEP = STEP / 4
 BUDGET_MULTIPLIER = 3
@@ -58,11 +60,6 @@ NEAR_FULL_RATIOS = {"10_percent": 1.1, "25_percent": 1.25}
 METHODS = ("gradient", "magnitude", "contribution")
 CHECK_FIELDS = ("passed", "spd", "change_rank", "rank_ok", "distance_error", "within_budget",
                 "predicted_target", "search_margin", "independent_margin", "rebuild_difference")
-
-
-def format_vector(vector) -> str:
-    """Vector as space-separated numbers with 10 significant digits."""
-    return " ".join(f"{value:.10g}" for value in np.asarray(vector, dtype=float))
 
 
 def empty_check(name: str, extra_fields=()) -> dict:
@@ -187,7 +184,7 @@ def trial_row(C, target, budget, gradient, *, margin_function, gradient_function
         gradient_first_share=float(abs(ordered[0]) / np.linalg.norm(ordered)),
         gradient_first_eigenvalue=float(ordered[0]),
         gradient_second_eigenvalue=float(ordered[1]),
-        gradient_eigenvalues=format_vector(ordered),
+        gradient_eigenvalues=common.format_vector(ordered),
     )
     columns, results = truncation_profile("gradient", C, gradient_values, gradient_vectors, gradient_order,
                                           cache={}, **search)
@@ -241,7 +238,7 @@ def trial_row(C, target, budget, gradient, *, margin_function, gradient_function
                                              / (np.linalg.norm(step_direction) * np.linalg.norm(gradient))),
         counterfactual_negative_contributions=int(np.sum(contributions(values, vectors, gradient) < 0)),
         orderings_same_first_axis=bool(by_magnitude[0] == by_contribution[0]),
-        counterfactual_eigenvalues=format_vector(values[by_magnitude]),
+        counterfactual_eigenvalues=common.format_vector(values[by_magnitude]),
     )
     if fine["success"]:
         fine_values, fine_vectors = symmetric_components(whitened_log(C, fine["covariance"]))

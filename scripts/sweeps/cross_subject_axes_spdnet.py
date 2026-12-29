@@ -42,7 +42,6 @@ import numpy as np
 from scripts.sweeps import common
 from scripts.sweeps.cross_subject_axes_mdm import (
     absolute_cosine,
-    format_vector,
     pattern,
     pattern_columns,
     recentring_rotation,
@@ -127,8 +126,8 @@ def compute(data, test_subject: int, network_seed: int) -> list[dict]:
                     row[f"cosine_{axis}_pattern"] = absolute_cosine(cross_v, within_v)
                     row.update(pattern_columns(f"cross_{axis}", cross_v, channel_names))
                     row.update(pattern_columns(f"within_{axis}", within_v, channel_names))
-                    row[f"cross_{axis}_pattern"] = format_vector(unit(cross_v))
-                    row[f"within_{axis}_pattern"] = format_vector(unit(within_v))
+                    row[f"cross_{axis}_pattern"] = common.format_vector(unit(cross_v))
+                    row[f"within_{axis}_pattern"] = common.format_vector(unit(within_v))
                 projection = cross_vectors[:, :2].T @ within_axes["first"]
                 row["cosine_plane"] = float(np.linalg.norm(projection))
                 row["rotation_orthogonality_error"] = float(np.abs(Q @ Q.T - np.eye(len(Q))).max())

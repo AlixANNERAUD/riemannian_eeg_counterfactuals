@@ -116,6 +116,11 @@ def subject_trials(data: dict, subject: int) -> tuple[np.ndarray, np.ndarray]:
     return data["covariances"][mask], data["labels"][mask]
 
 
+def format_vector(vector) -> str:
+    """Vector as space-separated numbers with 10 significant digits."""
+    return " ".join(f"{value:.10g}" for value in np.asarray(vector, dtype=float))
+
+
 def write_rows(rows: list[dict], path: Path) -> None:
     """Write the rows of one task as CSV. The file appears only when it is complete."""
     import pandas as pd

@@ -45,11 +45,6 @@ from scripts.sweeps.spdnet_directions import prepare_spdnet_task
 RANK_TWO_DIRECTIONS = ("gradient", "first_axis", "second_axis", "rank_two")
 
 
-def format_vector(vector) -> str:
-    """Vector as space-separated numbers with 10 significant digits."""
-    return " ".join(f"{value:.10g}" for value in np.asarray(vector, dtype=float))
-
-
 def signed_axes(gradient) -> tuple[np.ndarray, np.ndarray]:
     """Eigenvalues and eigenvectors of a symmetric matrix, sorted by decreasing ``|eigenvalue|``."""
     eigenvalues, vectors = np.linalg.eigh(gradient)
@@ -124,9 +119,9 @@ def compute(data, subject: int, split_seed: int, network_seed: int) -> list[dict
                 rank_two_slope=float(np.hypot(eigenvalues[0], eigenvalues[1])),
                 mdm_eigenvalue=float(mdm_eigenvalue),
                 **axis_match(axes["first_axis"], axes["second_axis"], eigenvalues, mdm_axis, mdm_eigenvalue),
-                first_axis=format_vector(axes["first_axis"]),
-                second_axis=format_vector(axes["second_axis"]),
-                mdm_axis=format_vector(mdm_axis),
+                first_axis=common.format_vector(axes["first_axis"]),
+                second_axis=common.format_vector(axes["second_axis"]),
+                mdm_axis=common.format_vector(mdm_axis),
             )
             for name, direction in directions.items():
                 result = search_target_on_ray_spdnet(model, C, direction, target, budget, **search)
