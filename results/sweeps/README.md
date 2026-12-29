@@ -2185,22 +2185,25 @@ Means of the subjects at the stops `boundary` / `typical`:
 | mixed, `b` = 2, rank 3 | 1.000 / 1.000 | 0.85 / 1.60 | 0.98 / 0.96 | 0.98 / 0.98 |
 | geodesic, rank 3 | 0.811 / 0.746 | 1.65 / 3.35 | 0.97 / 0.64 | 0.99 / 0.73 |
 
-The variance does not help. A first-order expansion gives a reason: the change of the squared distance to the target trials along u depends on their mean position and not on their variance. The mixed direction with `b` = 1 (equal weights) goes to the confirmation. `b` = 2 is more often inside, but it is longer and fails more often at rank 1.
+The variance changes little. One possible reason: at first order, the mean change of the squared distance to all the target trials depends on their mean position only. This does not describe d5 or a long step. The mixed direction with `b` = 1 (equal weights) goes to the confirmation. `b` = 2 is more often inside at rank 3, but not at rank 1 at the typical margin. It is also longer, and it fails more often at rank 1. The prototype script is not in the repository.
 
 ### Criteria
 
 The unit is the subject. The criteria apply to Lee2019_MI and Cho2017, for each model. The same rows of BNCI2014_001 are development results. Each Holm family has 4 rows ({rank 1, rank 3} x {`boundary`, `typical`}) inside one data set, model and measure.
 
-- **Absolute.** `inside` / `outside` and `like_target` / `not_like_target` for `mixed_rank1` and `mixed_rank3`, with the rules and thresholds of section 25.
-- **Gain.** `inside_share` and `held_out_inside_share` of `mixed` minus `gradient` at the same rank and stop, on the trials where both searches succeed: `higher`, `lower` or `not_shown` (Holm p below 0.05). A gain is confirmed only if the two measures are `higher`.
+A review of this section completed the criteria during the computation and before a confirmation result was read: the rule of `held_out_inside_share`, the unit of a confirmation and the role of the montages.
+
+- **Absolute.** `inside` / `outside` and `like_target` / `not_like_target` for `mixed_rank1` and `mixed_rank3`, with the rules and thresholds of section 25. `held_out_inside_share` has the rule of `inside_share`. A row (rank and stop) is inside the data only if the two measures are `inside`. The gradient rows have the same verdicts, for the comparison. `like_target` uses the training trials only.
+- **Gain.** `inside_share` and `held_out_inside_share` of `mixed` minus `gradient` at the same rank and stop, on the trials where both searches succeed: `higher`, `lower` or `not_shown` (Holm p below 0.05). A row has a gain on a data set only if the two measures are `higher`. The gain of a model at one rank and stop is confirmed if the row has a gain on Lee2019_MI and on Cho2017.
 - **Contrast.** The same comparison for `contrast_agrees`. `lower` means that the mixed direction loses a part of the expected left and right contrast.
-- **Montage.** `inside_share` with the 20 sensorimotor electrodes minus all the electrodes, MDM, paired by subject (the trials are not the same). The 8 rows ({gradient, mixed} x rank x stop) are one Holm family.
+- **Montage.** `inside_share` with the 20 sensorimotor electrodes minus all the electrodes, MDM, paired by subject (the trials are not the same). The 8 rows ({gradient, mixed} x rank x stop) of one data set are one Holm family. For Lee2019_MI, this comparison uses the 48 subjects of the two montages, and the other rows with 20 electrodes use 54 subjects. The absolute and gain verdicts with 20 electrodes are secondary: they do not enter in the confirmation.
 
 Descriptive: the distance ratio mixed / gradient (median of a subject), the difference of the success rates, `gradient_cosine`, `map_correlation`, the median `held_out_d5_percentile` and the values of `mixed`.
 
 ### Confounds and limits
 
-- `L` points to the mean of the target trials, and the plausibility measures favour the points near this mean (section 25). A gain is thus expected in part by construction. The held-out measure removes the use of the same trials, not this geometric effect. The median percentile shows if the counterfactuals are more central than the real trials (0.5).
+- `L` points to the mean of the target trials, and the plausibility measures favour the points near this mean (section 25). A gain is thus expected in part by construction. The absolute verdict `like_target` has the same limit. The held-out measure removes the use of the same trials, not this geometric effect. The median percentile shows if the counterfactuals are more central than the real trials (0.5).
+- The held-out trials also give the level of the stop `typical` (one median margin, the same for all the directions). A real test trial has one reference trial less than a counterfactual (about 28 against 29 on BNCI2014_001), which favours the counterfactual a little. This effect is the same for `gradient` and `mixed`.
 - `L` contains the difference between the classes, so a higher `map_correlation` is also expected by construction.
 - The mixed direction explains the decision and the data together. It is less faithful to the model alone than `G`, and `gradient_cosine` measures this.
 
@@ -2212,7 +2215,7 @@ Descriptive: the distance ratio mixed / gradient (median of a subject), the diff
 | `mdm-mixed-directions` | 90 | 480 | 520 | 540 | 520 |
 | `spdnet-mixed-directions` | 135 | 720 | 780 | none | none |
 
-`scripts.sweeps.merge_results` writes `<prefix>_<model>_mixed_directions_{trials,real,maps,splits}`, and `scripts.sweeps.mixed_directions_summary` writes `mixed_directions_{subjects,comparisons,verdicts}.csv`.
+`scripts.sweeps.merge_results` writes `<prefix>_<model>_mixed_directions_{trials,real,maps,splits}`, and `scripts.sweeps.mixed_directions_summary` writes `mixed_directions_{subjects,comparisons,verdicts}.csv`. The column `role` of the last two tables is `development`, `confirmation` or `montage`.
 
 ## Deviations from the notebooks
 

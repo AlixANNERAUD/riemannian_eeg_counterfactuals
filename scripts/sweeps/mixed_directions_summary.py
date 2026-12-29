@@ -30,11 +30,12 @@ from scripts.sweeps.explanation_checks_summary import (INSIDE_PERCENTILE, MODELS
 
 DATASETS = ("BNCI2014_001", "Lee2019_MI", "Cho2017", "Lee2019_MI-sensorimotor20", "Cho2017-sensorimotor20")
 MONTAGE = "-sensorimotor20"
+DEVELOPMENT = "BNCI2014_001"
 RANKS = ("rank1", "rank3")
 STOPS = ("boundary", "typical")
 CRITERION_DIRECTIONS = tuple(f"{start}_{rank}" for start in ("gradient", "mixed") for rank in RANKS)
 # Measures with a mean over the trials of a subject, and the interval rule of `Results` for each one.
-MEAN_MEASURES = {"inside_share": "inside", "held_out_inside_share": "",
+MEAN_MEASURES = {"inside_share": "inside", "held_out_inside_share": "inside",
                  "target_neighbour_difference": "like_target", "contrast_agrees": "", "map_correlation": "",
                  "gradient_cosine": ""}
 MEDIAN_MEASURES = ("held_out_d5_percentile", "distance")
@@ -128,6 +129,13 @@ def montage(results: Results, tables: dict) -> None:
                         second[common], rule="difference", family="montage")
 
 
+def role(dataset: str) -> str:
+    """Role of a dataset in the protocol: only the confirmation datasets decide."""
+    if dataset.endswith(MONTAGE):
+        return "montage"
+    return "development" if dataset == DEVELOPMENT else "confirmation"
+
+
 def summarise(tables: dict) -> dict[str, pd.DataFrame]:
     """The three summary tables. ``tables`` maps a dataset to {model: (trials, real)}."""
     results = Results()
@@ -139,7 +147,9 @@ def summarise(tables: dict) -> dict[str, pd.DataFrame]:
     if not results.comparison_rows:
         return {}
     montage(results, tables)
-    return results.tables("mixed_directions")
+    written = results.tables("mixed_directions")
+    return {name: table if "subject" in table else table.assign(role=table["dataset"].map(role))
+            for name, table in written.items()}
 
 
 def read_tables(results_directory) -> dict:

@@ -18,7 +18,9 @@ def synthetic_trials(shift: float, subjects=(1, 2, 3, 4)) -> tuple[pd.DataFrame,
             for stop in summary.STOPS:
                 for direction in rows_module.MIXED_DIRECTIONS:
                     mixed = direction.startswith("mixed")
-                    inside = trial < 10 + subject % 2 + (20 * shift if mixed else 0)
+                    # At the typical stop, the gain changes with the subject, so that its p-value exists.
+                    gain = 20 * shift + (subject % 3 if stop == "typical" else 0)
+                    inside = trial < 10 + subject % 2 + (gain if mixed else 0)
                     failed = direction == "gradient_rank1" and trial == 19
                     rows.append({
                         "subject": subject, "split_seed": 0, "trial_index": trial,
@@ -64,6 +66,15 @@ class MixedDirectionsSummaryTests(unittest.TestCase):
         self.assertAlmostEqual(rank_three["mean"], 0.3)
         self.assertAlmostEqual(self.row("mixed_minus_gradient", "success", "rank1")["mean"], 0.05)
         self.assertAlmostEqual(self.row("mixed_to_gradient", "distance_ratio", "rank1")["mean"], 1.5)
+
+    def test_the_criteria_and_the_roles(self):
+        held_out = self.row("value", "held_out_inside_share", "mixed_rank1")
+        self.assertEqual((held_out["verdict"], held_out["role"]), ("inside", "confirmation"))
+        self.assertEqual(self.row("value", "inside_share", "random_rank1")["verdict"], "descriptive")
+        gain = self.row("mixed_minus_gradient", "inside_share", "rank1", stop="typical")
+        self.assertEqual(gain["verdict"], "higher")
+        self.assertEqual([summary.role(name) for name in summary.DATASETS],
+                         ["development", "confirmation", "confirmation", "montage", "montage"])
 
     def test_the_montages_are_compared_on_the_same_subjects(self):
         dataset = "Lee2019_MI-sensorimotor20"
