@@ -69,7 +69,7 @@ def empty_check(name: str, extra_fields=()) -> dict:
     return columns
 
 
-def check_counterfactual(name, C, matrix, *, target, distance, rank, budget, search_margin, search_covariance,
+def check_counterfactual(name, C, matrix, *, distance, rank, budget, search_margin, search_covariance,
                          minimum_margin, independent_check) -> dict:
     """Independent checks of one counterfactual, as ``<name>_check_<field>`` columns.
 
@@ -130,7 +130,7 @@ def truncation_profile(method, C, eigenvalues, vectors, order, *, margin_functio
     return columns, results
 
 
-def check_smallest_ranks(method, columns, results, C, eigenvalues, vectors, order, *, target, budget,
+def check_smallest_ranks(method, columns, results, C, eigenvalues, vectors, order, *, budget,
                          minimum_margin, independent_check, extra_fields) -> dict:
     """Checks of the counterfactuals at ``<method>_kmin_1x`` and ``<method>_kmin_3x``."""
     from utilities.minimal_rank import rebuild_on_ray
@@ -147,13 +147,13 @@ def check_smallest_ranks(method, columns, results, C, eigenvalues, vectors, orde
         kept = np.asarray(order)[:rank]
         matrix = rebuild_on_ray(C, np.asarray(eigenvalues)[kept], np.asarray(vectors)[:, kept], result["distance"])
         checks.update(check_counterfactual(
-            name, C, matrix, target=target, distance=result["distance"], rank=rank, budget=budget,
+            name, C, matrix, distance=result["distance"], rank=rank, budget=budget,
             search_margin=result["margin"], search_covariance=result["covariance"], minimum_margin=minimum_margin,
             independent_check=independent_check))
     return checks
 
 
-def trial_row(C, target, budget, gradient, *, margin_function, gradient_function, independent_check,
+def trial_row(C, budget, gradient, *, margin_function, gradient_function, independent_check,
               minimum_margin=0.0, grid_size=65, tolerance=1e-6, step=STEP, fine_step=FINE_STEP,
               extra_check_fields=()) -> dict:
     """All the columns of one trial (without the task and trial identifiers).
@@ -171,7 +171,7 @@ def trial_row(C, target, budget, gradient, *, margin_function, gradient_function
     grid = ray_grid(budget, grid_size, BUDGET_MULTIPLIER)
     search = dict(margin_function=margin_function, grid=grid, budget=budget, minimum_margin=minimum_margin,
                   tolerance=tolerance)
-    checks = dict(target=target, budget=budget, minimum_margin=minimum_margin, independent_check=independent_check,
+    checks = dict(budget=budget, minimum_margin=minimum_margin, independent_check=independent_check,
                   extra_fields=extra_check_fields)
     row = {}
 
@@ -246,7 +246,7 @@ def trial_row(C, target, budget, gradient, *, margin_function, gradient_function
         row["ascent_fine_first_axis_cosine"] = float(abs(fine_first @ first_axis))
         row["ascent_fine_effective_rank_entropy"] = effective_ranks(fine_values)["entropy"]
     row.update(check_counterfactual(
-        "ascent", C, ascent["covariance"], target=target, distance=ascent["distance"], rank=len(C), budget=budget,
+        "ascent", C, ascent["covariance"], distance=ascent["distance"], rank=len(C), budget=budget,
         search_margin=ascent["margin"], search_covariance=ascent["covariance"], minimum_margin=minimum_margin,
         independent_check=independent_check))
 

@@ -76,7 +76,7 @@ def compute(data, minimum_margin: float, subject: int, split_seed: int) -> list[
             budget = float(np.linalg.norm(whitened_log(C, model.covmeans_[list(model.classes_).index(target)])))
             row.update(budget=budget, initial_margin=float(margins(C[None])[0]))
             row.update(trial_row(
-                C, target, budget, mdm_margin_gradient(model, C, target), margin_function=margins,
+                C, budget, mdm_margin_gradient(model, C, target), margin_function=margins,
                 gradient_function=gradient_function, independent_check=independent_check,
                 minimum_margin=minimum_margin, grid_size=common.GRID_SIZE, tolerance=common.DISTANCE_TOLERANCE))
         except (ValueError, np.linalg.LinAlgError, FloatingPointError, RuntimeError) as error:
