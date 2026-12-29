@@ -73,6 +73,22 @@ def prepare_spdnet_task(data, subject: int, split_seed: int, network_seed: int) 
     }
 
 
+def correct_trials(task: dict):
+    """For each test trial that the frozen network classifies correctly (task of `prepare_spdnet_task`).
+
+    Yields the covariance, the code of the target class, the first columns of a
+    result row and whether the MDM also classifies the trial correctly.
+    """
+    predictions = task["float64_predictions"]
+    for index in np.flatnonzero(predictions == task["y_test_int"]):
+        initial = int(predictions[index])
+        target = 1 - initial
+        trial = {"trial_index": int(index), "subject_trial_index": int(task["test_index"][index]),
+                 "initial_class": initial, "target_class": target}
+        mdm_correct = bool(task["mdm_predictions"][index] == task["y_test"][index])
+        yield task["X_test"][index], target, trial, mdm_correct
+
+
 def compute(data, subject: int, split_seed: int, network_seed: int) -> list[dict]:
     from utilities.counterfactuals import dominant_rank_one, mdm_margin_gradient
     from utilities.spdnet_counterfactuals import compare_spdnet_directions, spdnet_margin_gradient

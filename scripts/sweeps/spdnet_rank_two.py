@@ -40,7 +40,7 @@ from __future__ import annotations
 import numpy as np
 
 from scripts.sweeps import common
-from scripts.sweeps.spdnet_directions import prepare_spdnet_task
+from scripts.sweeps.spdnet_directions import correct_trials, prepare_spdnet_task
 from utilities.rank_two import RANK_TWO_DIRECTIONS, rank_two_directions
 
 
@@ -62,28 +62,22 @@ def axis_match(first_axis, second_axis, eigenvalues, mdm_axis, mdm_eigenvalue) -
 
 
 def compute(data, subject: int, split_seed: int, network_seed: int) -> list[dict]:
-    from utilities.counterfactuals import dominant_rank_one, mdm_margin_gradient, whitened_log
+    from utilities.counterfactuals import dominant_rank_one, distance_to_centre, mdm_margin_gradient
     from utilities.spdnet_counterfactuals import (
         search_target_on_ray_spdnet, spdnet_margin, spdnet_margin_gradient,
     )
 
     task = prepare_spdnet_task(data, subject, split_seed, network_seed)
     model, mdm, encoder = task["model"], task["mdm"], task["encoder"]
-    X_test, y_test, y_test_int = task["X_test"], task["y_test"], task["y_test_int"]
-    predictions = task["float64_predictions"]
     search = dict(grid_size=common.GRID_SIZE, tolerance=common.DISTANCE_TOLERANCE)
 
     rows = []
-    for index in np.flatnonzero(predictions == y_test_int):
-        C, target = X_test[index], 1 - int(predictions[index])
-        row = {"trial_index": int(index), "subject_trial_index": int(task["test_index"][index]),
-               "initial_class": int(predictions[index]), "target_class": target,
-               "mdm_correct": bool(task["mdm_predictions"][index] == y_test[index]),
-               "status": "ok", "error": ""}
+    for C, target, trial, mdm_correct in correct_trials(task):
+        row = {**trial, "mdm_correct": mdm_correct, "status": "ok", "error": ""}
         for name in RANK_TWO_DIRECTIONS:
             row[f"{name}_success"], row[f"{name}_distance"] = False, np.nan
         try:
-            budget = float(np.linalg.norm(whitened_log(C, task["centres"][target])))
+            budget = distance_to_centre(C, task["centres"][target])
             gradient = spdnet_margin_gradient(model, C, target)
             directions, axes = rank_two_directions(gradient)
             eigenvalues = axes["eigenvalues"]
