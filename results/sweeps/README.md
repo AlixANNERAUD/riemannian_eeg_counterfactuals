@@ -2007,9 +2007,11 @@ Descriptive values of the same two measures (means of the subjects):
 | Cho2017, SPDNet | 0.94 | 1.00 | 1.00 | 0.93 | 0.90 | −0.07 | +0.02 | +0.14 | −0.07 | −0.07 |
 
 - **MDM: the counterfactual gets target neighbours and leaves the data.** From the boundary to the typical margin, the neighbours become those of the target class, and the share inside the data falls. `gradient_rank1` is `outside` in 5 of 6 rows, and `inconclusive` in the sixth (Cho2017, boundary). Three components stay inside more often than one in every row.
-- **SPDNet: the counterfactual stays inside the data because it moves little.** On Lee2019_MI and Cho2017, the share inside the data at the boundary is the share of the original trial within 0.01. The share of target neighbours increases by 0.02 only. So `inside` does not show that the counterfactual became a trial of the target class.
+- **SPDNet on Lee2019_MI and Cho2017: the counterfactual stays inside the data, but its neighbours change little.** The share inside the data at the boundary is the share of the original trial within 0.01. The share of target neighbours increases by 0.02 only. So `inside` does not show that the counterfactual became a trial of the target class.
+- **Three components do not change the neighbours**: the difference between `gradient_rank3` and `gradient_rank1` is at most 0.02.
+- **The failed searches are concentrated.** Subject 29 of Lee2019_MI has no successful `gradient_rank1` search at the typical margin (MDM), so these rows have 47 subjects. Subjects 15, 17 and 34 fail for 57 % to 72 % of their trials.
 - **The two verdicts `inside` and `like_target` are together only on Cho2017** (SPDNet, 4 rows; MDM, `gradient_rank3` at the boundary). There, the original trials already have almost the share of target neighbours of the real trials (−0.09 and −0.07). No row of BNCI2014_001 or Lee2019_MI has the two verdicts.
-- The geodesic to the class mean (`reference`) stays inside the data (0.98 to 1.00), but it is longer and of full rank. This share is higher than the share of the real trials (0.93 to 0.95): a point near the mean is more central than a real trial, and the measure does not detect this.
+- The geodesic to the class mean (`reference`) stays inside the data (0.98 to 1.00), but it is of full rank. At the boundary, it is also longer. At the typical margin on BNCI2014_001 (MDM), its length is close to the length of `gradient_rank1`. For the SPDNet at the boundary, the geodesic fails for 14 % (BNCI2014_001) and 11 % (Lee2019_MI) of the trials. This share is higher than the share of the real trials (0.93 to 0.95): a point near the mean is more central than a real trial, and the measure does not detect this.
 - On BNCI2014_001, the original trials are inside the data of the target class with a share of only 0.81 to 0.82. A share of 0.85 there needs a counterfactual that is more central than its original trial.
 
 ### Results, question 2: left and right contrast
@@ -2066,12 +2068,12 @@ Spearman correlation with the importance, minus the same correlation for the ran
 | Cho2017 | 1 | filter | +0.10 [+0.05; +0.16] | 0.00047 | `above_random` | +0.34 [+0.28; +0.40] |
 
 - **The filter agrees with the electrode importance on Lee2019_MI and Cho2017. The pattern agrees on Lee2019_MI only.** On BNCI2014_001, no agreement is shown (weighted filter: Holm p = 0.075).
-- The correlations are small (at most 0.26 above the random axis): the map of a counterfactual does not replace the removal of electrodes.
+- For the importance of the accuracy, the differences from the random axis are small (at most 0.26): the map of a counterfactual does not replace the removal of electrodes.
 - The mean of the filter is above the mean of the pattern in every row. This is the expected order (the removal of an electrode follows the filter, section 18), but no test compares the two maps here.
 
 ### Computed after the results
 
-These values are not in the protocol and have no correction. They are the paired change from the original trial to the counterfactual `gradient_rank1`, mean of the subjects and 95 % interval, computed from `explanation_checks_subjects.csv`.
+These values are not in the protocol and have no correction. They are the change from the original trials to the counterfactuals `gradient_rank1`, paired by subject (the original trials include the trials with a failed search), mean of the subjects and 95 % interval, computed from `explanation_checks_subjects.csv`.
 
 | Data set, model | Inside, `boundary` | Inside, `typical` | Neighbours, `boundary` | Neighbours, `typical` |
 |---|---|---|---|---|
@@ -2129,7 +2131,7 @@ python -m scripts.sweeps.merge_results --results-directory <results> --output-di
 python -m scripts.sweeps.explanation_checks_summary --results-directory results/sweeps
 ```
 
-**Superseded runs.** The first merge (3538235) stopped, because 1638 trials had a numerical error: 1286 (MDM) and 342 (SPDNet) of Lee2019_MI, and 10 (MDM) of Cho2017. A first rule (`664f38b`, 168 tasks computed again, job 3540731) left 137 errors. The final rule (`413dbc0`) replaced it, and 856 tasks were computed again. A row of these 856 tasks that did not reach the numerical limit is identical before and after the final rule, except 507 rows of `random_rank1` at the stop `typical`: they fail because `gradient_rank1` now fails. After the final run, the searches at the numerical limit are at the stop `typical`, except 5 rows at the boundary. For `gradient_rank1`, they are 2998 of the 23322 trials of Lee2019_MI (MDM), 346 of 43708 (Lee2019_MI, SPDNet) and 162 of 12504 (Cho2017, MDM). BNCI2014_001 has none.
+**Superseded runs.** The first merge (3538235) stopped, because 1638 trials had a numerical error: 1286 (MDM) and 342 (SPDNet) of Lee2019_MI, and 10 (MDM) of Cho2017. A first rule (`664f38b`, 168 tasks computed again, job 3540731) left 137 errors. The final rule (`413dbc0`) replaced it, and 856 tasks were computed again. They are all the tasks with a ray that can pass the limit: the condition number of `X(r)` is at most the condition number of `C` multiplied by exp(√2 r), and a task is selected if this bound passes 1e13 for one of its rows. A row of these 856 tasks that did not reach the numerical limit is identical before and after the final rule, except 507 rows of `random_rank1` at the stop `typical`: they fail because `gradient_rank1` now fails. After the final run, the searches at the numerical limit are at the stop `typical`, except 5 rows at the boundary. For `gradient_rank1`, they are 2998 of the 23322 trials of Lee2019_MI (MDM), 346 of 43708 (Lee2019_MI, SPDNet) and 162 of 12504 (Cho2017, MDM). BNCI2014_001 has none.
 
 `<results>` must hold the result directories of all the earlier jobs (symbolic links, as in the earlier batches) and of batch 15. Else the merge writes `manifest.json` without the earlier jobs.
 

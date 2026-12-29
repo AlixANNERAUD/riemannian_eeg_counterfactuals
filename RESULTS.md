@@ -2,7 +2,7 @@
 
 Ce document résume les résultats des notebooks 01 à 09 et des calculs sur le cluster, pour la rédaction du rapport et des comptes rendus. Chaque chiffre vient de la version commitée du notebook indiqué (exécution sur CPU). Les notebooks donnent le détail, les figures et le code.
 
-État au 23 décembre 2026. Les travaux en cours sont listés en section 10 et dans l'issue [#1](https://github.com/AlixANNERAUD/riemannian_eeg_counterfactuals/issues/1).
+État au 29 décembre 2026. Les travaux en cours sont listés en section 10 et dans l'issue [#1](https://github.com/AlixANNERAUD/riemannian_eeg_counterfactuals/issues/1).
 
 ## 1. Question
 
@@ -20,8 +20,8 @@ Deux classifieurs sont expliqués : le **MDM** (distance minimale aux centres de
 | Élément | Choix |
 |---|---|
 | Jeu de données | BNCI2014_001 (MOABB), 9 sujets, 2 sessions |
-| Second jeu de données (8.21 à 8.23) | Lee2019_MI (MOABB), 48 sujets sur 54, 2 sessions, 62 électrodes, 200 essais par session |
-| Troisième jeu de données (8.22 et 8.23) | Cho2017 (MOABB), 52 sujets, 1 session, 64 électrodes, 200 essais (240 pour 3 sujets) |
+| Second jeu de données (8.21 à 8.25) | Lee2019_MI (MOABB), 48 sujets sur 54, 2 sessions, 62 électrodes, 200 essais par session |
+| Troisième jeu de données (8.22 à 8.25) | Cho2017 (MOABB), 52 sujets, 1 session, 64 électrodes, 200 essais (240 pour 3 sujets) |
 | Sous-ensemble d'électrodes (8.23) | 20 électrodes sensorimotrices de Lee2019_MI (54 sujets) et de Cho2017 (52 sujets), sous-matrices des covariances |
 | Montage témoin (8.24) | 20 électrodes loin du cortex moteur de Lee2019_MI (53 sujets) et de Cho2017 (52 sujets), sous-matrices des covariances |
 | Classes | main gauche, main droite |
@@ -780,11 +780,11 @@ Deux arrêts : **sur la frontière** (marge juste au-dessus de 0) et **à la mar
 | Cho2017, MDM | 0,93 | 0,82 [0,78 ; 0,86], non conclu | 0,60 [0,53 ; 0,67], dehors | −0,09 | −0,01 [−0,03 ; +0,01], comme la cible | +0,07 [+0,06 ; +0,08], comme la cible |
 | Cho2017, SPDNet | 0,94 | 0,93 [0,91 ; 0,95], dedans | 0,92 [0,89 ; 0,94], dedans | −0,07 | −0,06 [−0,08 ; −0,03], comme la cible | −0,04 [−0,07 ; −0,01], comme la cible |
 
-- **MDM : le contrefactuel de rang 1 prend les voisins de la classe cible, mais sort du nuage de données.** S'éloigner de la frontière améliore les voisins et aggrave la sortie.
-- **SPDNet : le contrefactuel reste dans le nuage parce qu'il bouge peu.** Sur Lee2019_MI et Cho2017, il est à la frontière aussi souvent dans le nuage que l'essai de départ, et ses voisins changent de 0,02 seulement. La décision du réseau change donc presque sans que l'essai change de voisinage, ce qui ressemble plus à une attaque adverse qu'à un essai de l'autre classe (interprétation, non testée).
-- **Trois composantes restent plus souvent dans le nuage qu'une seule**, dans les 12 cas (sans test) : par exemple 0,80 contre 0,69 (MDM, BNCI2014_001, frontière).
+- **MDM : à la marge typique, le contrefactuel de rang 1 a les voisins de la classe cible, mais il est hors du nuage de données**, sur les trois jeux de données. S'éloigner de la frontière améliore les voisins et aggrave la sortie.
+- **SPDNet, sur Lee2019_MI et Cho2017 : le contrefactuel reste dans le nuage, mais ses voisins changent peu.** Il est à la frontière aussi souvent dans le nuage que l'essai de départ, et ses voisins changent de 0,02 seulement. La décision du réseau change donc presque sans que l'essai change de voisinage, ce qui ressemble plus à une attaque adverse qu'à un essai de l'autre classe (interprétation, non testée).
+- **Trois composantes restent plus souvent dans le nuage qu'une seule**, dans les 12 cas (sans test) : par exemple 0,80 contre 0,69 (MDM, BNCI2014_001, frontière). Pour le SPDNet à la frontière sur Lee2019_MI et Cho2017, le gain est inférieur à 0,01. Les voisins sont presque les mêmes avec 1 et 3 composantes.
 - Les deux critères ne sont remplis ensemble que sur Cho2017 (SPDNet ; MDM à la frontière avec 3 composantes), où les essais de départ ont déjà presque les voisins de la classe cible.
-- La géodésique vers la moyenne de l'autre classe reste dans le nuage (0,98 à 1,00), mais elle est de rang plein et plus longue. La mesure favorise les points proches de la moyenne.
+- La géodésique vers la moyenne de l'autre classe reste dans le nuage (0,98 à 1,00), mais elle est de rang plein, et plus longue à la frontière. La mesure favorise les points proches de la moyenne.
 
 **Question 2, contraste gauche-droite.** Part des contrefactuels dont la puissance de C3 et de C4 change dans le sens attendu, moins la même part pour un axe au hasard (rang 1, frontière) :
 
@@ -809,7 +809,7 @@ Deux arrêts : **sur la frontière** (marge juste au-dessus de 0) et **à la mar
 
 - **Le filtre est d'accord avec l'importance des électrodes sur les deux réplications, le motif sur Lee2019_MI seulement.** Rien n'est démontré sur BNCI2014_001. Les corrélations sont petites.
 
-**Ce qui n'est pas montré** : qu'un contrefactuel de rang 1 soit un essai plausible de l'autre classe sur BNCI2014_001 ou Lee2019_MI ; l'absence d'effet de la flèche ; un écart entre le motif et le filtre (non testé ici). La distance de la question 1 est celle du MDM, donc la mesure n'est pas neutre entre les deux modèles. Pour le MDM sur Lee2019_MI, 10 % (frontière) et 16 % (marge typique) des recherches de rang 1 échouent, et les valeurs portent sur les autres.
+**Ce qui n'est pas montré** : qu'un contrefactuel de rang 1 soit un essai plausible de l'autre classe sur BNCI2014_001 ou Lee2019_MI ; l'absence d'effet de la flèche ; un écart entre le motif et le filtre (non testé ici). La distance de la question 1 est celle du MDM, donc la mesure n'est pas neutre entre les deux modèles. Pour le MDM sur Lee2019_MI, 10 % (frontière) et 16 % (marge typique) des recherches de rang 1 échouent, et les valeurs portent sur les autres ; à la marge typique, le sujet 29 n'a aucune valeur (47 sujets sur 48).
 
 ## 9. Ce qui est montré et ce qui ne l'est pas
 
@@ -837,7 +837,7 @@ Deux arrêts : **sur la frontière** (marge juste au-dessus de 0) et **à la mar
 - que l'axe **le plus fort** du SPDNet ressemble à celui du MDM : c'est vrai sur le cas du notebook 07, faux sur la moitié des essais en général ;
 - la plus courte modification de rang 1 possible : l'optimisation trouve un minimum local, et le plancher |marge| / 2 est trop loin pour borner ce qui reste à gagner ;
 - la plus courte modification de rang 2 possible : l'optimisation trouve un minimum local près du plan du gradient (8.19) ;
-- la plausibilité des covariances modifiées : aucun contrefactuel de rang 1 ou 3 n'est à la fois dans le nuage de données et entouré comme un vrai essai de la classe cible sur BNCI2014_001 et Lee2019_MI (8.25). Les basculements sur la frontière (marge de l'ordre de 10⁻⁷) sont fragiles, et s'en éloigner fait sortir le MDM du nuage ;
+- la plausibilité des covariances modifiées : sur BNCI2014_001 et Lee2019_MI, il n'est pas montré que les contrefactuels de rang 1 ou 3 remplissent à la fois les deux critères (être dans le nuage de données, avoir les voisins d'un vrai essai de la classe cible) (8.25). Les basculements sur la frontière (marge de l'ordre de 10⁻⁷) sont fragiles, et s'en éloigner fait sortir le MDM du nuage ;
 - que l'énergie postérieure des cartes vienne ou ne vienne pas de la flèche affichée à l'écran (8.25) ;
 - la stabilité des filtres et des motifs d'un tirage, d'une graine ou d'un sujet à l'autre ;
 - un budget justifié pour le SPDNet, qui n'a pas de centres de classe ;
