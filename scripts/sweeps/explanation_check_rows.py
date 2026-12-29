@@ -16,10 +16,10 @@ Stops: ``boundary`` is the first margin above 0 within 1 delta(C, M_t),
 kappa_typical is the median margin toward t of the test trials of class t that
 the model classifies correctly.
 
-A long ray can leave the range of double precision: X is then not positive
-definite any more in the computer. The search uses the grid points before this
-numerical limit. Without a crossing before it, the search fails, and the
-column ``error`` gives the last distance.
+A long ray leaves the range of double precision. The search stops at the last
+grid point where the condition number of X is at most `MAXIMUM_CONDITION`.
+Without a crossing before this numerical limit, the search fails, and the
+column ``error`` says "numerical limit". The control has the same limit.
 
 The column ``row_kind`` separates four kinds of rows:
 
@@ -54,8 +54,10 @@ CONTRASTS = {
 }
 # Imagery of a hand decreases the power on the other side of the motor cortex.
 TARGET_SIGNS = {"left_hand": 1.0, "right_hand": -1.0}
-# A matrix that is not positive definite, or eigenvalues that do not converge.
-NUMERICAL_ERRORS = (ValueError, np.linalg.LinAlgError)
+# Largest condition number of X (largest eigenvalue divided by the smallest one). At 1e13, the comparison
+# with 40-digit arithmetic gives an error of at most 5e-5 for the margin and 2e-3 for an AIRM distance.
+MAXIMUM_CONDITION = 1e13
+NUMERICAL_LIMIT = "numerical limit"
 FAILURE = {"success": False, "distance": np.nan, "margin": np.nan, "covariance": None}
 
 
@@ -154,41 +156,64 @@ def trial_directions(C, gradient, centre, axis) -> dict:
     }
 
 
-def reachable_grid(margins, C, S, grid) -> np.ndarray:
-    """Points of the grid before the first one without a margin in double precision."""
+def before_numerical_limit(C, S, distance: float) -> bool:
+    """True if the condition number of X at this distance is at most `MAXIMUM_CONDITION`."""
     from utilities.counterfactuals import tangent_ray
 
-    for position, distance in enumerate(grid):
-        try:
-            X = tangent_ray(C, S, distance)
-            margins(X[None])
-        except NUMERICAL_ERRORS:
-            return grid[:position]
-    return grid
+    try:
+        eigenvalues = np.linalg.eigvalsh(tangent_ray(C, S, distance))
+    except ValueError:  # X is not positive definite in double precision
+        return False
+    return bool(eigenvalues[-1] <= MAXIMUM_CONDITION * eigenvalues[0])
+
+
+def reachable_count(C, S, grid) -> int:
+    """Number of points of the grid before the numerical limit.
+
+    The logarithm of the condition number is convex along the ray, and C is
+    below the limit. So the points before the limit are the first ones, and a
+    bisection finds their number.
+    """
+    if before_numerical_limit(C, S, grid[-1]):
+        return len(grid)
+    lower, upper = 0, len(grid) - 1
+    while lower < upper:
+        middle = (lower + upper) // 2
+        if before_numerical_limit(C, S, grid[middle]):
+            lower = middle + 1
+        else:
+            upper = middle
+    return lower
 
 
 def search_ray(C, S, margins, grid, minimum: float) -> dict:
     """First crossing of the ray of S before the numerical limit."""
     from utilities.minimal_rank import first_crossing
 
-    options = {"minimum_margin": minimum, "tolerance": common.DISTANCE_TOLERANCE}
-    try:
-        return first_crossing(margins, C, S, grid, **options)
-    except NUMERICAL_ERRORS:
-        reachable = reachable_grid(margins, C, S, grid)
-        if len(reachable) == len(grid):
-            raise
-    found = first_crossing(margins, C, S, reachable, **options) if len(reachable) else dict(FAILURE)
-    if not found["success"]:
-        last = reachable[-1] if len(reachable) else 0.0
-        found["error"] = f"numerical limit after distance {last:.6g}"
+    count = reachable_count(C, S, grid)
+    found = dict(FAILURE)
+    if count:
+        found = first_crossing(margins, C, S, grid[:count], minimum_margin=minimum,
+                               tolerance=common.DISTANCE_TOLERANCE)
+    if count < len(grid) and not found["success"]:
+        found["error"] = NUMERICAL_LIMIT
     return found
+
+
+def control_step(C, S, margins, distance: float) -> dict:
+    """The control moves by the distance of another direction, without a search."""
+    from utilities.counterfactuals import tangent_ray
+
+    if not before_numerical_limit(C, S, distance):
+        return {**FAILURE, "error": NUMERICAL_LIMIT}
+    X = tangent_ray(C, S, distance)
+    margin = float(margins(X[None])[0])
+    return {"success": True, "distance": distance, "margin": margin, "covariance": X}
 
 
 def search_directions(C, directions: dict, margins, budget: float, level: float):
     """Yield (direction, stop, minimum margin, search result) for every direction and stop."""
     from utilities.minimal_rank import ray_grid
-    from utilities.counterfactuals import tangent_ray
 
     for stop, multiplier in STOP_BUDGETS.items():
         minimum = 0.0 if stop == "boundary" else level
@@ -196,10 +221,7 @@ def search_directions(C, directions: dict, margins, budget: float, level: float)
         results = {}
         for name, S in directions.items():
             if name == CONTROL and results[MATCHED_DIRECTION]["success"]:
-                distance = results[MATCHED_DIRECTION]["distance"]
-                X = tangent_ray(C, S, distance)
-                margin = float(margins(X[None])[0])
-                found = {"success": True, "distance": distance, "margin": margin, "covariance": X}
+                found = control_step(C, S, margins, results[MATCHED_DIRECTION]["distance"])
             elif name == CONTROL or not np.isfinite(minimum):
                 found = FAILURE
             else:

@@ -177,17 +177,24 @@ class TaskRowTests(unittest.TestCase):
             self.assertFalse(found["reference", stop]["success"])
         self.assertAlmostEqual(found["gradient_rank1", "typical"]["distance"], 2.0, places=5)
         self.assertNotIn("error", found["gradient_rank1", "typical"])
-        self.assertRegex(found["reference", "typical"]["error"], "numerical limit after distance")
+        self.assertEqual(found["reference", "typical"]["error"], rows_module.NUMERICAL_LIMIT)
 
     def test_the_grid_stops_before_the_numerical_limit(self):
-        grid = np.array([1.0, 10.0, 60.0, 61.0])
+        # The condition number of X(r) along S is exp(sqrt(2) r): the limit is at r = 21.17.
+        S = np.array([[0.0, 1.0], [1.0, 0.0]])
+        limit = np.log(rows_module.MAXIMUM_CONDITION) / np.sqrt(2)
+        for grid in (np.arange(1.0, 80.0), np.array([1.0, limit - 0.1]), np.array([limit + 0.1, 90.0])):
+            expected = np.sum(grid < limit)
+            self.assertEqual(rows_module.reachable_count(np.eye(2), S, grid), expected)
+
+    def test_the_control_fails_after_the_numerical_limit(self):
         S = np.array([[0.0, 1.0], [1.0, 0.0]])
 
         def margins(matrices):
             return np.zeros(len(matrices))
 
-        reachable = rows_module.reachable_grid(margins, np.eye(2), S, grid)
-        np.testing.assert_array_equal(reachable, [1.0, 10.0])
+        self.assertTrue(rows_module.control_step(np.eye(2), S, margins, 20.0)["success"])
+        self.assertFalse(rows_module.control_step(np.eye(2), S, margins, 22.0)["success"])
 
     def test_the_energies_sum_to_one(self):
         maps = self.by_kind["map"]
