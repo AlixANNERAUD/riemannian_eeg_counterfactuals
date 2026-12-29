@@ -47,7 +47,6 @@ import numpy as np
 
 from scripts.sweeps import common
 from scripts.sweeps.spdnet_directions import prepare_spdnet_task
-from scripts.sweeps.spdnet_rank_two import signed_axes
 
 DIRECTIONS = ("first_axis", "second_axis", "rank_two")
 BUDGET_MULTIPLIERS = (1, 2, 5)
@@ -127,6 +126,7 @@ def direction_columns(model, C, target: int, axes, weights, budget: float) -> di
 
 def compute(data, subject: int, split_seed: int, network_seed: int) -> list[dict]:
     from utilities.counterfactuals import whitened_log
+    from utilities.rank_two import signed_axes
     from utilities.spdnet_counterfactuals import spdnet_margin, spdnet_margin_gradient
 
     task = prepare_spdnet_task(data, subject, split_seed, network_seed)

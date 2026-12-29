@@ -89,9 +89,8 @@ def optimise_from(model, C, target: int, budget: float, u, sign) -> dict:
 
 def compute(data, subject: int, split_seed: int, network_seed: int) -> list[dict]:
     from utilities.counterfactuals import dominant_rank_one, mdm_margin_gradient, whitened_log
+    from utilities.rank_two import signed_axes
     from utilities.spdnet_counterfactuals import spdnet_margin, spdnet_margin_gradient
-
-    from scripts.sweeps.spdnet_rank_two import signed_axes
 
     task = prepare_spdnet_task(data, subject, split_seed, network_seed)
     model, mdm, encoder = task["model"], task["mdm"], task["encoder"]

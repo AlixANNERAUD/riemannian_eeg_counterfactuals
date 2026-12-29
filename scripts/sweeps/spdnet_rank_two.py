@@ -41,25 +41,7 @@ import numpy as np
 
 from scripts.sweeps import common
 from scripts.sweeps.spdnet_directions import prepare_spdnet_task
-
-RANK_TWO_DIRECTIONS = ("gradient", "first_axis", "second_axis", "rank_two")
-
-
-def signed_axes(gradient) -> tuple[np.ndarray, np.ndarray]:
-    """Eigenvalues and eigenvectors of a symmetric matrix, sorted by decreasing ``|eigenvalue|``."""
-    eigenvalues, vectors = np.linalg.eigh(gradient)
-    order = np.argsort(np.abs(eigenvalues))[::-1]
-    return eigenvalues[order], vectors[:, order]
-
-
-def rank_two_directions(gradient) -> tuple[dict, dict]:
-    """The four directions of the job and the axes of the gradient."""
-    eigenvalues, vectors = signed_axes(gradient)
-    first = eigenvalues[0] * np.outer(vectors[:, 0], vectors[:, 0])
-    second = eigenvalues[1] * np.outer(vectors[:, 1], vectors[:, 1])
-    directions = {"gradient": gradient, "first_axis": first, "second_axis": second, "rank_two": first + second}
-    axes = {"eigenvalues": eigenvalues, "first_axis": vectors[:, 0], "second_axis": vectors[:, 1]}
-    return directions, axes
+from utilities.rank_two import RANK_TWO_DIRECTIONS, rank_two_directions
 
 
 def axis_match(first_axis, second_axis, eigenvalues, mdm_axis, mdm_eigenvalue) -> dict:
