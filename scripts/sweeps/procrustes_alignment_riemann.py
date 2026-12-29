@@ -99,16 +99,12 @@ def compute(data, test_subject: int, network_seed: int) -> list[dict]:
 
     covariances, labels, subjects = data["covariances"], data["labels"], data["subjects"]
     sessions = data["sessions"]
-    if not np.any(subjects == test_subject):
-        raise ValueError(f"subject {test_subject} is absent from the covariance file")
-    train_mask = subjects != test_subject
+    test_mask = common.subject_mask(data, test_subject)
+    train_mask = ~test_mask
     X_train, y_train, groups = covariances[train_mask], labels[train_mask], subjects[train_mask]
-    X_test, y_test = covariances[~train_mask], labels[~train_mask]
-    test_sessions = sessions[~train_mask]
-    session_names = np.unique(test_sessions)
-    if len(session_names) != 2:
-        raise ValueError(f"subject {test_subject}: expected 2 sessions, found {list(session_names)}")
-    first = test_sessions == session_names[0]
+    X_test, y_test = covariances[test_mask], labels[test_mask]
+    test_sessions = sessions[test_mask]
+    first, session_names = common.first_session_mask(test_sessions, test_subject)
     X_first, y_first = X_test[first], y_test[first]
     X_second, y_second = X_test[~first], y_test[~first]
 

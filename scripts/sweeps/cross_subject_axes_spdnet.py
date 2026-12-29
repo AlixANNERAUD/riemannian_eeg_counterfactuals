@@ -81,13 +81,12 @@ def compute(data, test_subject: int, network_seed: int) -> list[dict]:
     from utilities.spdnet_counterfactuals import spdnet_logits, spdnet_margin_gradient
 
     covariances, labels, subjects = data["covariances"], data["labels"], data["subjects"]
-    if not np.any(subjects == test_subject):
-        raise ValueError(f"subject {test_subject} is absent from the covariance file")
     channel_names = data["channel_names"]
     encoder = LabelEncoder().fit(labels)
-    train_mask = subjects != test_subject
-    X_subject, y_subject = covariances[~train_mask], encoder.transform(labels[~train_mask])
-    sessions = data["sessions"][~train_mask]
+    test_mask = common.subject_mask(data, test_subject)
+    train_mask = ~test_mask
+    X_subject, y_subject = covariances[test_mask], encoder.transform(labels[test_mask])
+    sessions = data["sessions"][test_mask]
 
     cross = train_frozen(recentre_by_group(covariances[train_mask], subjects[train_mask]),
                          encoder.transform(labels[train_mask]), network_seed)

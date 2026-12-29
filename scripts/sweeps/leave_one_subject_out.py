@@ -20,10 +20,8 @@ def compute(data, test_subject: int, network_seed: int) -> list[dict]:
     from utilities.classification.metrics import classification_metrics
 
     covariances, labels, subjects = data["covariances"], data["labels"], data["subjects"]
-    if not np.any(subjects == test_subject):
-        raise ValueError(f"subject {test_subject} is absent from the covariance file")
-    train_mask = subjects != test_subject
-    test_mask = ~train_mask
+    test_mask = common.subject_mask(data, test_subject)
+    train_mask = ~test_mask
     X_train, y_train = covariances[train_mask], labels[train_mask]
     X_test, y_test = covariances[test_mask], labels[test_mask]
 

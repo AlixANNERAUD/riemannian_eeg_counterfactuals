@@ -108,12 +108,26 @@ def load_covariances(path) -> dict:
         return {name: archive[name] for name in archive.files}
 
 
-def subject_trials(data: dict, subject: int) -> tuple[np.ndarray, np.ndarray]:
-    """Covariances and labels of one subject, in the order of MOABB."""
+def subject_mask(data: dict, subject: int) -> np.ndarray:
+    """Mask of the trials of one subject."""
     mask = data["subjects"] == subject
     if not mask.any():
         raise ValueError(f"subject {subject} is absent from the covariance file")
+    return mask
+
+
+def subject_trials(data: dict, subject: int) -> tuple[np.ndarray, np.ndarray]:
+    """Covariances and labels of one subject, in the order of MOABB."""
+    mask = subject_mask(data, subject)
     return data["covariances"][mask], data["labels"][mask]
+
+
+def first_session_mask(sessions, subject: int) -> tuple[np.ndarray, np.ndarray]:
+    """Mask of the first of the two sessions of one subject, and the two session names."""
+    session_names = np.unique(sessions)
+    if len(session_names) != 2:
+        raise ValueError(f"subject {subject}: expected 2 sessions, found {list(session_names)}")
+    return sessions == session_names[0], session_names
 
 
 def format_vector(vector) -> str:
