@@ -160,6 +160,40 @@ class TaskRowTests(unittest.TestCase):
         np.testing.assert_allclose(directions["gradient_rank1"], np.diag([3.0, 0.0, 0.0, 0.0]), atol=1e-12)
         np.testing.assert_allclose(directions["gradient_rank3"], np.diag([3.0, -2.0, 1.0, 0.0]), atol=1e-12)
 
+    def test_the_mixed_direction_adds_the_unit_gradient_and_the_unit_geodesic(self):
+        C, centre = np.eye(4), np.diag(np.exp([0.0, 0.0, 2.0, 0.0]))
+        gradient = np.diag([3.0, 0.0, 0.0, -4.0])
+        directions = rows_module.mixed_directions(C, gradient, centre, rows_module.control_axis(1, 7, 4))
+        self.assertEqual(tuple(directions), rows_module.MIXED_DIRECTIONS)
+        np.testing.assert_allclose(directions["mixed"], np.diag([0.6, 0.0, 1.0, -0.8]), atol=1e-12)
+        np.testing.assert_allclose(directions["mixed_rank1"], np.diag([0.0, 0.0, 1.0, 0.0]), atol=1e-12)
+
+    def test_the_mixed_task_repeats_the_gradient_rows_and_adds_the_held_out_columns(self):
+        mixed = pd.DataFrame(mdm_explanation_checks.compute(synthetic_data(), subject=1, split_seed=0,
+                                                            mixed=True))
+        trials = mixed[mixed["row_kind"] == "counterfactual"]
+        self.assertTrue(trials["status"].eq("ok").all())
+        self.assertEqual(set(trials["direction"]), set(rows_module.MIXED_DIRECTIONS))
+        keys = ["direction", "stop", "trial_index"]
+        earlier = self.by_kind["counterfactual"]
+        for direction in ("gradient_rank1", "gradient_rank3", "random_rank1"):
+            old = earlier[earlier["direction"] == direction].set_index(keys)
+            new = trials[trials["direction"] == direction].set_index(keys)
+            pd.testing.assert_frame_equal(new[old.columns], old, check_dtype=False, check_index_type=False)
+        found = trials[trials["success"].astype(bool)]
+        self.assertTrue(found["held_out_d5_percentile"].between(0, 1).all())
+        rank_one = trials[trials["direction"] == "gradient_rank1"]
+        self.assertTrue((rank_one["gradient_cosine"] > 0).all())
+        self.assertNotIn("held_out_d5_percentile", earlier)
+
+    def test_the_held_out_distance_leaves_the_trial_out(self):
+        data = synthetic_data(n_channels=4, trials_per_session=12)
+        X, y = data["covariances"][:24], data["labels"][:24]
+        own = int(np.flatnonzero(y == "left_hand")[0])
+        distances = sorted(airm_distance(X[own], X[index]) for index in np.flatnonzero(y == "left_hand")
+                           if index != own)
+        self.assertAlmostEqual(rows_module.held_out_d5(X[own], X, y, "left_hand", own), sum(distances[:5]) / 5)
+
     def test_a_ray_that_leaves_double_precision_is_a_failed_search(self):
         # The first direction crosses the level near C. The second one never crosses it, and the end of its
         # ray is not positive definite in double precision.

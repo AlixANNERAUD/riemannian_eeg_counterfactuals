@@ -149,7 +149,7 @@ class TaskGridTests(unittest.TestCase):
         self.assertEqual(hashlib.sha256(text.encode()).hexdigest(), EARLIER_HASH)
 
     def test_grids_of_the_batch_15_jobs(self):
-        counts = {job: tasks.task_count(job) for job in list(tasks.JOBS)[EARLIER_JOBS:]}
+        counts = {job: tasks.task_count(job) for job in list(tasks.JOBS)[EARLIER_JOBS:EARLIER_JOBS + 13]}
         expected = {}
         for prefix, subjects in (("", 9), ("early-window-", 9), ("late-window-", 9), ("lee2019-mi-", 48),
                                  ("cho2017-", 52)):
@@ -157,6 +157,17 @@ class TaskGridTests(unittest.TestCase):
             expected[f"{prefix}spdnet-explanation-checks"] = subjects * 15
         for prefix, subjects in (("", 9), ("lee2019-mi-", 48), ("cho2017-", 52)):
             expected[f"{prefix}mdm-electrode-removal"] = subjects * 10
+        self.assertEqual(counts, expected)
+
+    def test_grids_of_the_batch_16_jobs(self):
+        counts = {job: tasks.task_count(job) for job in list(tasks.JOBS)[EARLIER_JOBS + 13:]}
+        expected = {
+            "mdm-mixed-directions": 90, "spdnet-mixed-directions": 135,
+            "lee2019-mi-mdm-mixed-directions": 480, "lee2019-mi-spdnet-mixed-directions": 720,
+            "cho2017-mdm-mixed-directions": 520, "cho2017-spdnet-mixed-directions": 780,
+            "lee2019-mi-sensorimotor20-mdm-mixed-directions": 540,
+            "cho2017-sensorimotor20-mdm-mixed-directions": 520,
+        }
         self.assertEqual(counts, expected)
 
 
