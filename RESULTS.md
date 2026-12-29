@@ -158,6 +158,8 @@ Les protocoles des notebooks 05, 06 et 07 ont été relancés sur le cluster Arc
 
 ### 8.1 Contrefactuels du MDM (9 sujets × 10 tirages, 3830 essais bien classés)
 
+Question : quelle direction fait basculer le MDM, et à quelle distance ? Détail : section 1 de `results/sweeps/README.md`.
+
 | Direction | Rang | Bascule | Distance médiane / référence |
 |---|---|---:|---:|
 | Gradient de la marge | 22 | 99,97 % | 0,35 |
@@ -172,6 +174,8 @@ Les protocoles des notebooks 05, 06 et 07 ont été relancés sur le cluster Arc
 
 ### 8.2 SPDNet contre MDM (validation croisée à 3 plis, 5 graines du réseau)
 
+Question : le SPDNet classe-t-il aussi bien que le MDM, sujet par sujet ? Détail : section 2 de `results/sweeps/README.md`.
+
 | Sujet | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | Moyenne |
 |---|---|---|---|---|---|---|---|---|---|---|
 | MDM | 83,0 % | 53,8 % | 93,4 % | 72,6 % | 55,6 % | 66,0 % | 68,8 % | 95,1 % | 77,4 % | 74,0 % |
@@ -182,30 +186,21 @@ Les protocoles des notebooks 05, 06 et 07 ont été relancés sur le cluster Arc
 
 ### 8.3 Contrefactuels du SPDNet (9 sujets × 5 tirages × 3 graines, 6032 essais bien classés)
 
+Question : l'axe de rang 1 du gradient fait-il basculer le SPDNet, et ressemble-t-il à celui du MDM ? Détail : section 3 de `results/sweeps/README.md`.
+
 - L'axe le plus fort du gradient fait basculer le SPDNet sur **100 %** des essais. Sur les 4894 essais bien classés par les deux modèles, il bascule à 22,6 % du budget en médiane, contre 31,9 % pour l'axe du gradient du MDM sur les mêmes tirages. Le budget est le même pour les deux modèles : la distance au centre opposé du MDM.
 - **La ressemblance avec l'axe du MDM ne se généralise pas telle quelle.** Le |cos| entre l'axe le plus fort du SPDNet et l'axe du MDM a deux modes, vers 0,8 et vers 0,03 (médiane 0,07, peu représentative). Ce qui tient :
   - l'axe du MDM est presque dans le **plan** des deux axes les plus forts du SPDNet (|cos| avec ce plan 0,84 en médiane, au-dessus de 0,5 pour 93,5 % des essais) ;
   - le meilleur des deux axes du SPDNet ressemble à l'axe du MDM (|cos| médian 0,835) ;
   - mais l'axe le plus fort n'est le bon que pour 46 % des essais.
-- Lequel des deux axes ressemble au MDM dépend du sujet (le plus fort pour les sujets 7 et 9, le second pour les sujets 3, 5, 6 et 8, quelle que soit la graine) et parfois du réseau (sujets 1, 2 et 4). Pour le sujet 1, tirage 0, c'est le plus fort avec la graine 42 (le cas du notebook 07) et le second avec les graines 0 et 1.
-- Ce n'est pas un quasi-ex aequo entre les deux axes : le résultat ne dépend pas de l'écart entre leurs valeurs propres. Le signe de la valeur propre prédit lequel des deux axes ressemble au MDM (section 8.5).
+- Lequel des deux axes ressemble au MDM dépend du sujet et parfois du réseau. Ce n'est pas un quasi-ex aequo entre les deux axes : le résultat ne dépend pas de l'écart entre leurs valeurs propres. Le signe de la valeur propre prédit lequel des deux axes ressemble au MDM (section 8.5).
 - Conclusion : le gradient du SPDNet se décrit mieux en **rang 2** (deux directions spatiales, une puissance qui monte et une qui baisse) qu'en rang 1. Et un résultat obtenu sur un seul tirage et une seule graine peut ne pas se généraliser.
 
 ### 8.4 Entre sujets (*leave-one-subject-out*, 3 graines)
 
-Chaque modèle apprend sur les 8 autres sujets et est testé sur le sujet laissé de côté, jamais vu.
+Question : que valent les modèles sur un sujet jamais vu (apprentissage sur les 8 autres, 3 graines), avec et sans recentrage riemannien par sujet (C devient M^(-1/2) C M^(-1/2), M moyenne riemannienne du sujet) ? Détail : sections 4 et 5 de `results/sweeps/README.md`.
 
-| Sujet testé | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | Moyenne |
-|---|---|---|---|---|---|---|---|---|---|---|
-| SPDNet | 77,9 % | 53,4 % | 73,7 % | 58,9 % | 52,2 % | 60,3 % | 59,0 % | 82,2 % | 64,9 % | 64,7 % |
-| MDM | 57,3 % | 49,3 % | 69,4 % | 67,7 % | 50,0 % | 50,0 % | 60,8 % | 61,5 % | 51,0 % | 57,4 % |
-
-- Les deux modèles penchent souvent vers une seule classe sur un nouveau sujet : par exemple, le MDM répond « main droite » pour 100 % des essais du sujet 6.
-- Ces scores restent loin de l'intra-sujet (79,7 % pour le SPDNet), ce qui confirme le choix de travailler par sujet.
-
-**Avec recentrage riemannien par sujet** (deuxième lot de calculs). Chaque sujet est « blanchi » par sa propre moyenne riemannienne M : C devient M^(-1/2) C M^(-1/2). Pour le sujet de test, deux variantes :
-- *sans étiquettes* : M est la moyenne de tous ses essais de test, sans utiliser leurs classes. Cette moyenne utilise aussi les essais futurs : elle n'est pas calculable en ligne telle quelle (version causale en 8.18) ;
-- *calibration* : M est la moyenne de sa première session, et le test porte sur la seconde session seule.
+Pour le sujet de test, M est soit la moyenne de tous ses essais de test sans leurs classes (*sans étiquettes* ; elle utilise aussi les essais futurs, version causale en 8.18), soit la moyenne de sa première session, avec un test sur la seconde seule (*calibration*).
 
 | Sujet testé | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | Moyenne |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -214,12 +209,15 @@ Chaque modèle apprend sur les 8 autres sujets et est testé sur le sujet laiss�
 | MDM, sans recentrage | 57,3 % | 49,3 % | 69,4 % | 67,7 % | 50,0 % | 50,0 % | 60,8 % | 61,5 % | 51,0 % | 57,4 % |
 | MDM, recentré sans étiquettes | 69,1 % | 52,1 % | 78,5 % | 71,2 % | 64,6 % | 70,1 % | 62,5 % | 84,0 % | 76,7 % | **69,9 %** |
 
+- Sans recentrage, les deux modèles penchent souvent vers une seule classe sur un nouveau sujet (le MDM répond « main droite » pour 100 % des essais du sujet 6). Les scores restent loin de l'intra-sujet (79,7 % pour le SPDNet), ce qui confirme le choix de travailler par sujet.
 - Le recentrage sans étiquettes améliore le SPDNet sur 8 sujets sur 9 et le MDM sur les 9. L'écart entre les deux modèles passe de 7,3 à 1,1 point.
 - Le biais vers une seule classe disparaît : la part de réponses « main droite » reste entre 0,43 et 0,58 pour chaque exécution. L'écart moyen de cette part à 0,5 passe de 0,236 à 0,032 (SPDNet) et de 0,398 à 0,019 (MDM).
 - La calibration sur la première session aide moins : sur la seconde session, de 66,0 % à 68,1 % (SPDNet) et de 59,8 % à 65,9 % (MDM). Le biais reste à 0,18-0,19.
 - Interprétation : un décalage des covariances propre à chaque sujet explique une partie du biais. La distance AIRM est invariante quand on transforme à la fois les essais et les centres, mais les centres appris restent fixes. **Limite** : chaque sujet de test a exactement 50 % de chaque classe, et la moyenne sans étiquettes en profite. La section 8.8 teste des classes déséquilibrées : une partie de la disparition du biais est mécanique.
 
 ### 8.5 Signe des axes du SPDNet et rang 2 (mêmes 6032 essais qu'en 8.3)
+
+Question : quel est le signe des deux axes les plus forts du SPDNet, et le rang 2 fait-il basculer plus près ? Détail : section 6 de `results/sweeps/README.md`.
 
 - Les deux axes les plus forts du gradient du SPDNet ont des signes opposés pour 98,5 % des essais : l'un fait monter la puissance d'un signal, l'autre fait baisser celle d'un autre.
 - L'axe du SPDNet qui ressemble à l'axe du MDM a le **même signe** que la valeur propre du MDM pour 99,75 % des 4894 essais bien classés par les deux modèles (100 % des 4574 essais où la ressemblance est nette, |cos| > 0,5). Les 12 exceptions n'ont aucun axe ressemblant (|cos| ≈ 0,05).
@@ -228,7 +226,7 @@ Chaque modèle apprend sur les 8 autres sujets et est testé sur le sujet laiss�
 
 ### 8.6 Optimisation de l'axe de rang 1 du SPDNet
 
-Même méthode qu'au notebook 08 (descente sur la sphère, dérivée de la distance de basculement par le théorème des fonctions implicites), avec la marge du SPDNet par différentiation automatique.
+Question : optimiser l'axe de rang 1 du SPDNet sur la sphère, comme au notebook 08, raccourcit-il la distance ? Détail : section 7 de `results/sweeps/README.md`.
 
 - Partir de l'axe du gradient ne laisse presque rien à gagner : distance optimisée 0,9996 fois celle de l'axe du gradient en médiane, gain maximal 2 %, l'axe tourne de moins de 9 degrés. Pour le MDM (notebook 08, sujet 1), le gain était de 1,4 %.
 - Partir du deuxième axe mène à un autre minimum local, 11 % plus loin en médiane (meilleur sur 5 essais sur 6032 seulement, de 0,04 % au plus).
@@ -237,7 +235,7 @@ Même méthode qu'au notebook 08 (descente sur la sphère, dérivée de la dista
 
 ### 8.7 Marge minimale κ pour le MDM (9 sujets × 10 tirages, 3830 essais)
 
-Un contrefactuel doit maintenant dépasser la frontière d'au moins κ : d(centre actuel) − d(centre visé) > κ. Le budget reste la distance au centre opposé.
+Question : que devient le basculement quand le contrefactuel doit dépasser la frontière d'au moins κ (d(centre actuel) − d(centre visé) > κ), avec le même budget ? Détail : section 8 de `results/sweeps/README.md`.
 
 | κ | 0 | 0,05 | 0,1 | 0,25 | 0,5 |
 |---|---|---|---|---|---|
@@ -245,14 +243,14 @@ Un contrefactuel doit maintenant dépasser la frontière d'au moins κ : d(centr
 | Axe optimisé / axe du gradient, médiane (essais où les deux basculent) | 0,990 | 0,980 | 0,969 | 0,949 | 0,921 |
 | Probabilité `predict_proba` de pyRiemann au contrefactuel (axe optimisé), médiane | 0,50 | 0,57 | 0,64 | 0,83 | 0,97 |
 
-- La marge de départ médiane des essais bien classés vaut 0,136 sur les 9 sujets (0,225 pour le sujet 1). Avec κ = 0,25 ou 0,5, le budget est trop court pour la plupart des essais : le taux mesure surtout le budget.
+- La marge de départ médiane des essais bien classés vaut 0,136 sur les 9 sujets. Avec κ = 0,25 ou 0,5, le budget est trop court pour la plupart des essais : le taux mesure surtout le budget.
 - κ = 0,05 allonge déjà la distance de 41 % en médiane (essais qui basculent aux deux valeurs de κ).
 - Le gain de l'optimisation de l'axe augmente avec κ : 1 % à κ = 0, 5 % à κ = 0,25, 8 % à κ = 0,5.
-- Un seuil sur la marge n'est pas un seuil sur la probabilité : à κ = 0,25, la probabilité du contrefactuel va de 0,76 à 0,89 (5 % à 95 % des essais). `predict_proba` utilise les distances au carré, donc la même marge donne une probabilité qui dépend de la somme des deux distances.
+- Un seuil sur la marge n'est pas un seuil sur la probabilité de `predict_proba`, qui utilise les distances au carré.
 
 ### 8.8 Recentrage avec des classes déséquilibrées (troisième lot)
 
-Le sujet de test est sous-échantillonné pour avoir 10 %, 25 %, 50 %, 75 % ou 90 % d'essais « main droite » (10 tirages par proportion, 80 essais de la seconde session). Moyenne sur 270 exécutions (9 sujets × 3 graines × 10 tirages), SPDNet :
+Question : le recentrage sans étiquettes de 8.4 dépend-il de l'équilibre des classes du jeu de test ? La part d'essais « main droite » varie de 10 % à 90 % (80 essais de la seconde session, 270 exécutions, SPDNet). Détail : section 9 de `results/sweeps/README.md`.
 
 | Part réelle « main droite » | 0,1 | 0,25 | 0,5 | 0,75 | 0,9 |
 |---|---|---|---|---|---|
@@ -262,14 +260,13 @@ Le sujet de test est sous-échantillonné pour avoir 10 %, 25 %, 50 %, 75 % ou 9
 | Calibration (session 1) : part prédite | 0,44 | 0,49 | 0,58 | 0,67 | 0,72 |
 | Calibration : précision équilibrée | 68,4 % | 68,3 % | 68,4 % | 67,7 % | 68,7 % |
 
-- Avec la moyenne sans étiquettes, la part prédite reste entre 0,47 et 0,53 quelle que soit la part réelle (les deux modèles). Recentrer sur la moyenne du jeu de test **force** des prédictions équilibrées. La disparition du biais en 8.4 est donc au moins en partie mécanique : sur un jeu équilibré, des prédictions équilibrées sont justes.
-- Plus le jeu est déséquilibré, plus sa moyenne s'éloigne de celle du sujet (distance AIRM 0,345 pour 0,1 et 0,9, contre 0,137 pour 0,5), et plus la précision baisse.
-- La calibration sur une session équilibrée garde l'information des classes : sa part prédite suit la part réelle, et sa précision équilibrée ne dépend pas de la proportion. Mais elle garde le biais de 8.4.
+- Avec la moyenne sans étiquettes, la part prédite reste entre 0,47 et 0,53 quelle que soit la part réelle (les deux modèles). Recentrer sur la moyenne du jeu de test **force** des prédictions équilibrées : la disparition du biais en 8.4 est au moins en partie mécanique.
+- Plus le jeu est déséquilibré, plus la précision baisse. La calibration sur une session équilibrée suit la part réelle et sa précision équilibrée ne dépend pas de la proportion, mais elle garde le biais de 8.4.
 - Les deux recentrages restent meilleurs que l'absence de recentrage, pour toutes les proportions (précision équilibrée, MDM : +10 à +12,5 points ; SPDNet : +2,5 à +6,3 points). Les données ne séparent pas la part du décalage entre sujets et la part de l'équilibre forcé.
 
 ### 8.9 Analyse de Procrustes riemannienne entre sujets (troisième lot)
 
-Trois étapes (Rodrigues et al., 2019) : recentrage, étirement (C devient C^p, pour que la dispersion autour de la moyenne vaille 1) et rotation (C devient R C Rᵀ, R orthogonale, pour rapprocher les centres de classe des sujets d'entraînement de ceux du sujet de test). La rotation utilise les étiquettes de la **première** session du sujet de test seulement ; le test porte sur la seconde session (144 essais équilibrés). Précision équilibrée, moyenne sur 3 graines :
+Question : la rotation de l'analyse de Procrustes riemannienne (Rodrigues et al., 2019 : recentrage, étirement, rotation) aide-t-elle un modèle entre sujets ? La rotation utilise les étiquettes de la **première** session du sujet de test seulement ; le test porte sur la seconde (précision équilibrée, moyenne sur 3 graines). Détail : section 10 de `results/sweeps/README.md`.
 
 | Variante | SPDNet | MDM |
 |---|---|---|
@@ -280,16 +277,15 @@ Trois étapes (Rodrigues et al., 2019) : recentrage, étirement (C devient C^p, 
 | Par sujet (appris sur la session 1), sans alignement | 74,3 % | 73,1 % |
 | Par sujet, chaque session recentrée sur sa propre moyenne (témoin) | **81,6 %** | 76,9 % |
 
-- Les variantes « hors ligne » recentrent et étirent avec la moyenne et la dispersion de toute la session 2, essais futurs compris. Elles ne sont pas applicables en ligne telles quelles. La section 8.18 les refait avec des statistiques causales : 72,8 / 71,0 (recentrage) et 78,0 / 78,3 (Procrustes), pour le SPDNet et le MDM.
+- Les variantes « hors ligne » utilisent la moyenne et la dispersion de toute la session 2, essais futurs compris. La section 8.18 les refait avec des statistiques causales : 72,8 / 71,0 (recentrage) et 78,0 / 78,3 (Procrustes), pour le SPDNet et le MDM.
 - La rotation apporte 5 à 7 points de plus que le recentrage, pour 8 sujets sur 9 avec les deux modèles. Le sujet 5 fait exception. L'étirement change peu.
 - Le modèle entre sujets tourné semble battre le modèle par sujet (+3,5 points pour le SPDNet, +5,1 pour le MDM), mais la comparaison est **biaisée** : seul le premier aligne la session 2 sur ses propres statistiques. Avec le même alignement (témoin), le modèle par sujet est meilleur pour le SPDNet (−3,7 points pour le modèle entre sujets, meilleur pour 1 sujet sur 9) et équivalent pour le MDM (+1,4 point, intervalle à 95 % de −0,3 à +3,5).
-- L'unité de comparaison est le sujet (moyenne des 3 graines), car les graines d'un sujet partagent les mêmes essais de test. Le sujet 7 pèse lourd : son modèle par sujet sans alignement est presque au hasard.
-- La meilleure variante est le maximum de 8 variantes, choisi sur les sujets de test, et les jeux de test sont équilibrés (ce qui favorise l'alignement sans étiquettes, section 8.8).
+- La meilleure variante est le maximum de 8 variantes, choisi sur les sujets de test, et les jeux de test sont équilibrés (ce qui favorise l'alignement sans étiquettes, section 8.8). Le sujet 7 pèse lourd : son modèle par sujet sans alignement est presque au hasard.
 - Conclusion : les données ne montrent pas qu'un modèle appris sur d'autres sujets bat un modèle appris sur le sujet lui-même. Elles montrent que la rotation aide les modèles entre sujets, et que l'alignement de la session de test compte pour les deux types de modèle.
 
 ### 8.10 Marge minimale κ avec des budgets plus grands (troisième lot)
 
-Mêmes essais qu'en 8.7. Le budget de recherche est multiplié par 1, 2, 3 ou 5 (le budget ×1 est la distance au centre opposé).
+Question : un budget de recherche plus grand (×1, ×2, ×3 ou ×5 la distance au centre opposé) permet-il d'atteindre κ ? Mêmes essais qu'en 8.7. Détail : section 11 de `results/sweeps/README.md`.
 
 | κ | ×1 | ×2 | ×3 | ×5 | Distance médiane à ×5 (essais qui atteignent κ) |
 |---|---|---|---|---|---|
@@ -297,13 +293,12 @@ Mêmes essais qu'en 8.7. Le budget de recherche est multiplié par 1, 2, 3 ou 5 
 | 0,25 | 36,5 % | 64,9 % | 72,2 % | 77,0 % | 0,91 × |
 | 0,5 | 4,5 % | 29,7 % | 40,6 % | 46,4 % | 1,30 ×, au-delà du centre opposé |
 
-- Le gain ralentit fortement entre ×3 et ×5. Les sujets 2 et 5 n'atteignent jamais κ = 0,25 dans un budget ×5 ; ce sont, avec 4, 6 et 7, les sujets dont la marge de départ est la plus faible.
-- Raison : le long d'un rayon de rang 1, la marge tend vers une limite finie. La section 8.12 la calcule et la mesure.
+- Le gain ralentit fortement entre ×3 et ×5. Les sujets 2 et 5 n'atteignent jamais κ = 0,25 dans un budget ×5. Raison : le long d'un rayon de rang 1, la marge tend vers une limite finie (section 8.12).
 - Le gain de l'optimisation de l'axe augmente avec κ et le budget : 22,8 % plus court que l'axe du gradient pour κ = 0,5 à ×5 (1779 essais).
 
 ### 8.11 Axes de rang 1 d'un modèle entre sujets et d'un modèle par sujet (troisième lot)
 
-Question : un modèle appris sur d'autres sujets (MDM ou SPDNet, recentré) explique-t-il un essai avec le même motif spatial qu'un modèle appris sur le sujet lui-même ? Le motif du modèle entre sujets est ramené dans l'espace des électrodes de l'essai d'origine (le recentrage est une congruence, qui conserve la distance AIRM).
+Question : un modèle appris sur d'autres sujets (MDM ou SPDNet, recentré) explique-t-il un essai avec le même motif spatial qu'un modèle appris sur le sujet lui-même ? Détail : sections 12 et 13 de `results/sweeps/README.md`.
 
 - **MDM** (1510 essais) : les motifs se ressemblent (|cos| médian 0,86), mais deux essais différents du même sujet et de la même classe se ressemblent déjà autant (0,82). La ressemblance est propre au sujet, pas à l'essai : seuls 56 % des essais dépassent cette référence. Même signe pour 76 % des essais, mais ce chiffre dépend surtout de la classe visée (le signe du modèle entre sujets suit la classe visée). Les sujets diffèrent beaucoup : le sujet 1 a des signes opposés sur tous ses essais.
 - Le motif du MDM entre sujets se concentre sur la région centrale droite (FC4, C6, C4, C2, CP4 : 59 % de l'énergie du motif, CP4 en tête pour 97 % des essais), contre 44 % pour les modèles par sujet.
@@ -312,9 +307,7 @@ Question : un modèle appris sur d'autres sujets (MDM ou SPDNet, recentré) expl
 
 ### 8.12 Limite de la marge du MDM le long d'un rayon de rang 1 (quatrième lot)
 
-Le long du rayon C(r) = C^(1/2) exp(s r u uᵀ) C^(1/2), chaque distance à un centre M vaut r + log(uᵀ Q u) + (terme qui tend vers 0), avec Q = C^(s/2) M^(-s) C^(s/2). La marge tend donc vers une **limite finie** :
-
-L(u, s) = log( uᵀ Q_actuel u / uᵀ Q_visé u )
+Question : la marge du MDM est-elle bornée le long d'un rayon de rang 1, et quel κ reste atteignable avec un budget infini ? La marge tend vers une **limite finie**, qui se calcule en forme fermée. Détail : section 14 de `results/sweeps/README.md`.
 
 - La mesure à r = 1000 confirme la formule (écart 0,0045 au plus, 3830 essais). La limite est positive pour tous les essais : médiane 0,521 pour l'axe du gradient, 0,579 pour l'axe optimisé.
 - La meilleure limite sur **tous** les axes ne dépend pas de l'essai : c'est la distance de Thompson entre les deux centres, log de la plus grande valeur propre de M_actuel^(-1/2) M_visé M_actuel^(-1/2) (ou de l'inverse de la plus petite, selon le signe).
@@ -329,23 +322,22 @@ L(u, s) = log( uᵀ Q_actuel u / uᵀ Q_visé u )
 
 ### 8.13 Rotation de Procrustes avec la distance riemannienne (quatrième lot)
 
+Question : la rotation de 8.9 donne-t-elle d'autres résultats avec la distance AIRM (`metric="riemann"`) au lieu de la distance euclidienne ? Détail : section 15 de `results/sweeps/README.md`.
+
 - `TLRotate(metric="riemann")` ne change pas les résultats : SPDNet −0,8 point (calibration) et +0,1 point (sans étiquettes), dans la variation d'une graine à l'autre ; MDM identique pour les 9 sujets. Le MDM ne peut pas voir la différence : il n'utilise que les centres de classe tournés, et les deux rotations les placent aussi près des centres visés.
 - Aucune minimisation n'a convergé (limite de 10000 itérations), et les rotations trouvées diffèrent pour 7 sujets sur 9 avec la même perte.
 - La conclusion de 8.9 ne change pas : à alignement égal, le modèle par sujet reste meilleur (SPDNet) ou équivalent (MDM).
 
 ### 8.14 Marge du SPDNet à grande distance (quatrième lot)
 
+Question : la marge du SPDNet est-elle aussi bornée à grande distance ? Détail : section 16 de `results/sweeps/README.md`.
+
 - Pour le SPDNet, la marge croît **linéairement** le long de toute direction où elle monte (pente constante, mesurée jusqu'à r = 20, déduite au-delà). 99,2 % des essais ont au moins une telle direction.
 - Contrairement au MDM, aucune marge minimale n'est donc hors d'atteinte pour le réseau, à condition d'accepter un budget assez grand.
 
 ### 8.15 Nombre minimal de composantes de rang 1 (cinquième lot)
 
-Question : combien de composantes de rang 1 faut-il pour faire basculer un essai ? Mêmes essais qu'en 8.1 (MDM, 3830) et 8.3 (SPDNet, 6032), κ = 0 et κ = 0,1. Trois façons de classer les composantes :
-
-- **gradient tronqué** : on garde les k axes du gradient de la marge de plus grande |λ|, avec leur signe ;
-- **contrefactuel de rang plein tronqué** : un contrefactuel X* obtenu par une montée itérative de la marge (pas AIRM de 0,005, gradient recalculé à chaque pas, arrêt au premier basculement, comme PGD mais sans boule de rayon fixé). On décompose son déplacement S* = log(C^-1/2 X* C^-1/2) et on garde ses k composantes les plus fortes, classées par |λ| ou par contribution au premier ordre à la marge.
-
-Pour chaque k de 1 à 22, on cherche le basculement sur le rayon de la troncature, jusqu'à 3 budgets. k_min est le plus petit k qui bascule. Pour k = 1, 2 et 22, les distances sont exactement celles des lots précédents.
+Question : combien de composantes de rang 1 faut-il pour faire basculer un essai ? Mêmes essais qu'en 8.1 (MDM, 3830) et 8.3 (SPDNet, 6032), κ = 0 et κ = 0,1. On compare le **gradient tronqué** (les k axes du gradient de plus grande |λ|) et un **contrefactuel de rang plein X*** tronqué (obtenu par montée itérative de la marge). k_min est le plus petit k qui bascule. Détail : section 17 de `results/sweeps/README.md`.
 
 | | MDM, κ = 0 | MDM, κ = 0,1 | SPDNet, κ = 0 et 0,1 |
 |---|---|---|---|
@@ -358,17 +350,9 @@ Pour chaque k de 1 à 22, on cherche le basculement sur le rayon de la troncatur
 - **Une composante suffit presque toujours pour basculer dans le budget.** Avec 3 budgets, c'est 100 % des essais du MDM à κ = 0. k_min mesure donc surtout le budget.
 - **Une composante ne suffit pas pour aller au plus court.** Le rang 1 bascule 1,74 fois (MDM) et 1,94 fois (SPDNet) plus loin que X*, sur les 9 sujets des deux modèles. Il faut 5 à 6 composantes pour s'approcher à 10 % de la distance de rang plein. X* n'est pas un contrefactuel de petit rang caché : son rang effectif vaut 7 à 8.
 - **Les sujets 2 et 5** (centres les plus proches, 8.12) ont besoin de plus d'une composante à κ = 0,1 : 19 % et 48 % de leurs essais seulement basculent avec une. C'est une association avec le sujet, pas une cause testée.
-- **Les premières composantes apportent presque tout.** Distance de bascule des k composantes les plus fortes du gradient, divisée par celle du gradient complet, médiane à κ = 0 (figure 3 de `memo/`) :
-
-| k | 1 | 2 | 3 | 4 | 5 | 6 | 8 | 10 |
-|---|---|---|---|---|---|---|---|---|
-| MDM | 1,68 | 1,31 | 1,19 | 1,12 | 1,08 | 1,05 | 1,03 | 1,01 |
-| SPDNet | 1,94 | 1,44 | 1,27 | 1,18 | 1,12 | 1,08 | 1,04 | 1,02 |
-
-- **Les valeurs propres du gradient prédisent cette courbe.** Au premier ordre, le rapport vaut ‖λ‖ / ‖(λ₁, …, λ_k)‖. Pour le SPDNet, le rapport mesuré est à moins de 0,3 % de cette estimation pour 90 % des essais. Pour le MDM, il est 1 à 2 % en dessous en médiane pour k de 1 à 6.
+- **Les premières composantes apportent presque tout** (table par k dans le README, figure 3 de `memo/`), et les valeurs propres du gradient prédisent cette courbe au premier ordre.
 - **Les composantes n'ont pas toutes le même signe.** Parmi les trois plus fortes, une au moins fait monter la puissance et une au moins la fait baisser pour tous les essais du SPDNet et pour 74 % des essais du MDM.
-- **Classer par contribution à la marge ne réduit pas k** par rapport au classement par |λ| (composantes de X*, mêmes essais, κ = 0) : k médian à 10 % près identique (5 pour le MDM, 6 pour le SPDNet), nombre moyen de composantes (moyenne des essais de chaque sujet, puis des sujets) 5,88 (|λ|) contre 5,89 (contribution) pour le MDM, et 6,18 dans les deux cas pour le SPDNet. Pour le gradient, les deux classements sont les mêmes : la contribution au premier ordre de la composante j vaut λ_j².
-- **Le SPDNet est presque linéaire le long de ces rayons** : X* est à 0,99997 fois la distance du gradient complet, et le k à 10 % près est le nombre de composantes qui portent 83 % de ||G||².
+- **Classer par contribution à la marge ne réduit pas k** par rapport au classement par |λ|. Le SPDNet est presque linéaire le long de ces rayons : X* est à 0,99997 fois la distance du gradient complet.
 - **Fragilité** : le réseau d'origine en float32 ne confirme que 3049 à 3091 des 6032 contrefactuels à κ = 0. À κ = 0,1, il confirme la classe des 6032, mais sa marge dépasse 0,1 pour la moitié seulement.
 - **Limites** : k_min est une borne supérieure propre à ces constructions (valeurs propres fixées, rayons droits). Un contrefactuel de rang k optimisé pourrait être plus court. X* est la fin d'une courbe de montée, pas le contrefactuel le plus proche : le coût du rang 1 est donc probablement sous-estimé.
 
@@ -447,14 +431,9 @@ Les variantes « réseau neuf » et « sans arrêt anticipé » ne sont pas le p
 
 ### 8.17 Cartes d'électrodes des contrefactuels (sixième lot)
 
-Question : quelles électrodes portent un contrefactuel, deux cartes d'électrodes du même contrefactuel sont-elles d'accord, et les motifs de rang 1 d'un sujet sont-ils stables et placés sur les aires motrices des mains ? Mêmes essais et même budget qu'en 8.1 (MDM, 3830) et 8.3 (SPDNet, 6032), κ = 0. Détail et tableaux par sujet : section 18 de `results/sweeps/README.md`. Figures 19 à 24 dans `figures/`. Les bascules et les distances sont identiques à 8.1 et 8.3 sur chaque essai.
+Question : quelles électrodes portent un contrefactuel, deux cartes d'électrodes du même contrefactuel sont-elles d'accord, et les motifs de rang 1 d'un sujet sont-ils stables et placés sur les aires motrices des mains ? Mêmes essais et même budget qu'en 8.1 (MDM, 3830) et 8.3 (SPDNet, 6032), κ = 0. Détail : section 18 de `results/sweeps/README.md`, figures 19 à 24 dans `figures/`.
 
-Notations : X = C + a v vᵀ pour un contrefactuel de rang 1, avec a = e^(sr) − 1, le motif v = C^1/2 u et le filtre w = C^-1/2 u. Motif normalisé ṽᵢ = vᵢ / √Cᵢᵢ, filtre normalisé w̃ᵢ = wᵢ / √(C⁻¹)ᵢᵢ.
-
-**Deux cartes d'électrodes.**
-- Carte riemannienne (principe de de Surrel et al., MLSP 2025, qui retire une électrode) : la part de l'électrode c vaut 1 − δ(C⁽⁻ᶜ⁾, X⁽⁻ᶜ⁾) / δ(C, X), où ⁽⁻ᶜ⁾ retire la ligne et la colonne c.
-- Carte de puissance : 10 log₁₀(Xᵢᵢ / Cᵢᵢ).
-- **Forme fermée pour le rang 1** (complément de Schur) : la carte riemannienne classe les électrodes selon w̃ᶜ², le **filtre**, et la carte de puissance selon ṽᶜ², le **motif**. Vérifié sur tous les contrefactuels de rang 1 (écart 1,1·10⁻¹⁰). Or c'est le motif, pas le filtre, qui se lit comme une localisation (Haufe et al., 2014).
+Deux cartes sont comparées : la carte riemannienne (retrait d'une électrode, principe de de Surrel et al., MLSP 2025) et la carte de puissance 10 log₁₀(Xᵢᵢ / Cᵢᵢ). Pour le rang 1, X = C + a v vᵀ, avec le motif v = C^1/2 u et le filtre w = C^-1/2 u. **Forme fermée** (complément de Schur) : la carte riemannienne classe les électrodes selon le **filtre** normalisé, la carte de puissance selon le **motif** normalisé. Vérifié sur tous les contrefactuels de rang 1 (écart 1,1·10⁻¹⁰). Or c'est le motif, pas le filtre, qui se lit comme une localisation (Haufe et al., 2014).
 
 | | MDM, méthode 1 | MDM, gradient complet | SPDNet, méthode 1 | SPDNet, gradient complet |
 |---|---|---|---|---|
@@ -474,11 +453,8 @@ Notations : X = C + a v vᵀ pour un contrefactuel de rang 1, avec a = e^(sr) �
 | Énergie, aire motrice gauche / droite | 0,17 / 0,43 | 0,22 / 0,32 | 0,25 / 0,24 |
 
 - Un motif de rang 1 ne contient qu'une composante. Pour la plupart des sujets, elle est sur l'aire motrice droite (C4, CP4). Les motifs ne montrent pas C3 et C4 ensemble.
-- Ce résultat est groupé sur les sujets. Pour le MDM, l'énergie motrice dépasse celle des axes au hasard pour 7 sujets sur 9 (sujets 1 et 2 en dessous). Pour le SPDNet, les sujets 1, 2 et 8 sont en dessous.
-- La classe visée change peu le motif : même première électrode pour 8 sujets sur 9 (MDM) et 7 sur 9 (SPDNet).
-- Les motifs d'un sujet se ressemblent (pour 7 sujets sur 9 du MDM, le motif principal explique 0,80 à 0,95 des motifs du sujet, contre 0,58 à 0,76 au hasard). Les motifs de deux sujets se ressemblent peu (|cos| médian 0,62 pour le MDM, 0,38 pour le SPDNet).
-
-**Stabilité du SPDNet d'une graine à l'autre.** Les axes blanchis u du même essai avec deux graines ont un |cos| médian de 0,915 (0,15 au hasard). Le sujet 5 fait exception (0,76). Le |cos| entre motifs est un test faible : v = C^1/2 u garde la composante commune de C, et deux axes sans rapport sur le même essai donnent déjà environ 0,5. Exemple : sujet 1, tirage 0, les axes de la graine 42 et des graines 0 et 1 sont presque orthogonaux (0,02 à 0,04), mais leurs motifs donnent 0,55 à 0,63. Il faut donc comparer les axes u, pas les motifs.
+- Ce résultat est groupé sur les sujets. Pour le MDM, l'énergie motrice dépasse celle des axes au hasard pour 7 sujets sur 9. Pour le SPDNet, les sujets 1, 2 et 8 sont en dessous.
+- Les motifs d'un sujet se ressemblent, ceux de deux sujets peu (|cos| médian 0,62 pour le MDM, 0,38 pour le SPDNet). Les axes blanchis u d'un essai avec deux graines ont un |cos| médian de 0,915 (0,15 au hasard). Le |cos| entre motifs est un test faible : il faut comparer les axes u.
 
 **Ce qui est montré** : pour le rang 1, retirer une électrode mesure le filtre, pas le motif ; l'essentiel d'un changement de rang 1 passe par les covariances ; les motifs de la méthode 1 sont stables pour un sujet et différents d'un sujet à l'autre, et ils sont le plus souvent sur l'aire motrice droite.
 
@@ -486,15 +462,7 @@ Notations : X = C + a v vᵀ pour un contrefactuel de rang 1, avec a = e^(sr) �
 
 ### 8.18 Alignement entre sujets sans regarder le futur (septième lot)
 
-Question : le gain de l'alignement entre sujets (8.4, 8.9) vient-il de statistiques que l'on ne connaît pas en ligne ? Le recentrage et l'étirement de 8.9 utilisent la moyenne de **toute** la session 2, donc des essais enregistrés après l'essai classé. Ici, l'alignement de l'essai n de la session 2 n'utilise que les essais 1 à n − 1 de la session 2 (ordre chronologique : run, puis ordre des essais dans le run), et éventuellement la session 1. Aucune étiquette de la session 2. Détail : section 19 de `results/sweeps/README.md`, figure `figures/25-alignement-causal-entre-sujets.png`.
-
-Variantes :
-- **moyenne incrémentale** : l'essai n est recentré avec M_{n-1}, puis M_n = M_{n-1} #_{1/n} C_n (point à la fraction 1/n de la géodésique AIRM) ;
-- **oubli exponentiel** : même mise à jour avec un pas fixe w = 0,05 ou 0,1 ;
-- **bloc** : moyenne des N premiers essais (N = 5 à 40), évaluation sur les essais suivants ;
-- **Procrustes** : recentrage et étirement avec les mêmes statistiques passées, rotation apprise avec les étiquettes de la session 1 (session antérieure, donc légitime).
-
-Les sept lignes déjà publiées (8.4, 8.9) sont retrouvées exactement.
+Question : le gain de l'alignement entre sujets (8.4, 8.9) vient-il de statistiques que l'on ne connaît pas en ligne ? L'alignement de l'essai n de la session 2 n'utilise que les essais 1 à n − 1 de cette session (et éventuellement la session 1), sans aucune étiquette de la session 2. Variantes : moyenne incrémentale, oubli exponentiel, bloc des N premiers essais, et Procrustes avec la rotation apprise sur la session 1. Détail : section 19 de `results/sweeps/README.md`, figure `figures/25-alignement-causal-entre-sujets.png`.
 
 Précision équilibrée sur la session 2, moyenne des 9 sujets (SPDNet / MDM). Écart apparié avec la version hors ligne : moyenne ± erreur type sur les 9 sujets.
 
@@ -507,9 +475,7 @@ Précision équilibrée sur la session 2, moyenne des 9 sujets (SPDNet / MDM). �
 - Sans alignement, le modèle entre sujets fait 66,0 / 59,8. Le recentrage incrémental apporte +6,8 et +11,2 points, contre +6,4 et +11,7 hors ligne.
 - Aucun écart incrémental − hors ligne ne se distingue de 0. Avec 9 sujets, la borne basse de l'intervalle à 95 % va de −0,7 à −2,1 points : **une perte de 2 points ne peut pas être exclue**. L'équivalence n'est pas testée.
 - L'oubli exponentiel ne se distingue ni de la moyenne incrémentale (SPDNet) ni de la version hors ligne (MDM : +1,0 à +1,4 point, 5 sujets sur 9 au-dessus).
-- Un départ à la moyenne de la session 1 ne fait pas mieux qu'un départ à l'identité.
-- Un bloc fixe de 40 essais fait moins bien que la moyenne incrémentale sur les essais 41 à 144. Une dérive des covariances pendant la session 2 l'expliquerait, mais la moyenne incrémentale utilise aussi plus d'essais : les deux causes ne sont pas séparées (fenêtre glissante : 8.20).
-- Les premiers essais ne sont pas classés moins bien. La moyenne incrémentale part loin de la moyenne de session (distance AIRM 2,70 sur les essais 1 à 10) et s'en approche vite (0,37 au-delà de l'essai 40).
+- Un bloc fixe de 40 essais fait moins bien que la moyenne incrémentale sur les essais 41 à 144 ; dérive et nombre d'essais ne sont pas séparés (fenêtre glissante : 8.20). Les premiers essais ne sont pas classés moins bien.
 - À alignement égal et sans regarder le futur, le modèle par sujet bat le modèle entre sujets pour le SPDNet (81,2 contre 78,0), pas pour le MDM (76,2 contre 78,3).
 
 **Ce qui est montré** : le gain du recentrage entre sujets ne demande pas les essais futurs de la session de test ; une moyenne riemannienne incrémentale, sans étiquette, donne une précision que 9 sujets ne permettent pas de distinguer de la version hors ligne.
@@ -518,36 +484,24 @@ Précision équilibrée sur la session 2, moyenne des 9 sujets (SPDNet / MDM). �
 
 ### 8.19 Direction de rang 2 optimisée (huitième lot)
 
-Question : un contrefactuel de rang 2 **optimisé** fait-il basculer le modèle nettement plus près que le rang 1 optimisé ? En 8.5, le rang 2 était fixé par le gradient. Mêmes essais, tirages, graines et budget qu'en 8.6 et 8.7 (MDM : 3830 essais, κ = 0 ; SPDNet : 6032 essais). La référence de rang 1 d'un essai est l'axe optimisé de 8.7 (MDM) et de 8.6 (SPDNet). Détail : section 20 de `results/sweeps/README.md`, figure `figures/26-rang-deux-optimise.png`.
+Question : un contrefactuel de rang 2 **optimisé** fait-il basculer le modèle nettement plus près que le rang 1 optimisé ? En 8.5, le rang 2 était fixé par le gradient. Mêmes essais, tirages, graines et budget qu'en 8.6 et 8.7 (MDM : 3830 essais, κ = 0 ; SPDNet : 6032 essais). Détail : section 20 de `results/sweeps/README.md`, figure `figures/26-rang-deux-optimise.png`.
 
-Méthode :
-- une direction de rang 2 de norme 1 s'écrit S = U diag(cos θ, sin θ) Uᵀ, avec U une matrice 22 × 2 à colonnes orthonormées (un point de la variété de Stiefel St(22, 2)) et θ l'angle qui fixe le rapport et les signes des deux valeurs propres. Le rayon C(r) = C^1/2 exp(r S) C^1/2 change C d'une matrice de rang 2, et r est la distance AIRM à C ;
-- on minimise la distance de basculement r*(U, θ), avec la même recherche que pour le rang 1 (grille de 65 points, puis bisection à 10⁻⁹). Départ : les deux axes les plus forts du gradient et θ = atan2(λ₂, λ₁), c'est-à-dire le rang 2 de 8.5 (SPDNet) et la troncature k = 2 de 8.15 (MDM) ;
-- dérivées de la marge exactes pour le MDM (forme fermée), par différentiation automatique pour le SPDNet. Le gradient de r* vient du théorème des fonctions implicites. Descente sur St(22, 2) × ℝ : projection sur l'espace tangent, rétraction polaire, recherche d'Armijo, 100 pas acceptés au plus, mêmes réglages qu'en 8.6 ;
-- **cas dégénéré** : si les deux valeurs propres sont égales et de même signe (θ = π/4), S = U Uᵀ / √2 ne dépend que du plan de U, pas de sa base. Le gradient riemannien n'a alors aucune composante qui tourne U dans son plan, la rétraction polaire ne dépend pas de la base, et les résultats sont donnés par des grandeurs qui n'en dépendent pas (angles principaux entre plans, valeurs propres rangées). Aucun cas particulier n'est donc nécessaire. Avec des signes opposés, tourner U dans son plan change S ;
-- chaque contrefactuel optimisé est reconstruit par une exponentielle de matrice (pas la forme fermée de la recherche) et vérifié : matrice SPD, changement de rang 2, distance AIRM, budget, prédiction. Sur 2 essais par tâche, les dérivées sont comparées à des différences finies.
+L'optimisation part des deux axes les plus forts du gradient (le rang 2 de 8.5) et minimise la distance de basculement sur la variété de Stiefel.
 
 | | MDM (3830 essais) | SPDNet (6032 essais) |
 |---|---|---|
 | Basculent dans le budget : rang 2 optimisé / rang 1 optimisé / gradient complet | 99,5 / 97,7 / 99,97 % | 100 / 100 / 100 % |
 | **Rang 2 optimisé / rang 1 optimisé**, médiane (q1-q3) | **0,787** (0,747-0,831) | **0,744** (0,726-0,763) |
-| Le même, 5 %-95 % des essais où les deux basculent ; plus grand | 0,69-0,86 ; 0,89 | 0,71-0,79 ; 0,82 |
 | Rang 2 du gradient (départ) / rang 1 optimisé, médiane | 0,804 | 0,745 |
 | Gradient complet (rang 22) / rang 1 optimisé, médiane | 0,606 | 0,516 |
 | Rang 2 optimisé / rang 2 du gradient, médiane (q1-q3) | 0,990 (0,969-0,998) | 0,9998 (0,9995-1,0000) |
-| Essais avec un gain de plus de 5 % sur le départ | 14,5 % | 0 % |
 | Rang 2 optimisé / gradient complet, médiane | 1,28 | 1,44 |
-| Angles principaux entre plan de départ et plan optimisé, médiane ; plus grand | 4,8° et 8,1° ; 39° et 88° | 0,5° et 0,7° ; 4,0° et 5,6° |
-| Changement de θ, médiane ; plus grand | 1,1° ; 17,5° | 0,003° ; 0,16° |
-| Contrefactuels vérifiés | 3810 sur 3810 | 6029 sur 6032 |
 
-- **Oui, le rang 2 est nettement plus proche** : 0,787 fois la distance du rang 1 optimisé en médiane pour le MDM, 0,744 pour le SPDNet, et moins de 1 sur chaque essai où les deux basculent. Pour le MDM, le rang 2 fait aussi basculer 69 essais que le rang 1 ne fait pas basculer dans le budget. Il n'échoue jamais là où le rang 1 réussit. Ces 69 rapports comptent pour 0 ; sur les 3741 essais où les deux basculent, la médiane vaut 0,7875, presque la même. 20 essais échouent avec les deux (15 du sujet 9, 5 du sujet 2).
-- **Le gain vient du deuxième axe, pas de l'optimisation.** Le rang 2 du gradient est déjà à 0,804 (MDM) et 0,745 (SPDNet). Pour le SPDNet, l'optimisation ne gagne presque rien (0,02 % en médiane) : le plan du gradient est presque un minimum local, comme l'axe du gradient en 8.6. Pour le MDM, elle gagne 1 % en médiane, plus de 5 % sur 14,5 % des essais et jusqu'à 27 %, surtout pour les sujets 9 et 8 (48 % et 22 % de leurs essais gagnent plus de 5 %).
-- **Une estimation au premier ordre explique le rapport.** Si la marge est linéaire le long de chaque rayon, rang 2 / rang 1 ≈ 1 / √(1 + ρ²), avec ρ = |λ_petite| / |λ_grande| le rapport des deux valeurs propres. Ce rapport est donc compris entre 1/√2 = 0,707 (valeurs propres égales) et 1. Le rapport mesuré divisé par cette estimation vaut 1,0001 (MDM) et 1,00007 (SPDNet) en médiane. L'estimation est exacte quand le rang 1 de référence est l'axe du gradient ; ici c'est l'axe optimisé, et l'optimisation gagne environ 1 % en rang 1 comme en rang 2 : une partie de l'accord est une compensation. Le rang 1 est le cas θ = 0 du rang 2 : le rang 2 ne peut pas être plus loin, et ce qui est mesuré, c'est de combien il est plus proche. Le plus petit rapport du SPDNet vaut 0,7071, la limite au premier ordre. Le MDM descend sous 0,707 pour 306 essais (8 %, au plus bas 0,54), peut-être là où sa marge n'est pas linéaire, ou là où le rang 1 de référence est mauvais (non testé).
-- L'optimisation ne change ni les signes ni presque le rapport des valeurs propres (0,784 puis 0,780 en médiane pour le MDM). Le SPDNet a deux axes de signes opposés pour 98,5 % des essais (8.5). Pour le MDM, cela dépend du sujet : signes opposés pour presque tous les essais des sujets 3 et 8, signes égaux pour tous ceux des sujets 4 et 9.
-- Le cas dégénéré est rare ici : 3 essais du MDM et aucun du SPDNet ont des signes égaux avec ρ > 0,99.
+- **Oui, le rang 2 est nettement plus proche** : moins de 1 sur chaque essai où les deux basculent. Pour le MDM, le rang 2 fait aussi basculer 69 essais que le rang 1 ne fait pas basculer dans le budget. Ces 69 rapports comptent pour 0 ; sur les 3741 essais où les deux basculent, la médiane vaut 0,7875, presque la même.
+- **Le gain vient du deuxième axe, pas de l'optimisation.** Pour le SPDNet, elle ne gagne presque rien (0,02 % en médiane). Pour le MDM, elle gagne 1 % en médiane, plus de 5 % sur 14,5 % des essais et jusqu'à 27 %.
+- **Une estimation au premier ordre explique le rapport** : rang 2 / rang 1 ≈ 1 / √(1 + ρ²), avec ρ le rapport des deux valeurs propres. Une partie de l'accord est une compensation, car le rang 1 de référence est l'axe optimisé et non l'axe du gradient.
 - Le gradient complet reste plus proche : le rang 2 optimisé est 1,28 (MDM) et 1,44 (SPDNet) fois plus loin en médiane.
-- Vérifications : les 3810 contrefactuels du MDM passent tous les tests (erreur de distance au plus 1,5·10⁻¹², marge minimale 1,0·10⁻¹⁴). Pour le SPDNet, 3 contrefactuels échouent au seul test de la prédiction : la marge reconstruite vaut de −1,3·10⁻¹³ à −3,7·10⁻¹³, ils sont pile sur la frontière. Le réseau float32 d'origine ne confirme la classe visée que pour 3065 contrefactuels sur 6032, comme en 8.15. Les dérivées s'accordent avec les différences finies à 1,1·10⁻⁸ (MDM) et 8·10⁻⁷ (SPDNet) en valeur absolue.
+- Vérification : 3 contrefactuels du SPDNet échouent au seul test de la prédiction (pile sur la frontière), et le réseau float32 d'origine ne confirme la classe visée que pour 3065 contrefactuels sur 6032.
 
 **Ce qui est montré** : un contrefactuel de rang 2 fait basculer les deux modèles à environ 0,75 à 0,79 fois la distance du meilleur rang 1 trouvé ; ce gain vient presque tout entier du deuxième axe du gradient, et la valeur du rapport suit l'estimation au premier ordre 1 / √(1 + ρ²) ; optimiser le plan apporte peu au SPDNet et environ 1 % en médiane au MDM.
 
@@ -555,9 +509,7 @@ Méthode :
 
 ### 8.20 Fenêtre glissante : dérive ou nombre d'essais (neuvième lot)
 
-Question : en 8.18, un bloc fixe de 40 essais fait moins bien que la moyenne incrémentale sur les essais 41 à 144. Deux causes sont possibles : une dérive des covariances pendant la session 2 (le bloc est ancien pour les derniers essais), ou plus d'essais dans la moyenne incrémentale. Une **fenêtre glissante** sépare les deux : l'essai n est recentré avec la moyenne riemannienne des W essais précédents (essais n − W à n − 1 ; moins au début). Avec W = 40, elle a le même nombre d'essais que le bloc et seule la fraîcheur change. Aucune étiquette de la session 2, aucun essai à partir de n. Détail : section 19 de `results/sweeps/README.md`, figure `figures/27-fenetre-glissante-alignement-causal.png`.
-
-Méthode : même tâche, mêmes modèles, mêmes graines (9 sujets × 3 graines) qu'en 8.18, avec trois fenêtres (W = 20, 40, 80). Le recentrage et l'étirement (Procrustes) utilisent les statistiques de la fenêtre ; la rotation vient des étiquettes de la session 1, comme avant. Le test unitaire de non-regard vers le futur de 8.18 est repris pour la fenêtre : un changement des essais n et suivants ne change ni les statistiques, ni les essais alignés, ni les prédictions avant n. Une fenêtre qui inclurait l'essai n fait échouer ce test. Les 41 couples (modèle, alignement) de 8.18 sont retrouvés exactement : 0 écart sur les 159 408 lignes (étiquettes, prédictions, statistiques).
+Question : en 8.18, un bloc fixe de 40 essais fait moins bien que la moyenne incrémentale. Est-ce une dérive des covariances pendant la session 2, ou moins d'essais ? Une **fenêtre glissante** (essais n − W à n − 1, W = 20, 40, 80) sépare les deux : avec W = 40, elle a le nombre d'essais du bloc et seule la fraîcheur change. Mêmes tâche, modèles et graines qu'en 8.18. Détail : section 19 de `results/sweeps/README.md`, figure `figures/27-fenetre-glissante-alignement-causal.png`.
 
 Précision équilibrée sur les essais 41 à 144, moyenne des 9 sujets (SPDNet / MDM) :
 
@@ -575,32 +527,20 @@ Précision équilibrée sur les essais 41 à 144, moyenne des 9 sujets (SPDNet /
 | Entre sujets, Procrustes | +1,3 ± 1,1 [−1,3 ; +3,9] | +3,1 ± 1,3 [+0,1 ; +6,2] | +0,3 ± 0,5 [−0,9 ; +1,5] | +1,1 ± 0,7 [−0,5 ; +2,8] |
 | Par sujet, recentré | +2,4 ± 1,2 [−0,3 ; +5,0] | +5,0 ± 1,9 [+0,6 ; +9,5] | +0,6 ± 0,4 [−0,2 ; +1,5] | +2,9 ± 0,8 [+1,1 ; +4,7] |
 
-Tendance avec W : écart avec la moyenne incrémentale, SPDNet / MDM, en points (les intervalles sont dans le README) :
-
-| Modèle | W = 20 | W = 40 | W = 80 |
-|---|---|---|---|
-| Entre sujets, recentré | +0,1 / +2,2 | +0,5 / +1,3 | +0,0 / +0,2 |
-| Entre sujets, Procrustes | −0,1 / +0,7 | +0,3 / +1,1 | +0,3 / +0,4 |
-| Par sujet, recentré | +0,1 / +2,8 | +0,6 / +2,9 | +0,3 / +2,1 |
-
-- À même nombre d'essais, la fenêtre de 40 essais a une précision moyenne plus haute que le bloc de 40 essais pour les 6 couples (modèle, classifieur) : +1,0 à +2,4 points pour le SPDNet, +3,1 à +5,0 pour le MDM. L'intervalle à 95 % exclut 0 pour 2 couples sur 6 (MDM, Procrustes et par sujet). Sur les 18 couples fenêtre contre bloc (3 fenêtres), les 18 écarts sont positifs et 4 intervalles excluent 0, tous pour le MDM. Ces 18 couples ne sont pas indépendants (mêmes sujets, mêmes essais), et les intervalles ne sont pas corrigés du nombre de comparaisons. Avec une correction de Holm, aucun écart n'exclut 0 (plus petite valeur p corrigée : 0,17 sur les 18 couples, 0,19 sur les 6 couples à W = 40).
-- Le bloc et la fenêtre utilisent la même moyenne de Karcher : la comparaison fenêtre 40 contre bloc 40 ne dépend pas du type de moyenne. Seules les comparaisons avec la moyenne incrémentale en dépendent.
-- La fenêtre de 40 essais est au-dessus de la moyenne incrémentale pour les 6 couples (+0,3 à +2,9 points), mais l'intervalle n'exclut 0 que pour le MDM par sujet (+2,9, 9 sujets sur 9). Pour le MDM recentré entre sujets, la borne basse est −0,02.
-- La tendance avec W est nette seulement pour le MDM recentré entre sujets (écart avec l'incrémental : +2,2, +1,3, +0,2 pour W = 20, 40, 80). Elle n'est pas monotone pour les cinq autres couples. Les fenêtres de 20 et de 80 essais ne se distinguent pas de la fenêtre de 40 essais (écarts de −1,1 à +0,9 point, aucun intervalle n'exclut 0).
-- La distance de la moyenne utilisée à la moyenne de toute la session (diagnostic, qui utilise les essais futurs sans jamais les utiliser pour aligner) sur les essais 41 à 144 : bloc 0,71, fenêtre 20 0,79, fenêtre 40 0,59, fenêtre 80 0,44, incrémental 0,37. La fenêtre de 20 essais est plus loin de la moyenne de session que le bloc et classe mieux : cette distance ne prédit pas la précision.
-- La fenêtre de 40 essais est proche de la version hors ligne (toute la session 2) : l'écart est d'au plus 0,7 point en valeur absolue pour 5 couples, et +1,5 [+0,3 ; +2,8] pour le MDM par sujet.
+- À même nombre d'essais, la fenêtre de 40 essais a une précision moyenne plus haute que le bloc de 40 essais pour les 6 couples (modèle, classifieur) : +1,0 à +2,4 points pour le SPDNet, +3,1 à +5,0 pour le MDM. L'intervalle à 95 % exclut 0 pour 2 couples sur 6. Avec une correction de Holm, aucun écart n'exclut 0 (plus petite valeur p corrigée : 0,17 sur les 18 couples, 0,19 sur les 6 couples à W = 40).
+- La fenêtre de 40 essais est au-dessus de la moyenne incrémentale pour les 6 couples, mais l'intervalle n'exclut 0 que pour le MDM par sujet. La tendance avec W est nette seulement pour le MDM recentré entre sujets.
 
 **Ce qui est montré** : à nombre d'essais égal, l'écart moyen entre une fenêtre récente et un bloc ancien est positif pour les 6 couples (modèle, classifieur) sur les essais 41 à 144 ; l'intervalle exclut 0 pour 2 couples (MDM), et pour aucun après correction de Holm. L'écart moyen entre la fenêtre de 40 essais et la moyenne incrémentale est positif pour les 6 couples (intervalle excluant 0 pour 1). C'est le sens que donnerait une dérive des covariances pendant la session 2. L'effet est plus grand pour le MDM.
 
-**Ce qui n'est pas montré** : que la dérive est la cause. Pour le SPDNet, aucun des 9 intervalles contre le bloc n'exclut 0, et pour le MDM 4 sur 9 l'excluent, sans correction du nombre de comparaisons. Le bloc est formé des 40 premiers essais, qui contiennent le premier run en entier : un effet propre au début de la session (échauffement du sujet) donnerait le même résultat, et seul un bloc pris ailleurs dans la session le séparerait (calculé au dixième lot, voir la suite). Que le nombre d'essais n'a aucun effet : la fenêtre de 80 essais et la moyenne incrémentale ne sont pas meilleures que la fenêtre de 40 essais, mais ces écarts sont petits devant leur incertitude. L'équivalence entre une fenêtre et la moyenne incrémentale : avec 9 sujets, la borne basse la plus faible de l'intervalle à 95 % vaut −2,4 points pour W = 20, −0,9 pour W = 40 et −1,3 pour W = 80. Pour le MDM, les 3 graines donnent les mêmes prédictions : la moyenne sur les graines n'ajoute rien pour ce modèle. Le comportement avec des classes en longues séries : les sessions sont équilibrées et mélangées dans chaque run, et une fenêtre de 20 essais contient environ 10 essais de chaque classe. La moyenne de la fenêtre est une moyenne de Karcher, alors que la moyenne incrémentale est une récurrence géodésique : les deux diffèrent aussi par le type de moyenne (identiques pour des matrices diagonales).
+**Ce qui n'est pas montré** : que la dérive est la cause. Pour le SPDNet, aucun des 9 intervalles contre le bloc n'exclut 0. Le bloc est formé des 40 premiers essais : un effet propre au début de la session (échauffement du sujet) donnerait le même résultat (dixième lot, voir la suite). Ni que le nombre d'essais n'a aucun effet, ni l'équivalence entre une fenêtre et la moyenne incrémentale (borne basse la plus faible de l'intervalle à 95 % : −2,4 points pour W = 20, −0,9 pour W = 40, −1,3 pour W = 80). La moyenne de la fenêtre est une moyenne de Karcher, alors que la moyenne incrémentale est une récurrence géodésique. Le comportement avec des classes en longues séries n'est pas testé.
 
 #### Bloc fixe pris plus tard : échauffement ou dérive (dixième lot)
 
-Question : en 8.20, la fenêtre de 40 essais fait mieux que le bloc fixe des essais 1 à 40 sur les essais 41 à 144, mais ce bloc contient le début de la session (le premier run en entier et 16 essais du deuxième). Un effet propre au début de la session (échauffement du sujet) et une dérive pendant la session donnent le même résultat. On prend donc un bloc fixe de même taille plus tard dans la session : la moyenne riemannienne (même moyenne de Karcher que le bloc et la fenêtre) des essais 41 à 80, appliquée à partir de l'essai 81 (`block_40_from_40`). Les essais 1 à 80 ne sont pas évalués. Aucune étiquette de la session 2, aucun essai à partir de l'essai 81. Détail : section 19 de `results/sweeps/README.md`, figure `figures/28-bloc-fixe-tardif-alignement-causal.png`.
+Question : en 8.20, le bloc des essais 1 à 40 contient le début de la session. Un effet d'échauffement du sujet et une dérive donnent le même résultat. On prend donc un bloc fixe de même taille plus tard : la moyenne riemannienne des essais 41 à 80, appliquée à partir de l'essai 81, évaluée sur les essais 81 à 144. Détail : section 19 de `results/sweeps/README.md`, figure `figures/28-bloc-fixe-tardif-alignement-causal.png`.
 
 Lecture fixée avant le calcul : si l'échauffement est la cause, le bloc 41-80 est proche de la fenêtre de 40 essais et le bloc 1-40 est plus bas. Si la dérive est la cause, le bloc 41-80 est sous la fenêtre, et un bloc fixe perd en précision quand on s'éloigne de ses essais.
 
-Méthode : même tâche, mêmes modèles et mêmes graines qu'en 8.18 (9 sujets × 3 graines). Le calcul rejoue les alignements du lot 7, les fenêtres du lot 9, puis le bloc 41-80. Il retrouve exactement les lots 7 et 9 : 0 écart sur les 194 400 lignes comparées (159 408 du lot 7, 34 992 des fenêtres). Le test unitaire de non-regard vers le futur est repris pour le bloc : un changement des essais 81 et suivants ne change ni la moyenne, ni la puissance, ni les essais alignés avant l'essai changé. Un bloc qui irait jusqu'à l'essai 81 fait échouer ce test. Les essais 1 à 80 ne sont pas évalués : un changement de leurs prédictions ne change aucun score. Comparaisons sur les essais 81 à 144 (64 essais par exécution), appariées sur les 9 sujets, avec les conventions de 8.20. Les trois comparaisons principales (bloc 41-80 contre fenêtre, bloc 1-40 contre fenêtre, bloc 41-80 contre bloc 1-40) ont été choisies avant le calcul. La correction de Holm est faite dans chaque famille : les 18 comparaisons principales (3 paires, 6 couples modèle et classifieur), puis les 18 comparaisons avec la moyenne incrémentale.
+Les trois comparaisons principales (bloc 41-80 contre fenêtre, bloc 1-40 contre fenêtre, bloc 41-80 contre bloc 1-40) ont été choisies avant le calcul.
 
 Précision équilibrée sur les essais 81 à 144, moyenne des 9 sujets (SPDNet / MDM) :
 
@@ -621,34 +561,19 @@ Précision équilibrée sur les essais 81 à 144, moyenne des 9 sujets (SPDNet /
 | Par sujet, recentré, SPDNet | −1,4 ± 0,6 [−2,9 ; +0,04] (2) | −3,4 ± 1,6 [−7,2 ; +0,4] (2) | +2,0 ± 1,3 [−1,1 ; +5,0] (6) |
 | Par sujet, recentré, MDM | −2,1 ± 1,1 [−4,7 ; +0,4] (1) | −6,9 ± 2,6 [−12,8 ; −0,9] (1) | +4,7 ± 1,6 [+1,0 ; +8,4] (6) |
 
-Variation entre les essais 81-112 et les essais 113-144 (32 essais chacun), en points, SPDNet / MDM. Moyenne sur les 9 sujets. La dernière colonne est la variation de l'écart avec la fenêtre : un bloc fixe qui vieillit donne une valeur négative.
-
-| Modèle | Bloc 1-40 | Bloc 41-80 | Fenêtre 40 | Incrémental | Bloc 1-40 − fenêtre | Bloc 41-80 − fenêtre |
-|---|---|---|---|---|---|---|
-| Entre sujets, recentré | −3,1 / −2,0 | −5,7 / −3,3 | −6,2 / −3,0 | −4,9 / −3,9 | +3,1 / +1,0 | +0,5 / −0,3 |
-| Entre sujets, Procrustes | −6,0 / −5,7 | −5,1 / −6,1 | −5,5 / −4,8 | −5,6 / −4,9 | −0,5 / −0,9 | +0,4 / −1,3 |
-| Par sujet, recentré | −2,3 / −4,4 | −0,8 / −8,3 | −1,2 / −5,1 | −1,2 / −4,9 | −1,1 / +0,7 | +0,4 / −3,3 |
-
-- Le bloc 41-80 est entre le bloc 1-40 et la fenêtre pour les 6 couples (modèle, classifieur). Il est au-dessus du bloc 1-40 (+0,9 à +4,7 points ; l'intervalle exclut 0 pour 2 couples, tous MDM) et sous la fenêtre (−0,2 à −2,1 points ; l'intervalle n'exclut 0 pour aucun couple). Le bloc 1-40 est sous la fenêtre pour les 6 couples (−1,6 à −6,9 points ; un intervalle exclut 0, le MDM par sujet).
-- Le bloc 41-80 récupère 45 à 95 % de l'écart entre le bloc 1-40 et la fenêtre (0,55 et 0,45 pour le recentrage entre sujets, 0,86 et 0,95 pour Procrustes, 0,58 et 0,69 par sujet, SPDNet puis MDM). L'échauffement seul donnerait 100 %. Une perte de précision proportionnelle à l'âge moyen des essais de la moyenne (écart de temps entre ces essais et l'essai évalué), avec la même pente pour les blocs et la fenêtre, sans échauffement, sur les essais 81-144, donnerait environ 56 % : l'âge moyen vaut 92 essais pour le bloc 1-40, 52 pour le bloc 41-80 et 20,5 pour la fenêtre, donc (52 − 20,5) / (92 − 20,5) = 0,44 de l'écart reste. C'est une illustration arithmétique, pas un modèle ajusté. Cette part est un rapport de deux moyennes bruitées, sans intervalle : son dénominateur (bloc 1-40 − fenêtre) ne se distingue de 0 que pour 1 couple sur 6, et un bootstrap sur les sujets donne des intervalles qui contiennent à la fois 0,56 et 1,0. Elle ne permet donc pas de choisir entre les deux causes.
-- Variation de l'écart avec la fenêtre entre les deux moitiés : pour le bloc 1-40, 3 couples sur 6 sont positifs (+3,1 à +0,7) et 3 négatifs ; pour le bloc 41-80, 3 positifs et 3 négatifs. Un seul intervalle exclut 0 : le MDM par sujet du bloc 41-80 (−3,3 [−6,1 ; −0,5]). Une dérive qui croît avec la distance donnerait des variations négatives pour les deux blocs. Pour chaque bloc, 3 couples sur 6 ont l'autre signe. Les intervalles sont larges (demi-largeur de 1,6 à 6,5 points) et ne permettent pas d'exclure une perte de 1 à 3 points.
-- Les essais 113-144 sont plus difficiles que les essais 81-112 pour tous les alignements : les 24 variations (4 alignements, 6 couples) sont négatives (−0,8 à −8,3 points), y compris pour la fenêtre et la moyenne incrémentale. 3 sur 24 ont un intervalle qui exclut 0. Cette baisse commune ne vient donc pas d'un bloc fixe trop ancien.
-- Correction de Holm : la plus petite valeur p corrigée vaut 0,32 sur les 18 comparaisons principales (valeur p brute 0,018, MDM par sujet, bloc 41-80 contre bloc 1-40), 0,41 sur les 18 comparaisons avec la moyenne incrémentale, 0,39 sur les 24 variations de précision et 0,32 sur les 12 variations de l'écart. Aucune comparaison ne reste significative après correction. 3 des 18 comparaisons principales ont un intervalle à 95 % qui exclut 0 sans correction.
-- Distance de la moyenne utilisée à la moyenne de toute la session (diagnostic qui utilise les essais futurs, jamais pour aligner), essais 81 à 144 : bloc 1-40 0,71, bloc 41-80 0,55, fenêtre 40 0,58, incrémental 0,23. Le bloc 41-80 est plus près que la fenêtre de la moyenne de session et sa précision est un peu plus basse : cette distance ne prédit pas la précision (comme en 8.20).
+- Le bloc 41-80 est entre le bloc 1-40 et la fenêtre pour les 6 couples (modèle, classifieur). Il récupère 45 à 95 % de l'écart entre les deux, sans intervalle sur cette part : elle ne permet pas de choisir entre les deux causes.
+- Les essais 113-144 sont plus difficiles que les essais 81-112 pour tous les alignements, donc cette baisse commune ne vient pas d'un bloc fixe trop ancien. La variation de l'écart avec la fenêtre entre les deux moitiés n'a pas de signe commun.
+- Correction de Holm : la plus petite valeur p corrigée vaut 0,32 sur les 18 comparaisons principales. Aucune comparaison ne reste significative après correction. 3 des 18 comparaisons principales ont un intervalle à 95 % qui exclut 0 sans correction.
 
 **Ce qui est montré** : en moyenne (estimation ponctuelle), une partie de l'écart entre le bloc 1-40 et la fenêtre disparaît quand le bloc est pris plus tard, pour les 6 couples (modèle, classifieur) : le bloc 41-80 est au-dessus du bloc 1-40 (+0,9 à +4,7 points ; 2 intervalles sur 6 excluent 0, aucun après correction de Holm) et à 0,2 à 2,1 points sous la fenêtre. Ce résultat est compatible avec un effet de début de session. Il l'est aussi avec une dérive : sous une dérive, le bloc 41-80 serait lui aussi sous la fenêtre. Les essais 113-144 sont plus difficiles que les essais 81-112 pour tous les alignements.
 
-**Ce qui n'est pas montré** : laquelle des deux causes domine. Aucune des comparaisons principales ne survit à la correction de Holm, et 9 sujets avec 64 essais évalués chacun (32 par moitié) donnent des intervalles larges : les 6 écarts du bloc 41-80 avec la fenêtre vont de −2,1 à −0,2 point, aucun intervalle n'exclut 0 et les bornes basses vont de −5,1 à −1,8 points. Que le bloc 41-80 et le bloc 1-40 se comparent à distance égale : le bloc 41-80 est aussi plus proche des essais évalués, donc l'écart entre ces deux blocs ne sépare pas l'échauffement de la dérive. C'est la comparaison avec la fenêtre, qui est toujours récente, qui pourrait les séparer ; ici elle ne le fait pas. Elle suppose aussi que la fenêtre n'a pas d'autre avantage sur un bloc fixe (par exemple par sa puissance d'étirement ou par des effets au niveau des runs). Qu'un bloc fixe perde en précision avec la distance : la variation de l'écart avec la fenêtre n'a pas de signe commun, et un seul intervalle sur 12 exclut 0 sans correction. Que la dérive est absente : selon le couple, une perte du bloc 41-80 par rapport à la fenêtre allant jusqu'à 1,8 à 5,1 points est dans les intervalles. Un seul bloc a été pris plus tard (essais 41 à 80, sur 3 modèles et 2 classifieurs). Les classes sont équilibrées et mélangées, comme en 8.18. Pour le MDM, les 3 graines donnent les mêmes prédictions.
+**Ce qui n'est pas montré** : laquelle des deux causes domine. 9 sujets avec 64 essais évalués chacun donnent des intervalles larges. Le bloc 41-80 est aussi plus proche des essais évalués que le bloc 1-40, donc l'écart entre ces deux blocs ne sépare pas l'échauffement de la dérive. Qu'un bloc fixe perde en précision avec la distance. Que la dérive est absente : les intervalles n'excluent pas, selon le couple, une perte du bloc 41-80 par rapport à la fenêtre allant jusqu'à 1,8 à 5,1 points. Un seul bloc a été pris plus tard. Les classes sont équilibrées et mélangées, comme en 8.18.
 
 ### 8.21 Réplication sur un second jeu de données, Lee2019_MI (onzième lot)
 
-Question : la précision intra-sujet (8.2) et l'alignement causal entre sujets (8.18) tiennent-ils sur un autre jeu de données, avec plus de sujets ? En 8.18, avec 9 sujets, une perte de 2 points ne pouvait pas être exclue. Ici, la question est posée avec une marge : l'alignement incrémental perd-il **moins de 1 point** de précision équilibrée par rapport à l'alignement hors ligne ? BNCI2014_001 reste le jeu de données principal, et ses tables ne changent pas. Les contrefactuels ne sont pas calculés dans ce lot (voir 8.22). Détail : section 21 de `results/sweeps/README.md`, figure `figures/29-replication-lee2019-mi.png`.
+Question : la précision intra-sujet (8.2) et l'alignement causal entre sujets (8.18) tiennent-ils sur un autre jeu de données, avec plus de sujets ? La question est posée avec une marge : l'alignement incrémental perd-il **moins de 1 point** de précision équilibrée par rapport à l'alignement hors ligne ? Détail : section 21 de `results/sweeps/README.md`, figure `figures/29-replication-lee2019-mi.png`.
 
-Jeu de données : Lee2019_MI (OpenBMI) : 54 sujets, 62 électrodes, deux sessions enregistrées des jours différents, main gauche contre main droite. Chaque session a un run hors ligne puis un run en ligne avec retour visuel, 100 essais chacun ; les deux runs ont les étiquettes, donc 200 essais par session. Même prétraitement que BNCI2014_001 (bande 7-35 Hz, fenêtre de l'essai donnée par MOABB pour le jeu de données, ici de 0 à 4 s après l'indice, covariance de chaque essai, 62 × 62), sans sélection d'électrodes.
-
-**Sujets exclus** : 6 sur 54 (12, 27, 30, 48, 50, 51). Au moins un de leurs essais a une électrode plate (signal nul), et la covariance de cet essai est de rang 61 : non définie positive pour 27, 30, 50 et 51 (la préparation s'arrête), définie positive par un arrondi seulement pour 12 et 48 (plus petite valeur propre 6·10⁻¹⁶ et 2·10⁻⁹ µV², contre au moins 0,03 pour les autres sujets). La règle a d'abord exclu les 4 sujets dont la préparation s'arrête, puis a été étendue à toute électrode plate (sujets 12 et 48) ; les deux étapes précèdent tout résultat de précision. Les 48 autres sujets n'ont aucun essai avec une électrode plate.
-
-Méthode : même code que 8.2 et 8.18, avec le jeu de données en paramètre. Validation croisée à 3 plis par sujet (les deux sessions mélangées, 400 essais), 5 graines. Alignement causal : chaque sujet laissé de côté, 3 graines ; les modèles entre sujets apprennent sur les 47 autres sujets, les modèles par sujet sur les 200 essais de la session 1 ; la session 2 (200 essais) est la session de test, dans l'ordre d'enregistrement (vérifié avec les instants des événements). Écarts appariés sur les sujets (chaque sujet : moyenne des graines), intervalle à 95 % (loi de Student, 47 degrés de liberté). Test de non-infériorité : test t apparié unilatéral de l'hypothèse « écart ≤ −1 point », correction de Holm sur les 6 comparaisons incrémental − hors ligne ; la perte est montrée inférieure à 1 point si la valeur p corrigée est sous 0,025 (le niveau de la borne basse d'un intervalle bilatéral à 95 %).
+Lee2019_MI (OpenBMI) : 54 sujets, 62 électrodes, deux sessions de jours différents, main gauche contre main droite, 200 essais par session. 6 sujets sont exclus (électrode plate, avant tout résultat de précision), il reste 48 sujets. Test de non-infériorité : test t apparié unilatéral, correction de Holm sur les 6 comparaisons, seuil 0,025.
 
 **Précision intra-sujet** (validation croisée à 3 plis, moyenne des sujets ; SPDNet : moyenne des 5 graines de chaque sujet) :
 
@@ -658,9 +583,9 @@ Méthode : même code que 8.2 et 8.18, avec le jeu de données en paramètre. Va
 | SPDNet | 79,7 % | 75,7 % (médiane 72,8 %, de 56,9 à 98,5 %) |
 | SPDNet − MDM, écart apparié | +5,7 points | +18,3 points [+15,7 ; +20,9] |
 
-- Le SPDNet fait mieux que le MDM sur **chacun des 48 sujets** (moyenne des graines). Graine par graine, il fait au moins aussi bien sur les 5 graines pour 47 sujets, sur 3 graines pour le sujet 54.
-- La validation croisée mélange les deux sessions. Elle est donc plus favorable qu'un apprentissage sur la session 1 et un test sur la session 2 (colonne « Session 1 seulement » du tableau suivant, ligne « par sujet »).
-- Le MDM est proche du hasard pour beaucoup de sujets : 26 sujets sur 48 sont sous 55 %. L'écart avec le SPDNet est bien plus grand que sur BNCI2014_001. La cause (62 électrodes sans sélection, sujets avec une imagerie motrice faible ou autre) n'est pas testée dans ce lot ; 8.23 teste le nombre d'électrodes.
+- Le SPDNet fait mieux que le MDM sur **chacun des 48 sujets** (moyenne des graines).
+- La validation croisée mélange les deux sessions. Elle est donc plus favorable qu'un apprentissage sur la session 1 et un test sur la session 2.
+- Le MDM est proche du hasard pour beaucoup de sujets : 26 sujets sur 48 sont sous 55 %. La cause n'est pas testée dans ce lot ; 8.23 teste le nombre d'électrodes.
 
 **Alignement causal** : précision équilibrée sur les 200 essais de la session 2, moyenne des 48 sujets (SPDNet / MDM) :
 
@@ -678,29 +603,21 @@ Méthode : même code que 8.2 et 8.18, avec le jeu de données en paramètre. Va
 | Entre sujets, Procrustes | −0,17 ± 0,25 [−0,67 ; +0,32], p = 0,004 | −0,20 ± 0,29 [−0,79 ; +0,39], p = 0,018 | +0,10 ± 0,45 [−0,93 ; +1,13], p = 0,097 | +0,08 ± 0,44 [−0,94 ; +1,09], p = 0,097 |
 | Par sujet, recentré | +0,05 ± 0,18 [−0,32 ; +0,41], p = 0,000002 | −0,22 ± 0,33 [−0,88 ; +0,44], p = 0,032 | −0,44 ± 0,41 [−1,38 ; +0,50], p = 0,31 | −0,62 ± 0,64 [−2,09 ; +0,86], p = 0,44 |
 
-- **Sans correction**, sur Lee2019_MI, la borne basse de l'intervalle à 95 % est au-dessus de −1 point pour 5 comparaisons sur 6 (de −0,89 à −0,32). Pour le SPDNet recentré entre sujets, elle vaut −1,03.
-- **Avec la correction de Holm**, la perte est montrée inférieure à 1 point pour 3 comparaisons sur 6 : Procrustes (SPDNet et MDM) et par sujet recentré (SPDNet). Pour les 3 autres, la valeur p corrigée vaut 0,032 à 0,035, au-dessus de 0,025. Au seuil unilatéral usuel de 0,05, les 6 couples seraient non inférieurs ; le seuil de 0,025 a été choisi avec le test, pour s'accorder avec l'intervalle à 95 %. Deux des 3 couples non inférieurs sont les modèles Procrustes, dont le SPDNet est 10,7 points sous le SPDNet recentré : leur non-infériorité dit peu de chose sur un système utile.
-- Une seule perte se distingue de 0 : le SPDNet recentré entre sujets, −0,65 point (valeur p bilatérale corrigée 0,009 ; 30 sujets en dessous de 0, 17 au-dessus). Une partie vient des premiers essais : sur les essais 1 à 10, il classe bien 68,9 % des essais avec l'alignement incrémental et 74,4 % hors ligne ; sur les essais 41 à 200, 76,7 % et 77,1 %.
-- Sur BNCI2014_001, avec 9 sujets, aucune comparaison ne montre une perte inférieure à 1 point (valeurs p corrigées de 0,052 à 0,44), comme en 8.18.
-- Les autres résultats de 8.18 se retrouvent (valeurs p corrigées sous 0,001) : le recentrage incrémental apporte +5,4 points [+3,8 ; +6,9] (SPDNet) et +6,8 [+4,6 ; +9,0] (MDM) par rapport à l'absence d'alignement (+6,0 et +6,8 hors ligne), et l'alignement incrémental fait mieux que l'alignement sur la session 1 seule (+5,9 à +7,5 points).
-- **La rotation de Procrustes ne se réplique pas pour le SPDNet** : −10,7 points par rapport au SPDNet recentré [−13,6 ; −7,9], 44 sujets sur 48 en dessous ; pour le MDM, pas d'écart (+0,6 [−2,0 ; +3,2]). Sur BNCI2014_001 (9 sujets), la rotation apportait en moyenne +5,2 points au SPDNet (intervalle [−1,6 ; +12,0], valeur p corrigée 0,62) et +7,3 points au MDM ([+1,1 ; +13,6], valeur p corrigée 0,36). La cause n'est pas testée dans ce lot : la rotation est estimée sur les moyennes de classe de 200 essais en dimension 62, et son optimisation sur la grassmannienne signale « Convergence not reached » dans chaque tâche `rotated` (aussi sur BNCI2014_001). 8.23 teste la dimension 20.
+- **Sans correction**, la borne basse de l'intervalle à 95 % est au-dessus de −1 point pour 5 comparaisons sur 6 sur Lee2019_MI. **Avec la correction de Holm**, la perte est montrée inférieure à 1 point pour 3 comparaisons sur 6. Pour les 3 autres, la valeur p corrigée vaut 0,032 à 0,035. Au seuil unilatéral de 0,05, les 6 couples seraient non inférieurs. Deux des 3 couples non inférieurs sont les modèles Procrustes, dont le SPDNet est 10,7 points sous le SPDNet recentré.
+- Une seule perte se distingue de 0 : le SPDNet recentré entre sujets, −0,65 point (valeur p bilatérale corrigée 0,009).
+- Sur BNCI2014_001, avec 9 sujets, aucune comparaison ne montre une perte inférieure à 1 point, comme en 8.18.
+- Les autres résultats de 8.18 se retrouvent (valeurs p corrigées sous 0,001) : le recentrage incrémental apporte +5,4 points [+3,8 ; +6,9] (SPDNet) et +6,8 [+4,6 ; +9,0] (MDM) par rapport à l'absence d'alignement.
+- **La rotation de Procrustes ne se réplique pas pour le SPDNet** : −10,7 points par rapport au SPDNet recentré [−13,6 ; −7,9], 44 sujets sur 48 en dessous ; pour le MDM, pas d'écart (+0,6 [−2,0 ; +3,2]). Sur BNCI2014_001 (9 sujets), la rotation apportait en moyenne +5,2 points au SPDNet (intervalle [−1,6 ; +12,0], valeur p corrigée 0,62) et +7,3 points au MDM ([+1,1 ; +13,6], valeur p corrigée 0,36). La cause n'est pas testée ; 8.23 teste la dimension 20.
 
 **Ce qui est montré** : sur Lee2019_MI (48 sujets), le SPDNet fait mieux que le MDM sur chaque sujet en validation croisée par sujet. L'alignement incrémental, sans étiquette et sans essai futur, reste proche de l'alignement hors ligne : les 6 écarts moyens vont de −0,65 à +0,05 point. Sans correction, 5 intervalles sur 6 excluent une perte de 1 point ; avec la correction de Holm, 3 sur 6, dont 2 pour les modèles Procrustes, qui classent mal avec le SPDNet. Le gain du recentrage entre sujets se retrouve.
 
-**Ce qui n'est pas montré** : une perte inférieure à 1 point pour les 6 couples (modèle, classifieur) après correction : pour le SPDNet recentré entre sujets, la perte moyenne de 0,65 point se distingue de 0 et la borne basse est à −1,03 ; pour le MDM recentré entre sujets et le MDM par sujet, la valeur p corrigée est 0,032. Le rôle du changement de conditions dans la session 2 : elle a un run hors ligne puis un run en ligne avec retour visuel, et les résultats ne sont pas séparés par run. La cause du mauvais score du SPDNet avec la rotation de Procrustes, et de la faiblesse du MDM. Le résultat avec les 6 sujets exclus. Le test de non-infériorité et son seuil de 0,025 ont été ajoutés au code de fusion pendant le calcul, avant la lecture des résultats ; la marge de 1 point vient de la question posée avant le calcul. Au seuil de 0,05, la conclusion passerait à 6 couples sur 6 : elle dépend du seuil. Les contrefactuels sur Lee2019_MI : voir 8.22 pour les cartes d'électrodes et le rang 1.
+**Ce qui n'est pas montré** : une perte inférieure à 1 point pour les 6 couples (modèle, classifieur) après correction. Le rôle du changement de conditions dans la session 2 (run hors ligne puis run en ligne avec retour visuel). La cause du mauvais score du SPDNet avec la rotation de Procrustes, et de la faiblesse du MDM. Le résultat avec les 6 sujets exclus. Le test de non-infériorité et son seuil de 0,025 ont été ajoutés au code de fusion pendant le calcul, avant la lecture des résultats ; la marge de 1 point vient de la question posée avant le calcul. La conclusion dépend du seuil.
 
 ### 8.22 Cartes d'électrodes et rang 1 sur Lee2019_MI et Cho2017 (douzième lot)
 
-Question : sur deux autres jeux de données, avec plus de sujets et plus d'électrodes, (1) le motif de rang 1 de l'axe du gradient (méthode 1 de 8.17) met-il son énergie sur les électrodes sensorimotrices (C3, C4 et leurs voisines), et le motif se lit-il mieux que le filtre ? (2) l'axe du gradient fait-il encore basculer le MDM et le SPDNet dans le budget (8.1, 8.3, 8.15) ? BNCI2014_001 reste le jeu de données principal, et ses tables ne changent pas. Détail : section 22 de `results/sweeps/README.md`, figures `figures/30-replication-energie-motrice-par-sujet.png`, `figures/31-replication-cartes-motif-filtre.png` et `figures/32-replication-rang-un.png`.
+Question : sur deux autres jeux de données, avec plus de sujets et plus d'électrodes, (1) le motif de rang 1 de l'axe du gradient (méthode 1 de 8.17) met-il son énergie sur les électrodes sensorimotrices (C3, C4 et leurs voisines), et le motif se lit-il mieux que le filtre ? (2) l'axe du gradient fait-il encore basculer le MDM et le SPDNet dans le budget (8.1, 8.3, 8.15) ? Détail : section 22 de `results/sweeps/README.md`, figures `figures/30-replication-energie-motrice-par-sujet.png`, `figures/31-replication-cartes-motif-filtre.png` et `figures/32-replication-rang-un.png`.
 
-Jeux de données :
-
-- Lee2019_MI : le fichier de covariances de 8.21 (48 sujets, 62 électrodes, 400 essais par sujet, les deux sessions mélangées dans les tirages 80/20).
-- Cho2017 : 52 sujets, 64 électrodes (Biosemi), une seule session de 100 essais par classe (120 pour les sujets 7, 9 et 46). Même prétraitement que BNCI2014_001 et Lee2019_MI (bande 7-35 Hz, fenêtre de l'essai donnée par MOABB, ici de 0 à 3 s, covariance de chaque essai, 64 × 64), sans nouvelle référence et sans sélection d'électrodes. Une seule session : seul le protocole intra-sujet (tirages 80/20) est possible, pas d'alignement entre sessions.
-- Noms des électrodes : MOABB donne aux électrodes de Cho2017 les noms du système 10-10 dans un ordre fixe (les fichiers d'origine n'ont pas de noms). Les deux jeux de données ont les 10 électrodes motrices de 8.17 sous ces noms : aucune correspondance de noms n'est nécessaire.
-- **Sujets exclus** : aucun pour Cho2017. La règle de 8.21 (au moins un essai avec une électrode plate) a été appliquée avant tout résultat ; aucun essai des 52 sujets n'a d'électrode plate (plus petite valeur propre d'une covariance : 12 µV²). MOABB 0.4 retirait les sujets 32, 46 et 49 de sa liste sans raison écrite dans son code ; MOABB 1.4 et les versions suivantes (le projet utilise 1.7.2) gardent les 52 sujets. Ces trois sujets passent les mêmes contrôles que les autres et sont gardés. Aucun sujet n'est exclu pour une précision faible.
-
-Méthode : le code des calculs 20 et 21 de 8.17, sans changement, avec le jeu de données en paramètre. MDM : 10 tirages 80/20 par sujet ; SPDNet : 5 tirages × 3 graines ; tous les essais de test bien classés ; budget = distance AIRM au centre MDM de la classe opposée. Le tirage des essais est celui de BNCI2014_001 : 2500 tâches en 34 minutes sur le cluster. Écarts appariés sur les sujets, intervalle à 95 % (loi de Student), valeur p du test t apparié avec correction de Holm dans chaque jeu de données (8 comparaisons pour la position du motif, 2 pour la latéralité ; pas de correction entre jeux de données). Sur BNCI2014_001, les mêmes tables redonnent les chiffres de 8.1, 8.3 et 8.15.
+Lee2019_MI : le fichier de covariances de 8.21 (48 sujets, 62 électrodes). Cho2017 : 52 sujets, 64 électrodes, une seule session (protocole intra-sujet seulement), aucun sujet exclu. Code de 8.17, sans changement.
 
 **Rang 1** (axe le plus fort du gradient, essais regroupés ; moyenne des sujets de la part de bascules avec son intervalle à 95 %) :
 
@@ -716,9 +633,8 @@ Méthode : le code des calculs 20 et 21 de 8.17, sans changement, avec le jeu de
 Un intervalle de Student d'une part n'est pas borné par 100 % (BNCI2014_001, MDM). Les rapports au gradient complet portent sur les essais où les deux directions basculent : pour le MDM de Lee2019_MI, les 10 % d'essais où l'axe ne bascule pas en sont exclus, et la médiane de 2,22 est donc probablement trop basse.
 
 - **Le résultat du SPDNet se réplique** : l'axe du gradient fait basculer tous les essais de Cho2017 et tous sauf 5 des 43708 essais de Lee2019_MI dans le budget.
-- **Pour le MDM, l'axe du gradient fait basculer la plupart des essais, mais moins sur Lee2019_MI** : 89,9 %, et 15 sujets sur 48 sous 90 %. La part de bascules d'un sujet va avec la précision de son MDM (Spearman 0,61 sur les 48 sujets, association calculée après le calcul), sauf pour le sujet 29, le plus précis (94,5 %), qui a la part la plus basse (15,9 %).
-- **Le coût du rang 1 est plus élevé sur Lee2019_MI et Cho2017 pour le MDM** : l'axe bascule 2,2 fois (Lee2019_MI) et 2,9 fois (Cho2017) plus loin que le gradient complet, contre 1,7 fois sur BNCI2014_001 ; pour le SPDNet, 1,9 et 2,1 fois, contre 1,9. Le rapport dépasse 1 pour chaque sujet des trois jeux de données. La dimension (22, 62, 64) n'est pas séparée du jeu de données (durée de l'essai, séparation des classes, précision du MDM proche de 60 %), le passage de 62 à 64 électrodes change autant le rapport que le passage de 22 à 62, et le SPDNet ne montre pas de tendance : ces trois points ne montrent pas un effet de la dimension (8.23 compare les mêmes enregistrements avec 20 électrodes). La référence est ici le gradient complet, pas X* : en 8.15, X* est un peu plus proche que le gradient complet pour le MDM (0,986 fois en médiane), donc un rapport à X* serait du même ordre.
-- Les rapports au budget ne se comparent pas d'un jeu de données à l'autre : le budget dépend des centres du MDM, donc de la dimension (le SPDNet bascule à 6 ou 7 % du budget en médiane en dimension 62 et 64, contre 20 % sur BNCI2014_001).
+- **Pour le MDM, l'axe du gradient fait basculer la plupart des essais, mais moins sur Lee2019_MI** : 89,9 %, et 15 sujets sur 48 sous 90 %. La part de bascules d'un sujet va avec la précision de son MDM (association calculée après le calcul).
+- **Le coût du rang 1 est plus élevé sur Lee2019_MI et Cho2017 pour le MDM** : 2,2 et 2,9 fois la distance du gradient complet, contre 1,7 fois sur BNCI2014_001. La dimension n'est pas séparée du jeu de données, donc ces points ne montrent pas un effet de la dimension (8.23 compare les mêmes enregistrements avec 20 électrodes). Les rapports au budget ne se comparent pas d'un jeu de données à l'autre.
 
 **Cartes d'électrodes** : part de l'énergie sur les 10 électrodes motrices, moyenne des sujets (énergie du sujet : moyenne de xᵢ² sur ses contrefactuels de rang 1, vecteurs x de norme 1) :
 
@@ -731,34 +647,21 @@ Un intervalle de Student d'une part n'est pas borné par 100 % (BNCI2014_001, MD
 | Cho2017, MDM (52 sujets) | 0,20 / 0,22 / 0,16 (0,16) | +0,04 [+0,01 ; +0,07], p = 0,062 | −0,03 [−0,06 ; +0,00], p = 0,21 |
 | Cho2017, SPDNet | 0,18 / 0,15 / 0,16 | +0,02 [−0,01 ; +0,05], p = 0,30 | +0,02 [+0,01 ; +0,04], p = 0,013 |
 
-**Correction des écarts au hasard.** L'axe au hasard d'un essai dépend seulement de son numéro : tous les sujets partagent les mêmes 48 à 80 axes, et leurs erreurs ne sont pas indépendantes. La première version de ces tables ne comptait que la variance entre sujets, donc ses intervalles étaient trop étroits. Les colonnes « motif − hasard » de 8.22 et 8.23 ajoutent la variance entre axes (deux groupes, sujet et axe ; `scripts/sweeps/random_axis_sharing.py`, table `random_axis_sharing.csv`). La correction a été faite après avoir vu les résultats.
+**Correction des écarts au hasard.** Tous les sujets partagent les mêmes axes au hasard. Les colonnes « motif − hasard » de 8.22 et 8.23 ajoutent la variance entre axes (table `random_axis_sharing.csv`). La correction a été faite après avoir vu les résultats.
 
-- **Sur Lee2019_MI, le motif met son énergie sur les électrodes sensorimotrices, pour les deux modèles.** Tous essais regroupés, C4 est la première électrode sur 62 et C3 la deuxième (MDM) ou la troisième (SPDNet). Par sujet, le motif dépasse les axes au hasard pour 36 (MDM) et 34 (SPDNet) sujets sur 48. Contrairement à BNCI2014_001, les deux côtés portent de l'énergie : l'écart droite − gauche ne se distingue pas de 0 (p Holm 0,64 et 0,44). Mais la carte regroupée moyenne les sujets : C3 et C4 sont ensemble parmi les 10 premières électrodes pour 1 (MDM) et 5 (SPDNet) sujets seulement. Un motif de rang 1 d'un sujet ne contient toujours qu'une composante.
-- **Sur Cho2017, l'effet est plus faible et n'est pas établi sur les 10 électrodes motrices** : pour le MDM, +0,04 par rapport au hasard (p Holm 0,062 ; 0,019 avant la correction). Sur C3 et C4 seules, l'écart du MDM reste établi, mais il est petit (+0,015 [+0,005 ; +0,026], p Holm 0,034). C4 et C3 sont aux rangs 2 et 4 de la carte regroupée, derrière AF4. Pour le SPDNet, l'écart avec le hasard ne se distingue pas de 0 (+0,02 [−0,01 ; +0,05]), ce qui ne montre pas que l'effet est absent : les deux intervalles se recouvrent, et la carte regroupée est centro-pariétale droite (CP4, P4, C4), avec C3 au rang 22.
-- **Le motif n'est pas plus concentré que le filtre sur les aires motrices.** Aucune différence n'est démontrée entre le filtre et le motif (BNCI2014_001, SPDNet de Lee2019_MI, MDM de Cho2017), ou le filtre a plus d'énergie motrice (MDM de Lee2019_MI, p Holm 0,008 ; sur C3 et C4 seules, pour les deux modèles de Lee2019_MI et le MDM de Cho2017). Seul le SPDNet de Cho2017 donne plus au motif (p Holm 0,013), mais son filtre regroupé a son énergie d'abord sur les électrodes du bord (P9, P10, Iz). Avec cette mesure, les données ne montrent donc pas que le motif se lit mieux que le filtre. La mesure ne teste pas ce qui rend un motif interprétable (Haufe et al., 2014) : le motif est le champ de la source virtuelle sur les électrodes, alors que le filtre annule aussi l'activité commune aux électrodes. Le filtre varie plus d'un essai à l'autre d'un même sujet (part expliquée par le filtre principal 0,40 à 0,61 en médiane, contre 0,58 à 0,82 pour le motif).
-- Comme sur BNCI2014_001, les motifs d'un sujet se ressemblent d'un tirage à l'autre (|cos| médian 0,89 à 0,98), et les motifs de deux sujets se ressemblent peu (0,32 à 0,38, contre 0,90 à 0,96 pour les axes au hasard).
+- **Sur Lee2019_MI, le motif met son énergie sur les électrodes sensorimotrices, pour les deux modèles**, des deux côtés. La carte regroupée moyenne les sujets : C3 et C4 sont ensemble parmi les 10 premières électrodes pour 1 (MDM) et 5 (SPDNet) sujets seulement.
+- **Sur Cho2017, l'effet est plus faible et n'est pas établi sur les 10 électrodes motrices** (MDM : p Holm 0,062 ; 0,019 avant la correction). Sur C3 et C4 seules, l'écart du MDM reste établi, mais il est petit (+0,015 [+0,005 ; +0,026], p Holm 0,034). Pour le SPDNet, l'écart ne se distingue pas de 0, ce qui ne montre pas que l'effet est absent.
+- **Le motif n'est pas plus concentré que le filtre sur les aires motrices.** Seul le SPDNet de Cho2017 donne plus au motif (p Holm 0,013), mais son filtre regroupé a son énergie d'abord sur les électrodes du bord (P9, P10, Iz). La mesure ne teste pas ce qui rend un motif interprétable (Haufe et al., 2014).
 
 **Ce qui est montré** : sur deux autres jeux de données (100 sujets en tout), l'axe du gradient fait basculer le SPDNet pour presque tous les essais et le MDM pour 90 à 99 % des essais, avec un coût du rang 1 plus élevé sur ces deux jeux de données pour le MDM (effet de la dimension non séparé du jeu de données) ; sur Lee2019_MI, les motifs de rang 1 des deux modèles ont plus d'énergie sur C3, C4 et leurs voisines que des axes au hasard (intervalles au-dessus de 0 après correction de Holm) ; sur Cho2017, c'est établi pour le MDM sur C3 et C4 seules, avec un effet plus faible, et non établi sur les 10 électrodes motrices ni pour le SPDNet.
 
-**Ce qui n'est pas montré** : que le motif se lise mieux que le filtre (dans 5 cas sur 6, l'estimation ponctuelle de l'énergie motrice est en faveur du filtre, et une seule de ces différences est significative après correction) ; un effet de la dimension sur le coût du rang 1 (voir 8.23 : à jeu de données égal, le coût dépend du montage, sans séparer le nombre d'électrodes de leur position) ; que C3 et C4 apparaissent ensemble dans le motif d'un sujet ; un lien avec l'imagerie motrice pour les sujets où le MDM est proche du hasard (précision moyenne des tâches du MDM : 60,7 % sur Lee2019_MI, 59,5 % sur Cho2017 ; l'écart motif − hasard va avec la précision, Spearman 0,10 à 0,55, analyse faite après le calcul) ; l'effet d'une autre référence sur Cho2017 (enregistré sans nouvelle référence, la composante commune est grande) ; le contrefactuel itératif de rang plein, les 20 directions au hasard et l'axe dominant de 8.1 et 8.3, non calculés sur ces jeux de données. Les tirages et les graines d'un sujet partagent des essais de test : l'unité des intervalles est le sujet, avec l'axe partagé comme second groupe pour les écarts au hasard.
+**Ce qui n'est pas montré** : que le motif se lise mieux que le filtre ; un effet de la dimension sur le coût du rang 1 ; que C3 et C4 apparaissent ensemble dans le motif d'un sujet ; un lien avec l'imagerie motrice pour les sujets où le MDM est proche du hasard (précision moyenne des tâches du MDM : 60,7 % sur Lee2019_MI, 59,5 % sur Cho2017) ; l'effet d'une autre référence sur Cho2017 ; les autres directions de 8.1 et 8.3, non calculées sur ces jeux de données. L'unité des intervalles est le sujet, avec l'axe partagé comme second groupe pour les écarts au hasard.
 
 ### 8.23 Vingt électrodes sensorimotrices sur Lee2019_MI et Cho2017 (treizième lot)
 
-Question : 8.21 et 8.22 laissent trois causes « non testées ». Ce lot refait les calculs des onzième et douzième lots avec 20 électrodes sensorimotrices des mêmes enregistrements, et compare chaque sujet avec lui-même :
+Question : avec 20 électrodes sensorimotrices (rangées FC, C et CP) des mêmes enregistrements, comparées sujet par sujet à toutes les électrodes : (1) le MDM est-il proche du hasard sur Lee2019_MI et Cho2017 en partie à cause des 62 et 64 électrodes sans sélection ? (2) la perte de 10,7 points du SPDNet avec la rotation de Procrustes se rétablit-elle en dimension 20 ? (3) le coût du rang 1 change-t-il avec la dimension, à jeu de données égal ? Le lot refait aussi la comparaison du motif et du filtre de 8.22.
 
-1. le MDM est proche du hasard sur Lee2019_MI et Cho2017 : est-ce en partie à cause des 62 et 64 électrodes sans sélection ?
-2. la rotation de Procrustes fait perdre 10,7 points au SPDNet sur Lee2019_MI : se rétablit-elle en dimension 20 ?
-3. le coût du rang 1 change-t-il avec la dimension, à jeu de données égal ?
-
-Le lot refait aussi la comparaison du motif ṽ et du filtre w̃ de 8.22. Les tables de BNCI2014_001, de Lee2019_MI et de Cho2017 ne changent pas. Les lectures des résultats ont été écrites et enregistrées (commit `baedc53`) avant le calcul : aucun résultat à 20 électrodes n'existait alors, et leur texte n'a pas changé depuis. Avant cet enregistrement, les lectures 2 et 3 ont été comparées aux tables à toutes les électrodes (8.21, 8.22) pour en tirer les valeurs de référence. Détail : section 23 de `results/sweeps/README.md`, figures `figures/33-sous-ensemble-20-precision.png`, `figures/34-sous-ensemble-20-procrustes.png`, `figures/35-sous-ensemble-20-cout-rang-un.png` et `figures/36-sous-ensemble-20-motif-filtre.png`.
-
-Électrodes : FC5, FC3, FC1, FC2, FC4, FC6, C5, C3, C1, Cz, C2, C4, C6, CP5, CP3, CP1, CPz, CP2, CP4, CP6. C'est la vue à 20 électrodes de Lee2019_MI dans Ju et al., « Deep Geodesic Canonical Correlation Analysis for Covariance-Based Neuroimaging Data », ICLR 2024, annexe J.3.1. L'article écrit « C-5/3/1/z/2/4/5 » : C5 y est deux fois, et la liste n'a 20 électrodes qu'avec C6, donc la dernière électrode est lue comme C6. Les deux jeux de données ont les 20 noms. Les 10 électrodes motrices de 8.17 sont dans la liste : avec une répartition égale, leur part est 0,5 (contre 0,16 avec toutes les électrodes).
-
-Covariances : sans nouvelle référence, la covariance d'un essai sur les 20 électrodes est la sous-matrice de la covariance sur toutes les électrodes. Les covariances sont donc extraites des fichiers des onzième et douzième lots, sans nouveau téléchargement. Contrôle : le sujet 1 de chaque jeu de données, recalculé depuis les signaux avec les 20 électrodes, donne les mêmes covariances (écart nul pour Lee2019_MI, écart relatif 1,7·10⁻¹⁵ pour Cho2017).
-
-**Sujets exclus** : aucun. La règle de 8.21 (au moins un essai avec une électrode plate) a été appliquée aux 20 électrodes avant tout résultat. Les électrodes plates des 6 sujets exclus de Lee2019_MI en 8.21 sont toutes hors des 20 électrodes (TP9, TP10, F9, FT9, FTT10h, AF7). Plus petite valeur propre d'une covariance : 0,051 µV² sur Lee2019_MI (de 0,066 à 0,086 µV² pour les 6 sujets exclus en 8.21), 48 µV² sur Cho2017. Lee2019_MI a donc 54 sujets avec 20 électrodes. Les comparaisons appariées utilisent les 48 sujets de 8.21 ; pour l'alignement entre sujets, un jeu de données à part ne garde que ces 48 sujets, pour que les modèles entre sujets apprennent sur les mêmes 47 autres sujets qu'en 8.21. Les résultats sur les 54 sujets sont aussi donnés.
-
-Méthode : le code de 8.21 et 8.22, sans changement, avec le jeu de données en paramètre (mêmes plis, tirages, graines et essais). Le SPDNet réduit la dimension de 20 à 16 au lieu de 62 ou 64 à 16. Pour Cho2017, la validation croisée avec les 64 électrodes, absente du douzième lot, a été calculée comme référence. 6550 tâches en 1 h 34 sur le cluster. Écart apparié « 20 électrodes − toutes » sur les sujets, intervalle à 95 % (loi de Student), valeur p du test t apparié avec correction de Holm dans chaque jeu de données et chaque famille ; les mesures et les familles ont été fixées dans le code avant le calcul. Un écart non significatif après correction est noté « non démontré » : il ne montre pas que les deux valeurs sont égales.
+Les lectures des résultats ont été écrites et enregistrées (commit `baedc53`) avant le calcul. Aucun sujet n'est exclu : Lee2019_MI a 54 sujets avec 20 électrodes, et les comparaisons appariées utilisent les 48 sujets de 8.21. Les 10 électrodes motrices de 8.17 sont dans les 20 (répartition égale : 0,5). Écarts appariés « 20 électrodes − toutes », intervalle à 95 %, correction de Holm par jeu de données et par famille ; un écart « non démontré » ne montre pas l'égalité. Détail : section 23 de `results/sweeps/README.md`, figures `figures/33-sous-ensemble-20-precision.png`, `figures/34-sous-ensemble-20-procrustes.png`, `figures/35-sous-ensemble-20-cout-rang-un.png` et `figures/36-sous-ensemble-20-motif-filtre.png`.
 
 **Question 1, précision du MDM** (validation croisée à 3 plis, moyenne des sujets ; SPDNet : moyenne des 5 graines) :
 
@@ -769,10 +672,9 @@ Méthode : le code de 8.21 et 8.22, sans changement, avec le jeu de données en 
 | Cho2017 (52 sujets), MDM | 57,1 % | 60,9 % | +3,8 points [+1,5 ; +6,1] | 40 / 12 | 0,004 |
 | Cho2017 (52 sujets), SPDNet | 66,6 % | 65,6 % | −1,0 point [−3,5 ; +1,5] | | 0,42 |
 
-- **Le MDM est plus précis avec les 20 électrodes, sur les deux jeux de données.** Les 62 et 64 électrodes sans sélection sont donc une des causes de la faiblesse du MDM. Les tirages 80/20 de 8.22 donnent le même sens (+6,3 points sur Lee2019_MI, p Holm 10⁻⁵ ; +2,4 points sur Cho2017, p Holm 0,10).
-- **Le sous-ensemble enlève environ 41 % (Lee2019_MI) et 50 % (Cho2017) de l'écart entre le SPDNet et le MDM** : de 18,3 à 10,8 points sur Lee2019_MI, de 9,5 à 4,7 points sur Cho2017. L'écart reste au-dessus de 0 : +10,8 points [+8,7 ; +12,9] sur les 54 sujets de Lee2019_MI (54 sujets sur 54 au-dessus), +4,7 points [+3,4 ; +6,0] sur Cho2017 (45 sur 52).
-- Le MDM reste proche du hasard pour beaucoup de sujets : avec 20 électrodes, 32 sujets sur 54 de Lee2019_MI et 26 sur 52 de Cho2017 sont sous 60 %.
-- Pour le SPDNet, aucun changement n'est démontré ; les intervalles n'excluent pas un changement d'environ 2 points dans un sens ou dans l'autre sur Lee2019_MI [−1,8 ; +2,2], ni une perte de 3,5 points sur Cho2017 [−3,5 ; +1,5].
+- **Le MDM est plus précis avec les 20 électrodes, sur les deux jeux de données.** Les 62 et 64 électrodes sans sélection sont donc une des causes de la faiblesse du MDM.
+- **Le sous-ensemble enlève environ 41 % (Lee2019_MI) et 50 % (Cho2017) de l'écart entre le SPDNet et le MDM**, qui reste au-dessus de 0. Le MDM reste proche du hasard pour beaucoup de sujets.
+- Pour le SPDNet, aucun changement n'est démontré.
 
 **Question 2, rotation de Procrustes** : précision équilibrée de la session 2, SPDNet entre sujets avec rotation (`rotated`) moins SPDNet entre sujets recentré, 48 sujets de 8.21 :
 
@@ -783,10 +685,8 @@ Méthode : le code de 8.21 et 8.22, sans changement, avec le jeu de données en 
 | MDM, hors ligne | +0,7 point | −0,7 [−2,4 ; +1,0], p = 0,63 | −1,4 [−3,8 ; +0,9], p = 0,88 |
 | MDM, incrémental | +0,6 point | −0,9 [−2,7 ; +0,9], p = 0,63 | −1,5 [−3,9 ; +0,9], p = 0,88 |
 
-- **Le rétablissement du SPDNet est partiel.** Avec 20 électrodes, la perte due à la rotation diminue d'environ 3 points (montré pour les deux alignements), mais le SPDNet avec rotation reste environ 7,8 points sous le SPDNet recentré (montré). Sur les 54 sujets, l'écart vaut −7,1 points [−9,0 ; −5,1] (alignement incrémental). Les deux modèles changent : hors ligne, le SPDNet recentré passe de 77,1 % à 75,7 % et le SPDNet avec rotation de 65,9 % à 67,8 % (calculé après le calcul, sans test).
-- **L'avertissement de l'optimisation ne change pas** : « Convergence not reached » apparaît dans chaque tâche `rotated` avec 20 électrodes (144 sur 144, et 162 sur 162 sur les 54 sujets), comme avec 62 électrodes. Cet avertissement seul n'explique donc pas la perte, et les données ne disent pas si la rotation atteint son optimum.
-- Pour le MDM, aucun effet de la rotation et aucun changement ne sont démontrés, comme avec 62 électrodes.
-- Avec 20 électrodes, l'alignement incrémental perd moins de 1 point par rapport à l'alignement hors ligne (non-infériorité montrée au seuil de 0,025 de 8.21, p Holm 0,015 au plus) pour tous les modèles sauf le MDM par sujet recentré (−0,9 point [−1,4 ; −0,4] sur les 48 sujets). Avec 62 électrodes (8.21), elle était montrée pour 3 couples sur 6 ; cette comparaison entre les deux montages n'est pas un test apparié.
+- **Le rétablissement du SPDNet est partiel.** La perte due à la rotation diminue d'environ 3 points, mais le SPDNet avec rotation reste environ 7,8 points sous le SPDNet recentré (montré). « Convergence not reached » apparaît toujours dans chaque tâche `rotated`. Pour le MDM, aucun effet et aucun changement ne sont démontrés.
+- Avec 20 électrodes, l'alignement incrémental perd moins de 1 point par rapport à l'alignement hors ligne pour tous les modèles sauf le MDM par sujet recentré.
 
 **Question 3, coût du rang 1** : rapport « distance de bascule de l'axe du gradient / distance du gradient complet », médiane de chaque sujet, puis moyenne des sujets :
 
@@ -797,9 +697,8 @@ Méthode : le code de 8.21 et 8.22, sans changement, avec le jeu de données en 
 | Cho2017 (52 sujets), MDM | 2,94 | 1,82 | −1,12 [−1,25 ; −0,99] | 1 / 51 | 10⁻²² |
 | Cho2017 (52 sujets), SPDNet | 2,11 | 2,02 | −0,08 [−0,13 ; −0,04] | 14 / 38 | 0,0009 |
 
-- **À jeu de données égal, le rang 1 coûte moins avec 20 électrodes qu'avec 62 ou 64, pour les deux modèles (montré).** Pour le MDM, l'écart est grand et va dans le même sens pour 48 sujets sur 48 et 51 sur 52. Pour le SPDNet, il est petit (−0,08). À titre descriptif, sans test : tous essais regroupés, les médianes du MDM avec 20 électrodes (1,62 et 1,78) sont proches de celle de BNCI2014_001 avec 22 électrodes (1,68), sur des essais et des jeux de données différents. Pour le SPDNet, les valeurs avec toutes les électrodes (1,91 et 2,10) étaient déjà proches de BNCI2014_001 (1,94).
-- Avec 20 électrodes, l'axe du gradient fait basculer 94,3 % des essais du MDM sur Lee2019_MI (89,9 % avec 62 électrodes ; +4,2 points par sujet [+1,5 ; +6,9], p Holm 0,017), 98,6 % sur Cho2017 (changement non démontré), et 100 % des essais du SPDNet.
-- Les deux médianes ne portent pas sur les mêmes essais : les essais bien classés, le budget et les réseaux changent avec les électrodes. Pour le MDM de Lee2019_MI, le rapport porte aussi sur plus d'essais avec 20 électrodes (plus de bascules).
+- **À jeu de données égal, le rang 1 coûte moins avec 20 électrodes qu'avec 62 ou 64, pour les deux modèles (montré).** Pour le SPDNet, l'écart est petit (−0,08).
+- Les deux médianes ne portent pas sur les mêmes essais : les essais bien classés, le budget et les réseaux changent avec les électrodes.
 
 **Motif et filtre** (part de l'énergie, moyenne des sujets ; répartition égale : 0,5 sur les 10 électrodes motrices, 0,1 sur C3 et C4) :
 
@@ -810,41 +709,17 @@ Méthode : le code de 8.21 et 8.22, sans changement, avec le jeu de données en 
 | Cho2017 (52 sujets), MDM | 0,53 / 0,52 / 0,51 | +0,03 [−0,00 ; +0,05], p = 0,22 | +0,01 [−0,03 ; +0,04], p = 0,93 | −0,08 [−0,12 ; −0,04], p = 0,002 |
 | Cho2017 (52 sujets), SPDNet | 0,52 / 0,55 / 0,51 | +0,01 [−0,02 ; +0,04], p = 0,93 | −0,03 [−0,06 ; −0,01], p = 0,031 | −0,06 [−0,09 ; −0,03], p = 0,002 |
 
-- **Le motif n'est toujours pas plus concentré que le filtre.** Sur les 10 électrodes motrices, l'estimation ponctuelle est en faveur du filtre dans 3 cas sur 4, et l'écart n'est démontré que pour le SPDNet de Cho2017 (filtre plus haut). Sur C3 et C4, le filtre a plus d'énergie que le motif dans les 4 cas (montré). En 8.22, le filtre avait autant ou plus d'énergie dans 5 cas sur 6. Le meilleur MDM de la question 1 ne rend donc pas le motif plus concentré que le filtre, avec cette mesure. Pour le SPDNet de Cho2017, le signe de l'écart motif − filtre change avec le montage (+0,02 avec 64 électrodes, −0,03 avec 20).
-- Le motif a plus d'énergie motrice que les axes au hasard sur Lee2019_MI (deux modèles, montré, avec la correction de 8.22). Sur Cho2017, ce n'est pas démontré sur les 10 électrodes motrices ; pour le MDM, c'est montré sur C3 et C4 seules (+0,025 [+0,007 ; +0,042], p Holm 0,033), comme avec toutes les électrodes. Avec 20 électrodes, la moitié du montage est motrice : ces écarts ont moins de place qu'en 8.22.
-- Tous essais regroupés, C4 est la première électrode du filtre dans les 4 cas, et la première ou la deuxième du motif. L'énergie du motif varie moins d'un essai à l'autre d'un sujet que celle du filtre (part expliquée 0,77 à 0,87 contre 0,59 à 0,76 en médiane).
+- **Le motif n'est toujours pas plus concentré que le filtre.** Sur C3 et C4, le filtre a plus d'énergie que le motif dans les 4 cas (montré). Le motif a plus d'énergie motrice que les axes au hasard sur Lee2019_MI (deux modèles), pas de façon démontrée sur Cho2017 sur les 10 électrodes motrices.
 
 **Ce qui est montré** : à enregistrements égaux, garder 20 électrodes sensorimotrices rend le MDM plus précis sur Lee2019_MI (+7,7 points) et Cho2017 (+3,8 points) et réduit l'écart avec le SPDNet de 41 % (Lee2019_MI) et 50 % (Cho2017, dont une baisse non démontrée du SPDNet) ; il réduit d'environ 3 points la perte du SPDNet avec la rotation de Procrustes sur Lee2019_MI, sans la supprimer (−7,8 points avec 20 électrodes ; le SPDNet recentré baisse de 1,4 point et le SPDNet avec rotation gagne 1,9 point, sans test) ; il réduit le coût du rang 1 pour les deux modèles et les deux jeux de données, fortement pour le MDM (de 2,45 à 1,72 et de 2,94 à 1,82), faiblement pour le SPDNet (−0,08).
 
-**Ce qui n'est pas montré** : la part du nombre d'électrodes et la part de leur position : les 20 électrodes sont choisies au-dessus du cortex moteur, et ce lot ne calcule pas de témoin avec 20 électrodes placées ailleurs (le montage témoin de 8.24 le fait) ; un changement du SPDNet en validation croisée ; un effet de la rotation ou du nombre d'électrodes sur le MDM avec rotation ; la cause de la perte restante du SPDNet avec rotation (l'avertissement de convergence est le même avec 20 et 62 électrodes) ; que le motif se lise mieux que le filtre ; l'effet d'une autre référence (par exemple la moyenne des 20 électrodes), qui ne donne pas une sous-matrice. La liste des électrodes vient d'un seul article, avec une faute de frappe corrigée (C5 lu comme C6). Les deux médianes du coût du rang 1 ne portent pas sur les mêmes essais. La correction de Holm est faite dans chaque jeu de données, pas entre jeux de données ; la part de l'écart enlevée, les comptes d'avertissements et les valeurs sur les 54 sujets ont été calculés après le calcul.
+**Ce qui n'est pas montré** : la part du nombre d'électrodes et la part de leur position (le montage témoin de 8.24 le fait) ; un changement du SPDNet en validation croisée ; la cause de la perte restante du SPDNet avec rotation ; que le motif se lise mieux que le filtre ; l'effet d'une autre référence, qui ne donne pas une sous-matrice. La liste des électrodes vient d'un seul article, avec une faute de frappe corrigée (C5 lu comme C6). La correction de Holm est faite dans chaque jeu de données, pas entre jeux de données ; la part de l'écart enlevée et les valeurs sur les 54 sujets ont été calculées après le calcul.
 
 ### 8.24 Montage témoin de 20 électrodes loin du cortex moteur (quatorzième lot)
 
-Question : en 8.23, le sous-ensemble de 20 électrodes change deux choses à la fois, le nombre d'électrodes (la dimension des covariances) et leur position au-dessus du cortex moteur. Ce lot refait les mêmes calculs avec un montage témoin : 20 autres électrodes des mêmes enregistrements, loin du cortex moteur. La dimension est la même qu'en 8.23 ; seule la position change. Pour chaque mesure, il compare les trois montages sur les mêmes sujets : toutes les électrodes, les 20 électrodes sensorimotrices de 8.23 et les 20 électrodes témoins.
+Question : en 8.23, le sous-ensemble change le nombre d'électrodes (la dimension) et leur position. Ce lot refait les calculs avec un montage témoin de 20 électrodes des mêmes enregistrements, loin du cortex moteur (frontales, pariétales et occipitales ; règle fixe sur les noms et les positions, sans données EEG ni résultat). Pour chaque mesure, il compare les trois montages sur les mêmes sujets (48 de Lee2019_MI, 52 de Cho2017). Détail : section 24 de `results/sweeps/README.md`, figures `figures/37-montage-temoin-precision.png`, `figures/38-montage-temoin-procrustes.png`, `figures/39-montage-temoin-cout-rang-un.png` et `figures/40-montage-temoin-ecarts.png`.
 
-Électrodes : Fp1, Fp2, AF7, AF3, AF4, AF8, F7, Fz, F8, P7, P1, Pz, P2, P8, PO3, POz, PO4, O1, Oz, O2 (8 paires gauche-droite, 4 électrodes sur la ligne médiane, aucune électrode des rangées FC, C et CP). Règle fixe, sur les noms et les positions du modèle de tête `colin27_1020` de MNE, sans donnée EEG ni résultat (`scripts/sweeps/control_montage.py`) :
-
-1. les candidates sont les 24 électrodes des rangées Fp, AF, F, P, PO et O présentes dans Lee2019_MI et Cho2017. Les rangées FT, T et TP (T7, T8, TP7, TP8 et les demi-positions de Lee2019_MI) touchent les rangées C et CP : elles ne sont pas candidates ;
-2. la distance d'une candidate est la distance à la plus proche des 20 électrodes sensorimotrices ;
-3. le montage garde les 20 candidates les plus loin.
-
-La règle enlève F3, P3, P4 et F4 (34,7 à 35,6 mm), deux paires gauche-droite : le montage reste symétrique. Les électrodes gardées les plus proches sont P2, P1 et Pz (36,8 à 37,7 mm), puis P7, F7, F8, P8 (43,5 à 44,4 mm) et Fz (48,7 mm) ; les 12 autres sont à 65 mm ou plus. T7, T8, TP7 et TP8 sont à environ 38,5 mm des électrodes sensorimotrices, comme P1, Pz et P2 : c'est la règle des rangées qui les exclut, pas la distance. La liste et la règle ont été enregistrées avant la préparation des covariances. Avant cet enregistrement, un seul fait des données était connu : l'électrode AF7 plate dans un essai du sujet 48 de Lee2019_MI (déjà donné en 8.21 et 8.23) ; il n'a pas changé la règle. Détail : section 24 de `results/sweeps/README.md`, figures `figures/37-montage-temoin-precision.png`, `figures/38-montage-temoin-procrustes.png`, `figures/39-montage-temoin-cout-rang-un.png` et `figures/40-montage-temoin-ecarts.png`.
-
-Covariances : comme en 8.23, les sous-matrices des covariances de toutes les électrodes. Les sujets 27, 30, 50 et 51 de Lee2019_MI n'ont pas de fichier de covariances avec toutes les électrodes : leurs covariances sont calculées depuis les signaux, avec les 20 électrodes.
-
-**Sujets exclus** : la règle de 8.21 (au moins un essai avec une électrode plate), appliquée aux 20 électrodes témoins, exclut le seul sujet 48 de Lee2019_MI (AF7 plate dans 1 essai sur 400), déjà exclu en 8.21. Aucun sujet de Cho2017 n'est exclu. Plus petite valeur propre d'une covariance : 0,055 µV² sur Lee2019_MI, 18,7 µV² sur Cho2017. Les 48 sujets de 8.21 passent tous la règle : les comparaisons appariées utilisent les mêmes sujets qu'en 8.23 (48 sujets de Lee2019_MI, 52 de Cho2017).
-
-Méthode : le code de 8.21 à 8.23, sans changement, avec les mêmes plis, tirages, graines et essais. L'alignement entre sujets est calculé sur les 48 sujets de 8.21 seulement. Les cartes d'électrodes sont calculées mais pas résumées : le montage témoin n'a pas d'électrode motrice. 4920 tâches en 48 min sur le cluster. Pour chaque mesure principale de 8.23, trois écarts appariés : S, sensorimoteur − toutes ; C, témoin − toutes ; B, témoin − sensorimoteur. Intervalle à 95 % (loi de Student), test t apparié, correction de Holm dans chaque jeu de données et chaque famille. Un écart est « montré » si sa valeur p corrigée est sous 0,05 ; sinon il est « non démontré », ce qui ne montre pas que les deux valeurs sont égales.
-
-**Lectures fixées avant les résultats** (commit `8d8e7df`, enregistré avant le calcul des tâches, après la préparation des covariances ; le texte n'a pas changé depuis). Le signe d'un écart ne compte que s'il est montré :
-
-- **pas d'effet à séparer** : S non démontré ;
-- **dimension** : C montré avec le signe de S, et B pas montré avec le signe opposé. Le montage témoin bouge comme le montage sensorimoteur : l'effet suit le nombre d'électrodes ;
-- **position** : C non démontré ou montré avec le signe opposé, et B montré avec le signe opposé à S. Le montage témoin ne bouge pas comme le montage sensorimoteur : l'effet suit la position ;
-- **intermédiaire** : C montré avec le signe de S et B montré avec le signe opposé. Les deux contribuent ; le rapport C / S est donné sans intervalle ;
-- **non démontré** : les autres cas.
-
-Contrôle : sur les mêmes sujets, l'écart S redonne les valeurs de 8.23 (MDM : +7,7 points sur Lee2019_MI, +3,8 sur Cho2017 ; SPDNet avec rotation : +3,4 et +2,9 points).
+Trois écarts appariés : S, sensorimoteur − toutes ; C, témoin − toutes ; B, témoin − sensorimoteur. Intervalle à 95 %, test t apparié, correction de Holm par jeu de données et par famille ; « montré » veut dire valeur p corrigée sous 0,05. **Lectures fixées avant les résultats** (commit `8d8e7df`) : *pas d'effet à séparer* (S non démontré) ; *dimension* (C montré avec le signe de S, B pas montré avec le signe opposé) ; *position* (C non démontré ou de signe opposé, B montré de signe opposé à S) ; *intermédiaire* (C montré avec le signe de S et B montré avec le signe opposé) ; *non démontré* (les autres cas).
 
 **Question 1, précision** (validation croisée à 3 plis, moyenne des sujets ; SPDNet : moyenne des 5 graines) :
 
@@ -855,9 +730,8 @@ Contrôle : sur les mêmes sujets, l'écart S redonne les valeurs de 8.23 (MDM :
 | Cho2017 (52 sujets), MDM | 57,1 % | 60,9 % | 56,4 % | −0,7 [−2,6 ; +1,1], p = 1,0 | −4,5 [−7,8 ; −1,3], p = 0,044 | position |
 | Cho2017 (52 sujets), SPDNet | 66,6 % | 65,6 % | 63,4 % | −3,2 [−4,9 ; −1,6], p = 0,002 | −2,2 [−5,4 ; +1,0], p = 0,68 | pas d'effet à séparer |
 
-- **MDM : le gain du montage sensorimoteur suit la position des électrodes, sur les deux jeux de données.** Avec 20 électrodes témoins, le MDM n'est pas plus précis qu'avec toutes les électrodes (l'intervalle exclut un gain de plus de 1,6 point sur Lee2019_MI et de 1,1 point sur Cho2017), et il est moins précis qu'avec les 20 électrodes sensorimotrices (montré ; sur Cho2017, p Holm 0,044, près du seuil). La faiblesse du MDM avec 62 et 64 électrodes ne vient donc pas du nombre d'électrodes seul : 20 électrodes loin du cortex moteur n'aident pas le MDM. Les tirages 80/20 donnent le même sens (témoin − sensorimotrices : −7,7 points sur Lee2019_MI, p Holm 2·10⁻⁴ ; −3,2 points sur Cho2017, non démontré) : sur Cho2017, la lecture « position » repose sur un seul protocole, près du seuil.
-- **SPDNet : le montage témoin fait baisser la précision** (−5,5 et −3,2 points contre toutes les électrodes, montré ; −5,7 points contre le montage sensorimoteur sur Lee2019_MI, montré). Comme 8.23 n'a pas montré d'effet du montage sensorimoteur sur le SPDNet, la règle ne donne pas de lecture. Lecture faite après le calcul, hors de la règle : sur Lee2019_MI seulement, le SPDNet perd de la précision quand on enlève les électrodes sensorimotrices (contre le montage sensorimoteur, montré), alors qu'une perte quand on enlève les autres n'est pas démontrée (8.23). Sur Cho2017, l'écart avec le montage sensorimoteur n'est pas démontré (−2,2 points, p Holm 0,68).
-- Écart SPDNet − MDM avec le montage témoin (calculé après le calcul, sans test) : 12,7 points sur Lee2019_MI et 7,0 sur Cho2017 (18,3 et 9,5 avec toutes les électrodes, 10,8 et 4,7 avec le montage sensorimoteur). Avec le montage témoin, 38 sujets sur 53 de Lee2019_MI et 38 sur 52 de Cho2017 ont un MDM sous 60 %.
+- **MDM : le gain du montage sensorimoteur suit la position des électrodes, sur les deux jeux de données.** Avec 20 électrodes témoins, le MDM n'est pas plus précis qu'avec toutes les électrodes, et il est moins précis qu'avec les 20 sensorimotrices (montré ; sur Cho2017, p Holm 0,044, près du seuil, et les tirages 80/20 ne le démontrent pas).
+- **SPDNet : le montage témoin fait baisser la précision** (montré). La règle ne donne pas de lecture, car 8.23 n'a pas montré d'effet du montage sensorimoteur.
 
 **Question 2, rotation de Procrustes** (Lee2019_MI, 48 sujets de 8.21, précision équilibrée de la session 2, SPDNet ou MDM avec rotation moins recentré ; les modèles entre sujets apprennent sur les mêmes 47 autres sujets avec les trois montages) :
 
@@ -868,11 +742,9 @@ Contrôle : sur les mêmes sujets, l'écart S redonne les valeurs de 8.23 (MDM :
 | MDM, hors ligne | +0,7 | −0,7 | +2,7 [−0,2 ; +5,7], p = 0,14 | +2,0 [−0,8 ; +4,8], p = 0,71 | +3,4 [+0,2 ; +6,7], p = 0,30 | |
 | MDM, incrémental | +0,6 | −0,9 | +2,4 [−0,6 ; +5,4], p = 0,14 | +1,8 [−1,0 ; +4,6], p = 0,71 | +3,3 [+0,2 ; +6,4], p = 0,30 | |
 
-- **D'après la règle, la lecture est « dimension » ; ce n'est pas un résultat établi.** La perte du SPDNet avec rotation est plus petite avec le montage témoin qu'avec toutes les électrodes (montré). Aucun écart avec le montage sensorimoteur n'est démontré, mais c'est une absence de preuve, pas une égalité : l'estimation ponctuelle est encore 3,5 points plus petite, l'intervalle sans correction va de +0,4 à +6,6 points (p Holm 0,14), et le montage témoin bouge environ deux fois plus que le montage sensorimoteur (C / S = 2,05 hors ligne, 2,11 incrémental).
-- **Cette lecture a une limite forte.** Avec le montage témoin, le SPDNet recentré perd 11,4 points (de 77,1 % à 65,7 %, hors ligne) et le SPDNet avec rotation 4,5 points (de 65,9 % à 61,4 %) ; ces valeurs sont calculées après le calcul, sans test. L'écart diminue parce que le modèle recentré perd plus que le modèle avec rotation. La perte due à la rotation est bornée par la distance au hasard (50 % de précision équilibrée) : près d'une précision plus basse, elle peut être plus petite sans que la rotation soit meilleure (effet de plancher). Vérification faite après le calcul, sans test : le modèle avec rotation garde 58,6 % (toutes les électrodes), 69,5 % (sensorimotrices) et 72,5 % (témoins) de l'avance du modèle recentré sur le hasard. Rapportés à cette avance, les deux montages de 20 électrodes se ressemblent, ce qui va dans le sens de la lecture « dimension », mais seulement par une normalisation choisie après les résultats.
-- Le SPDNet avec rotation reste sous le SPDNet recentré avec le montage témoin (−4,3 et −4,6 points, montré) : aucun montage de ce lot ne supprime la perte. « Convergence not reached » apparaît dans les 144 tâches `rotated`, comme avec les deux autres montages.
-- Pour le MDM, aucun effet de la rotation et aucun changement entre les montages ne sont démontrés.
-- Avec le montage témoin, l'alignement incrémental perd moins de 1 point par rapport à l'alignement hors ligne pour les 6 modèles (non-infériorité montrée au seuil de 0,025 de 8.21, p Holm 0,017 au plus).
+- **D'après la règle, la lecture est « dimension » ; ce n'est pas un résultat établi.** Aucun écart avec le montage sensorimoteur n'est démontré, mais c'est une absence de preuve, pas une égalité : l'estimation ponctuelle est encore 3,5 points plus petite et le montage témoin bouge environ deux fois plus que le montage sensorimoteur.
+- **Cette lecture a une limite forte.** Avec le montage témoin, le SPDNet recentré perd 11,4 points (de 77,1 % à 65,7 %, hors ligne) et le SPDNet avec rotation 4,5 points (de 65,9 % à 61,4 %), valeurs calculées après le calcul, sans test : près d'une précision plus basse, la perte peut être plus petite sans que la rotation soit meilleure (effet de plancher).
+- Le SPDNet avec rotation reste sous le SPDNet recentré avec le montage témoin (−4,3 et −4,6 points, montré). Pour le MDM, aucun effet de la rotation et aucun changement entre les montages ne sont démontrés.
 
 **Question 3, coût du rang 1** (rapport « distance de bascule de l'axe du gradient / distance du gradient complet », médiane de chaque sujet, puis moyenne des sujets) :
 
@@ -883,13 +755,13 @@ Contrôle : sur les mêmes sujets, l'écart S redonne les valeurs de 8.23 (MDM :
 | Cho2017 (52 sujets), MDM | 2,94 | 1,82 | 1,86 | −1,08 [−1,23 ; −0,94], p = 10⁻¹⁹ | +0,04 [−0,05 ; +0,13], p = 1,0 | dimension |
 | Cho2017 (52 sujets), SPDNet | 2,11 | 2,02 | 2,04 | −0,06 [−0,11 ; −0,02], p = 0,045 | +0,02 [−0,04 ; +0,08], p = 1,0 | dimension |
 
-- **Pour le MDM, la plus grande partie de la baisse du coût suit le nombre d'électrodes (Cho2017) ; sur Lee2019_MI, la lecture est intermédiaire et la moins sûre (voir le point suivant).** Le montage témoin fait baisser le rapport de 80 % (Lee2019_MI) et de 97 % (Cho2017) de la baisse du montage sensorimoteur (C / S, sans intervalle). Sur Lee2019_MI, le montage sensorimoteur coûte encore un peu moins que le montage témoin (+0,15, montré) : la lecture est « intermédiaire ». Sur Cho2017, aucun écart entre les deux montages de 20 électrodes n'est démontré : la lecture est « dimension ».
-- **Pour le SPDNet, les effets sont petits.** Sur Cho2017, le montage témoin fait baisser le rapport de 0,06 (p Holm 0,045, près du seuil), comme le montage sensorimoteur (−0,08) ; sur Lee2019_MI, aucun écart du montage témoin n'est démontré.
-- **Les médianes des trois montages ne portent pas sur les mêmes essais.** Les essais bien classés, le budget et les réseaux changent avec les électrodes. Sur les 48 mêmes sujets de Lee2019_MI, le MDM classe bien 22 805 essais de test avec le montage témoin, 23 322 avec toutes les électrodes et 25 745 avec le montage sensorimoteur (2 % et 11 % de moins). C compare donc deux MDM de même précision (57,5 % et 57,4 %) sur des nombres d'essais proches, alors que B compare un MDM à 57 % et un MDM à 65 % : la lecture « intermédiaire » du MDM sur Lee2019_MI (B = +0,15, p Holm 0,023) est la plus exposée à ce changement d'essais. La part des essais du MDM que l'axe du gradient fait basculer ne change pas de façon démontrée (moyennes par sujet, 48 sujets de Lee2019_MI et 52 de Cho2017 ; Lee2019_MI : 91,0 % avec le montage témoin, 89,8 % avec toutes les électrodes, 94,0 % avec le montage sensorimoteur ; Cho2017 : 97,8 %, 98,9 % et 98,5 %). Pour le SPDNet, l'axe du gradient fait basculer 100 % des essais.
+- **Pour le MDM, la plus grande partie de la baisse du coût suit le nombre d'électrodes (Cho2017) ; sur Lee2019_MI, la lecture est intermédiaire et la moins sûre.** Le montage témoin fait baisser le rapport de 80 % (Lee2019_MI) et de 97 % (Cho2017) de la baisse du montage sensorimoteur (sans intervalle).
+- **Pour le SPDNet, les effets sont petits** (sur Cho2017, p Holm 0,045, près du seuil ; sur Lee2019_MI, non démontré).
+- **Les médianes des trois montages ne portent pas sur les mêmes essais** (essais bien classés, budget et réseaux changent). Sur Lee2019_MI, la lecture « intermédiaire » du MDM est la plus exposée à ce changement.
 
 **Ce qui est montré** : à dimension égale (20 électrodes), le montage témoin ne rend pas le MDM plus précis qu'avec toutes les électrodes, alors que le montage sensorimoteur le fait (écart témoin − sensorimotrices : −7,7 points sur Lee2019_MI, −4,5 sur Cho2017). Le gain du MDM en 8.23 suit donc la position des électrodes, pas leur nombre seul. Le montage témoin fait baisser la précision du SPDNet (−5,5 et −3,2 points). Le coût du rang 1 du MDM baisse presque autant avec le montage témoin qu'avec le montage sensorimoteur : cette baisse suit surtout le nombre d'électrodes (80 % et 97 % de la baisse, sans intervalle). Avec le montage témoin, le SPDNet avec rotation perd moins contre le SPDNet recentré qu'avec toutes les électrodes (−4,3 points contre −11,2, hors ligne), mais le SPDNet recentré est aussi beaucoup moins précis.
 
-**Ce qui n'est pas montré** : que la plus petite perte du SPDNet avec rotation vienne d'une meilleure rotation plutôt que d'un effet de plancher ; un effet de la position pour le SPDNet en validation croisée, car 8.23 n'y montre pas d'effet du montage sensorimoteur ; quelle propriété des électrodes sensorimotrices aide le MDM. Le montage témoin est un seul montage, choisi par une seule règle ; un autre montage loin du cortex moteur (par exemple avec les électrodes temporales) peut donner d'autres résultats. Les électrodes frontales (Fp, AF) enregistrent les mouvements des yeux et les électrodes occipitales (O, PO) le rythme alpha visuel : un écart entre les deux montages de 20 électrodes peut venir de ces signaux. Les électrodes pariétales (P1, Pz, P2, P7, P8) sont proches des électrodes sensorimotrices, et les signaux n'ont pas de nouvelle référence : le montage témoin enregistre encore une part de l'activité sensorimotrice, et un petit effet de la position peut rester caché. Les médianes du coût du rang 1 ne portent pas sur les mêmes essais dans les trois montages. La correction de Holm est faite dans chaque jeu de données et chaque famille, pas entre jeux de données ; les écarts SPDNet − MDM, les précisions de chaque modèle de l'alignement et les rapports C / S ont été calculés après le calcul.
+**Ce qui n'est pas montré** : que la plus petite perte du SPDNet avec rotation vienne d'une meilleure rotation plutôt que d'un effet de plancher ; un effet de la position pour le SPDNet en validation croisée ; quelle propriété des électrodes sensorimotrices aide le MDM. Le montage témoin est un seul montage, choisi par une seule règle. Ses électrodes frontales enregistrent les mouvements des yeux, ses occipitales le rythme alpha visuel, et ses pariétales (P1, Pz, P2, P7, P8) sont proches des électrodes sensorimotrices : un petit effet de la position peut rester caché. La correction de Holm est faite par jeu de données et par famille, pas entre jeux de données ; les précisions de chaque modèle de l'alignement et les rapports C / S ont été calculés après le calcul.
 
 ## 9. Ce qui est montré et ce qui ne l'est pas
 

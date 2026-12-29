@@ -4,9 +4,9 @@ The notebooks report subject 1 and one split. These tables repeat their protocol
 
 ## How the tables were produced
 
-Cluster: CRIANN "Arctic", partition `ar_fin` (CPU nodes with 192 cores), account `m25206`. The QOS of this partition allows one running job per user, so each sweep is one job that starts one job step per task (`srun --exact`), 32 tasks at a time with 2 cores each (27 tasks for the leave-one-subject-out job). Every SPDNet trains on the CPU, with PyTorch 2.14.1+cpu, `OMP_NUM_THREADS=2` and `torch.set_num_threads(2)`.
+Cluster: CRIANN "Arctic", partition `ar_fin` (CPU nodes with 192 cores), account `m25206`. The QOS of this partition allows one running job per user, of at most 2 nodes and 384 cores. So each batch is one job that starts one job step per task (`srun --exact`). Every SPDNet trains on the CPU, with PyTorch 2.14.1+cpu, `OMP_NUM_THREADS=2` and `torch.set_num_threads(2)`. Run `uv sync --extra cpu` first, and run every command from the repository root on the cluster.
 
-Commands, from the repository root on the cluster (`uv sync --extra cpu` first):
+Batch 1 prepares the covariances and runs one job per sweep with `sweep.sbatch`, with 32 tasks of 2 cores at a time (27 tasks for the leave-one-subject-out job):
 
 ```bash
 source scripts/sweeps/slurm/environment.sh
@@ -20,131 +20,51 @@ sbatch --job-name=spdnet-directions --time=01:00:00 scripts/sweeps/slurm/sweep.s
 sbatch --job-name=leave-one-subject-out --ntasks=27 --time=01:00:00 scripts/sweeps/slurm/sweep.sbatch leave-one-subject-out
 ```
 
-`sweep.sbatch` runs only the tasks without a result file, so the same command computes the failed tasks again. The raw results (one CSV file per task) were then merged with:
+The later batches use `sweep_jobs.sbatch`, which runs the pending tasks of several jobs in one allocation: 192 tasks of 2 cores on 2 nodes, or one node with 27 tasks of 2 cores (`--nodes=1 --ntasks=27`, batches 7, 9 and 10). Most batches chain a resume job, which computes the tasks without a result file:
+
+```bash
+sbatch --job-name=sweeps-batch-<n> --time=<limit> scripts/sweeps/slurm/sweep_jobs.sbatch <jobs of the batch>
+sbatch --dependency=afterany:<first job> --job-name=sweeps-batch-<n>-resume --time=<limit> \
+    scripts/sweeps/slurm/sweep_jobs.sbatch <jobs of the batch>
+```
+
+The time limits of the batches were between 00:40:00 and 03:00:00. `sweep.sbatch` also computes only the tasks without a result file, so the same command computes the failed tasks again.
+
+From batch 7, a batch can run in its own directory, with its own `sweep-results` and `sweep-logs`, so that two batches can run at the same time. The code is a copy of the repository (`git archive`). The directory uses the Python environment and the covariance files of the shared directory, through symbolic links or these variables:
+
+```bash
+export SWEEP_PYTHON=<shared directory>/.venv/bin/python
+export SWEEP_COVARIANCES=<shared directory>/sweep-data/covariances.npz
+```
+
+The raw results (one CSV file per task) are merged with the command below. For a batch after the first, `sweep-results` is a directory of symbolic links to the result directories of all the earlier jobs and of the new jobs.
 
 ```bash
 python -m scripts.sweeps.merge_results --results-directory sweep-results --output-directory results/sweeps
 ```
 
-Run on 2 December 2026, Slurm jobs 3417281 (covariances), 3417282 (sanity check), 3417286 to 3417289 (the four sweeps). All 387 tasks completed without errors in about 12 minutes of wall-clock time.
+| Batch | Sections | Jobs | Commit of the run | Date (2026) | Slurm job | Tasks | Wall-clock time | Remark |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 1-4 | `mdm-directions`, `spdnet-cross-validation`, `spdnet-directions`, `leave-one-subject-out` | not recorded | 2 December | 3417281 (covariances), 3417282 (sanity check), 3417286 to 3417289 (sweeps) | 387 | about 12 min | |
+| 2 | 5-8 | `spdnet-axis-optimisation`, `leave-one-subject-out-recentred`, `mdm-minimum-margin`, `spdnet-rank-two` | `a3b8d55` | 3 December | 3417950, resume 3417951 | 747 | 6 min 22 s | |
+| 3 | 9-13 | `procrustes-alignment`, `unbalanced-recentring`, `cross-subject-axes-spdnet`, `cross-subject-axes-mdm`, `mdm-minimum-margin-budget`; then the control `within-subject-recentred` (section 10) | `2b9fce6`; job 13 again `e347295`; control `eb26163` | 3 December | 3418074, resume 3418075; job 13 again 3418114; control 3418157 | 1170; 27; 27 | 8 min 20 s; 2 min 41 s; 36 s | Job 13 computed again, see below. |
+| 4 | 14-16 | `spdnet-margin-limit`, `procrustes-alignment-riemann`, `mdm-margin-limit` | `8893769` (merge `da486af`) | 3 December | 3418206, resume 3418207 | 252 | 6 min 12 s | |
+| 5 | 17 | `spdnet-minimal-rank`, `mdm-minimal-rank` | `b20806d` | 7 December | 3448539, resume 3448540 | 450 | 9 min 2 s (2.5 to 4 min per task) | Smoke job 3448532, see below. |
+| 6 | 18 | `spdnet-electrode-maps`, `mdm-electrode-maps` | `3ad93cf` | 13 December | 3479055, resume 3479056 | 225 | 53 s | A first run was superseded, see below. |
+| 7 | 19 | `causal-alignment` | `d50ec01` | 13 December | 3479053 | 27 | 6 min 35 s | One node. |
+| 8 | 20 | `spdnet-rank-two-optimisation`, `mdm-rank-two-optimisation` | `8c66768` | 14 December | 3501699, resume 3501700 | 225 | 4 min (median 35 s per MDM task, 2.5 min per SPDNet task) | Commit after the rebase and smoke job 3500632, see below. |
+| 9 | 19 (sliding window) | `causal-alignment-window` | `5424802` | 14 December | 3499979 | 27 | 7 min 12 s | One node. Repeats every row of batch 7. |
+| 10 | 19 (late fixed block) | `causal-alignment-late-block` | `6db3035` | 14 December | 3509341 | 27 | 7 min 26 s | One node. Repeats every row of batches 7 and 9. |
+| 11 | 21 | `lee2019-mi-causal-alignment`, `lee2019-mi-spdnet-cross-validation` | `86f21a3` (preparation `24ddc39`) | 14 December | preparation 3509497 and 3509505, diagnosis 3509584, merge of the subject files 3509615, sweep 3509616, resume 3509618 | 1440 | 1 h 21 min (median 17 min per causal alignment task, at most 45 min; 20 s per cross-validation task) | Each `rotated` task logs "Convergence not reached" once (144 tasks), as in batch 7. |
+| 12 | 22 | `lee2019-mi-spdnet-electrode-maps`, `lee2019-mi-mdm-electrode-maps`, `cho2017-spdnet-electrode-maps`, `cho2017-mdm-electrode-maps` | `f3ceade` (Lee2019_MI and preparation of Cho2017), `2941e16` (Cho2017) | 14 December | 3510783 (Lee2019_MI), preparation 3510785, 3510931 (Cho2017), resume 3510932 | 1200 + 1300 = 2500 | 22 min 12 s; 11 min 44 s (preparation 3 min 10 s) | Median 310 s and 142 s per SPDNet task, 31 s and 14 s per MDM task. |
+| 13 | 23 | the 9 jobs of section 23 | `0b4eca1` (preparation `4281c78`) | 15 December | preparation 3521252, sweep 3521267, resume 3521268 | 6550 | 1 h 34 min 20 s (preparation 2 min 46 s) | No task log has an error. |
+| 14 | 24 | the 7 jobs of section 24 | `86f361e` (preparation `c8ab740`) | 15 December | preparation 3521976, sweep 3522015, resume 3522016 | 4920 | 48 min 22 s (preparation 2 min 22 s) | No task log has an error. |
 
-Batch 2 (sections 5 to 8) uses `sweep_jobs.sbatch`, which runs the pending tasks of several jobs in one allocation. The QOS of `ar_fin` allows one running job of at most 2 nodes and 384 cores, so the allocation has 192 tasks of 2 cores on 2 nodes:
+All the tasks of each batch completed without errors, and each resume job found no pending task. Batch 15 has no row (section 25 gives its commands).
 
-```bash
-sbatch --job-name=sweeps-batch-2 --time=02:00:00 scripts/sweeps/slurm/sweep_jobs.sbatch \
-    spdnet-axis-optimisation leave-one-subject-out-recentred mdm-minimum-margin spdnet-rank-two
-sbatch --dependency=afterany:<first job> --job-name=sweeps-batch-2-resume --time=01:30:00 \
-    scripts/sweeps/slurm/sweep_jobs.sbatch \
-    spdnet-axis-optimisation leave-one-subject-out-recentred mdm-minimum-margin spdnet-rank-two
-```
+### Special preparations
 
-Run on 3 December 2026 with commit `a3b8d55`, Slurm job 3417950. All 747 tasks completed without errors in 6 minutes 22 seconds of wall-clock time. The chained job 3417951 found no pending task.
-
-Batch 3 (sections 9 to 13) uses the same script and allocation (192 tasks of 2 cores on 2 nodes):
-
-```bash
-sbatch --job-name=sweeps-batch-3 --time=02:00:00 scripts/sweeps/slurm/sweep_jobs.sbatch \
-    procrustes-alignment unbalanced-recentring cross-subject-axes-spdnet cross-subject-axes-mdm \
-    mdm-minimum-margin-budget
-sbatch --dependency=afterany:<first job> --job-name=sweeps-batch-3-resume --time=01:30:00 \
-    scripts/sweeps/slurm/sweep_jobs.sbatch \
-    procrustes-alignment unbalanced-recentring cross-subject-axes-spdnet cross-subject-axes-mdm \
-    mdm-minimum-margin-budget
-```
-
-Run on 3 December 2026 with commit `2b9fce6`, Slurm job 3418074. All 1170 tasks completed without errors in 8 minutes 20 seconds of wall-clock time. The chained job 3418075 found no pending task. Job 13 (`cross-subject-axes-spdnet`) was then computed again with commit `e347295`, which also writes the patterns of the positive and negative axes (Slurm job 3418114, one node, 27 tasks, 2 minutes 41 seconds). The first results of job 13 are kept on the cluster in `sweep-results-superseded-cross-subject-axes-spdnet-2b9fce6`. The merged tables use the second run only.
-
-Control job of the review of batch 3 (section 10), one more job in the same allocation:
-
-```bash
-sbatch --job-name=sweeps-batch-3-control --time=03:00:00 scripts/sweeps/slurm/sweep_jobs.sbatch \
-    within-subject-recentred
-```
-
-Run on 3 December 2026 with commit `eb26163`, Slurm job 3418157. All 27 tasks completed without errors in 36 seconds of wall-clock time. The merge of all jobs gives the same files as before for every earlier table, except `unbalanced_recentring_summary.csv` (the standard deviation of the MDM, section 9), `manifest.json` (the new job) and `mdm_minimum_margin_summary.csv` (kept with its committed digits, see above).
-
-Batch 4 (sections 14 to 16) uses the same script and allocation:
-
-```bash
-sbatch --job-name=sweeps-batch-4 --time=03:00:00 scripts/sweeps/slurm/sweep_jobs.sbatch \
-    spdnet-margin-limit procrustes-alignment-riemann mdm-margin-limit
-sbatch --dependency=afterany:<first job> --job-name=sweeps-batch-4-resume --time=02:00:00 \
-    scripts/sweeps/slurm/sweep_jobs.sbatch spdnet-margin-limit procrustes-alignment-riemann mdm-margin-limit
-```
-
-Run on 3 December 2026 with commit `8893769`, Slurm job 3418206. All 252 tasks completed without errors in 6 minutes 12 seconds of wall-clock time. The chained job 3418207 found no pending task. The merge (commit `da486af`) gives the same files as before for every earlier table, except `manifest.json` (the new jobs) and `mdm_minimum_margin_summary.csv` (kept with its committed digits, see above).
-
-Batch 5 (section 17) uses the same script and allocation:
-
-```bash
-sbatch --job-name=sweeps-batch-5 --time=02:00:00 scripts/sweeps/slurm/sweep_jobs.sbatch \
-    spdnet-minimal-rank mdm-minimal-rank
-sbatch --dependency=afterany:<first job> --job-name=sweeps-batch-5-resume --time=01:30:00 \
-    scripts/sweeps/slurm/sweep_jobs.sbatch spdnet-minimal-rank mdm-minimal-rank
-```
-
-Run on 7 December 2026 with commit `b20806d`, Slurm job 3448539. All 450 tasks completed without errors in 9 minutes 2 seconds of wall-clock time (2.5 to 4 minutes per task). The chained job 3448540 found no pending task. Before this run, Slurm job 3448532 computed 4 tasks with the same commit (MDM subjects 1 and 9, SPDNet subject 1 with kappa 0 and 0.1) in a separate directory, `sweep-results-smoke-batch-5`, to measure the time and check the step size. The merge does not use these 4 files. The merge of all jobs gives the same files as before for every earlier table, except `manifest.json` (the new jobs) and `mdm_minimum_margin_summary.csv` (kept with its committed digits, see above).
-
-Batch 6 (section 18) uses the same script and allocation:
-
-```bash
-sbatch --job-name=sweeps-batch-6 --time=00:45:00 scripts/sweeps/slurm/sweep_jobs.sbatch \
-    spdnet-electrode-maps mdm-electrode-maps
-sbatch --dependency=afterany:<first job> --job-name=sweeps-batch-6-resume --time=00:45:00 \
-    scripts/sweeps/slurm/sweep_jobs.sbatch spdnet-electrode-maps mdm-electrode-maps
-```
-
-Run on 13 December 2026 with commit `3ad93cf`, Slurm job 3479055. All 225 tasks completed without errors in 53 seconds of wall-clock time. The chained job 3479056 found no pending task. A first run with commit `0a126d0` (Slurm jobs 3479048 and 3479049) did not write the whitened axes. Its results are kept on the cluster in `sweep-results-superseded-electrode-maps-0a126d0`, and the merge does not use them. The two runs give the same summary, electrode and pattern tables. The merge of all jobs gives the same files as before for every earlier table, except `manifest.json` (the new jobs) and `mdm_minimum_margin_summary.csv` (kept with its committed digits, see above). The scalp maps (`figures/19-*.png` to `figures/24-*.png`) are made on a local machine from the merged tables:
-
-```bash
-python -m scripts.sweeps.electrode_map_figures --results-directory results/sweeps --output-directory figures
-```
-
-Batch 7 (section 19) runs one job on one node (27 tasks of 2 cores). Another batch used the shared directory at the same time, so the code of batch 7 was copied (`git archive`) to a separate directory with its own `sweep-results` and `sweep-logs`. It uses the Python environment and the covariance file of the shared directory:
-
-```bash
-export SWEEP_PYTHON=<shared directory>/.venv/bin/python
-export SWEEP_COVARIANCES=<shared directory>/sweep-data/covariances.npz
-sbatch --job-name=causal-alignment-batch-7 --nodes=1 --ntasks=27 --time=01:00:00 \
-    scripts/sweeps/slurm/sweep_jobs.sbatch causal-alignment
-```
-
-Run on 13 December 2026 with commit `d50ec01`, Slurm job 3479053. All 27 tasks completed without errors in 6 minutes 35 seconds of wall-clock time. The merge read a directory of symbolic links to the result directories of all earlier jobs and to the new job. It gives the same files as before for every earlier table, except `manifest.json` (the new job) and `mdm_minimum_margin_summary.csv` (kept with its committed digits, see above). The figure is made locally from the summary: `python -m scripts.sweeps.causal_alignment_figure` writes `figures/25-alignement-causal-entre-sujets.png`.
-
-Batch 9 (section 19, sliding window) runs one job on one node (27 tasks of 2 cores). The code was copied (`git archive`) to its own directory with its own `sweep-results` and `sweep-logs`, and it uses the Python environment and the covariance file of the shared directory through two symbolic links:
-
-```bash
-export SWEEP_PYTHON=<shared directory>/.venv/bin/python
-export SWEEP_COVARIANCES=<shared directory>/sweep-data/covariances.npz
-sbatch --job-name=causal-alignment-window-batch-9 --nodes=1 --ntasks=27 --time=01:00:00 \
-    scripts/sweeps/slurm/sweep_jobs.sbatch causal-alignment-window
-```
-
-Run on 14 December 2026 with commit `5424802`, Slurm job 3499979. All 27 tasks completed without errors in 7 minutes 12 seconds of wall-clock time. The job `causal-alignment-window` runs the whole alignment list of batch 7 and then the three windows, so that it repeats every row of batch 7 (check in section 19, "Sliding window"). The merge was run for the two jobs `causal-alignment` and `causal-alignment-window` only, with the jobs `procrustes-alignment` and `within-subject-recentred` that the batch 7 merge reads. The files `causal_alignment_runs.csv`, `causal_alignment_summary.csv`, `causal_alignment_trial_bins.csv`, `causal_alignment_reproduction.csv` and `causal_alignment_trials.csv.gz` that it writes for batch 7 are byte-identical to the committed files. The merge of all jobs was not run again, so the entry of `causal-alignment-window` in `manifest.json` was added from this merge. The figure is made locally from the comparison table: `python -m scripts.sweeps.causal_alignment_window_figure` writes `figures/27-fenetre-glissante-alignement-causal.png`.
-
-Batch 10 (section 19, late fixed block) runs one job on one node (27 tasks of 2 cores), with the same method as batch 9: a separate directory, with its own `sweep-results` and `sweep-logs`, and two symbolic links to the Python environment and the covariance file of the shared directory.
-
-```bash
-export SWEEP_PYTHON=<shared directory>/.venv/bin/python
-export SWEEP_COVARIANCES=<shared directory>/sweep-data/covariances.npz
-sbatch --job-name=causal-alignment-late-block-batch-10 --nodes=1 --ntasks=27 --time=00:40:00 \
-    scripts/sweeps/slurm/sweep_jobs.sbatch causal-alignment-late-block
-```
-
-Run on 14 December 2026 with commit `6db3035`, Slurm job 3509341. All 27 tasks completed without errors in 7 minutes 26 seconds of wall-clock time. The job `causal-alignment-late-block` runs the alignment list of batch 7, the three windows of batch 9 and then the late block, so that it repeats every row of batches 7 and 9 (check in section 19, "Late fixed block"). The merge was run for the jobs `causal-alignment`, `causal-alignment-window` and `causal-alignment-late-block` only, on a directory of symbolic links to their result directories. The committed tables of batches 7 and 9 (`causal_alignment_*` and `causal_alignment_window_*`) computed again with the code of batch 10, with the jobs `procrustes-alignment` and `within-subject-recentred` that the batch 7 merge reads, are byte-identical. The merge of all jobs was not run again, so the entry of `causal-alignment-late-block` in `manifest.json` was added from this merge. The figure is made locally from the comparison and drift tables: `python -m scripts.sweeps.causal_alignment_late_block_figure` writes `figures/28-bloc-fixe-tardif-alignement-causal.png`.
-
-Batch 8 (section 20) uses a separate directory, as batch 7, with the Python environment and the covariance file of the shared directory (symbolic links). It uses the allocation of batches 2 to 6 (192 tasks of 2 cores on 2 nodes):
-
-```bash
-sbatch --job-name=sweeps-batch-8 --time=01:00:00 scripts/sweeps/slurm/sweep_jobs.sbatch \
-    spdnet-rank-two-optimisation mdm-rank-two-optimisation
-sbatch --dependency=afterany:<first job> --job-name=sweeps-batch-8-resume --time=01:00:00 \
-    scripts/sweeps/slurm/sweep_jobs.sbatch spdnet-rank-two-optimisation mdm-rank-two-optimisation
-```
-
-Run on 14 December 2026 with commit `8c66768`, Slurm job 3501699. After the rebase on batch 9, this commit is `c32e558` in the history of the branch, with the same job code (the rebase adds the batch 9 entries to `tasks.py` and `merge_results.py`). All 225 tasks completed without errors in 4 minutes of wall-clock time (35 seconds per MDM task and 2.5 minutes per SPDNet task in median). The chained job 3501700 found no pending task. Before this run, Slurm job 3500632 computed 4 tasks (MDM and SPDNet, subjects 1 and 9, split 0, network seed 42) in `sweep-results-smoke-batch-8`, with an earlier version of the code (commit `838abbb`, not in the history of the branch, without the absolute columns of the derivative checks). The merge does not use these 4 files. The merge read a directory of symbolic links to the result directories of the jobs of batches 1 to 7 and to the new jobs. It gives the same files as before for every earlier table, except `manifest.json` (the new jobs) and `mdm_minimum_margin_summary.csv` (kept with its committed digits, see above). Batch 9 ran at the same time and was not in this merge. After the rebase of batch 8 on batch 9, the merge of all jobs of batches 1 to 9 with the final code gives byte-identical files for every committed table and for `manifest.json`, except `mdm_minimum_margin_summary.csv` (see above). The figure is made locally from the trial tables: `python -m scripts.sweeps.rank_two_optimisation_figure` writes `figures/26-rang-deux-optimise.png`.
-
-Batch 11 (section 21) replicates jobs 2 and 19 on a second dataset, Lee2019_MI. It uses its own directory, as batch 7, with the Python environment of the shared directory (symbolic link). The sweep code has a dataset parameter (`scripts/sweeps/datasets.py`): a job of `tasks.py` can name its dataset, and a task of another dataset reuses the module of a BNCI2014_001 job with `--job`. Lee2019_MI takes about 66 GB (108 files of about 610 MB), more than the free space of the home quota (34 GB). The compute nodes of Arctic can reach its download server, so each job step downloads one subject, writes its covariances to `sweep-data/lee2019-mi-subjects/subject-XX.npz` and deletes the raw files of the subject. At most 10 subjects of raw files (about 12 GB) are on the disk at the same time:
+**Lee2019_MI (batch 11).** The sweep code has a dataset parameter (`scripts/sweeps/datasets.py`): a job of `tasks.py` can name its dataset, and a task of another dataset reuses the module of a BNCI2014_001 job with `--job`. The dataset takes about 66 GB (108 files of about 610 MB), more than the free space of the home quota (34 GB). The compute nodes can reach its download server. So each job step downloads one subject, writes its covariances to `sweep-data/lee2019-mi-subjects/subject-XX.npz` and deletes the raw files of the subject. At most 10 subjects of raw files (about 12 GB) are on the disk at the same time. The preparation stopped for subjects 27, 30, 50 and 51 (section 21). The preparation code of commit `24ddc39` was copied to the cluster before the commit. The later commits change only the log messages of the preparation. The merged file of the 48 subjects has 592 MB. The covariance file and the subject files are on the cluster in `<batch 11 directory>/sweep-data/`.
 
 ```bash
 sbatch --job-name=prepare-lee2019-mi --ntasks=10 --time=01:30:00 scripts/sweeps/slurm/prepare_subjects.sbatch \
@@ -156,22 +76,7 @@ sbatch --dependency=afterok:<merge job> --job-name=sweep-lee2019-mi --time=03:00
     scripts/sweeps/slurm/sweep_jobs.sbatch lee2019-mi-causal-alignment lee2019-mi-spdnet-cross-validation
 ```
 
-Run on 14 December 2026. Slurm job 3509497 computed subject 1 (test of the preparation) and job 3509505 the other 53 subjects in 14 minutes, both with the preparation code of commit `24ddc39` (copied to the cluster before the commit). The later commits change only the log messages of the preparation. The preparation stopped for subjects 27, 30, 50 and 51 (section 21). Job 3509584 diagnosed them, job 3509615 merged the 48 subject files (592 MB) and job 3509616 ran the 1440 tasks, both with commit `86f21a3`. All 1440 tasks completed without errors in 1 hour 21 minutes of wall-clock time (17 minutes per causal alignment task in median, 45 minutes at most; 20 seconds per cross-validation task). The chained job 3509618 found no pending task. Each task of the `rotated` model logs the pyRiemann warning "Convergence not reached" of the Grassmann optimisation of the rotation, once per task (144 tasks), as the tasks of batch 7 do. The covariance file and the subject files are on the cluster in `<batch 11 directory>/sweep-data/`.
-
-The branch was then rebased on batch 10. The commits `24ddc39` and `86f21a3` above are `49c7770` and `9b54fdf` in the history of the branch, with the batch 10 code added: the job `causal-alignment-late-block` in `tasks.py` and `merge_results.py`, and the start of a fixed block in `causal_alignment.py` (column `block_start`). The start is 0 for every alignment of the Lee2019_MI job, so the rebased code gives the same rows with one more column, `block_start` = 0. The task rows keep the commit of the run, `86f21a3`. Two merges read a directory of symbolic links to the result directories of all earlier jobs and to the new jobs:
-
-- Slurm job 3509619, with the code of the run (without batch 10): every table of batches 1 to 9 is byte-identical, except `mdm_minimum_margin_summary.csv` (kept with its committed digits, see above), and every earlier entry of `manifest.json` is identical;
-- Slurm job 3509749, with the rebased code and the non-inferiority test of section 21 (commit `cb5c743`), and with the batch 10 job: the same result for the 90 tables of batches 1 to 10 and for every earlier entry of `manifest.json`. The committed batch 11 tables and `manifest.json` come from this merge.
-
-A first merge with the generalised code and without the Lee2019_MI results (Slurm job 3509518) gave the same result for the 83 tables of batches 1 to 9. The trial count table is written from the covariance file, and the figure locally from the merged tables:
-
-```bash
-python -m scripts.sweeps.lee2019_mi_summary --covariances sweep-data/lee2019-mi-covariances.npz \
-    --output results/sweeps/lee2019_mi_trial_counts.csv
-python -m scripts.sweeps.lee2019_mi_figure          # figures/29-replication-lee2019-mi.png
-```
-
-Batch 12 (section 22) runs the modules of jobs 20 and 21 on Lee2019_MI and Cho2017. It uses its own directory, as batch 7, with the Python environment of the shared directory and the Lee2019_MI covariance file of batch 11 (symbolic links). The compute nodes of Arctic can reach the download server of Cho2017 (about 200 MB per subject), so its covariances are prepared as those of Lee2019_MI, one subject per job step, with the raw files deleted after each subject:
+**Cho2017 (batch 12).** The compute nodes can reach its download server (about 200 MB per subject), so its covariances are prepared as those of Lee2019_MI. A first preparation job (3510782) stopped at once, because the directory of `MNE_DATA` did not exist in the new directory. No subject is excluded (section 22).
 
 ```bash
 sbatch --job-name=prepare-cho2017 --ntasks=10 --time=01:30:00 scripts/sweeps/slurm/prepare_subjects.sbatch \
@@ -184,13 +89,9 @@ sbatch --job-name=sweep-cho2017-electrode-maps --time=03:00:00 scripts/sweeps/sl
     cho2017-spdnet-electrode-maps cho2017-mdm-electrode-maps
 ```
 
-Run on 14 December 2026. A first preparation job (3510782) stopped at once, because the directory of `MNE_DATA` did not exist in the new directory. Slurm job 3510783 ran the 1200 Lee2019_MI tasks with commit `f3ceade` in 22 minutes 12 seconds of wall-clock time (median 310 seconds per SPDNet task, 31 seconds per MDM task). Job 3510785 then prepared the 52 Cho2017 subjects in 3 minutes 10 seconds, with the same commit. Job 3510931 ran the 1300 Cho2017 tasks with commit `2941e16` in 11 minutes 44 seconds (median 142 seconds per SPDNet task, 14 seconds per MDM task). The two commits have the same code for the modules of jobs 20 and 21, the task grids and the preparation; `2941e16` adds the merge code and records the empty exclusion list of Cho2017. All 2500 tasks completed without errors. The chained job 3510932 found no pending task of the four jobs. Job 3510933 merged all jobs (a directory of symbolic links to the result directories of all earlier jobs and to the new jobs) with commit `2941e16`: the 98 tables of batches 1 to 11 that the merge writes are byte-identical to the committed tables, except `mdm_minimum_margin_summary.csv` (kept with its committed digits, see above), and every earlier entry of `manifest.json` is identical. The trial count table of Lee2019_MI is not written by the merge and does not change. The figures are made locally from the merged tables:
+The two commits of batch 12 have the same code for the modules of jobs 20 and 21, the task grids and the preparation. `2941e16` adds the merge code and records the empty exclusion list of Cho2017.
 
-```bash
-python -m scripts.sweeps.replication_figures          # figures/30-*.png to figures/32-*.png
-```
-
-Batch 13 (section 23) runs the modules of jobs 2, 19, 20 and 21 on the 20 sensorimotor electrodes of Lee2019_MI and Cho2017. It uses its own directory, as batch 7, with the Python environment of the shared directory. The covariances of the 20 electrodes are submatrices of the covariance files of batches 11 and 12, so no subject is downloaded again, except subject 1 of each dataset for the check of section 23. One job step (script in the batch directory, not in the repository) runs these commands:
+**Montages of 20 electrodes (batches 13 and 14).** The covariances of the 20 electrodes are submatrices of the covariance files of batches 11 and 12, so no subject is downloaded again, except subject 1 of each dataset for the check of section 23. Subjects 27, 30, 50 and 51 of Lee2019_MI come from the raw files of batch 11. A first preparation job of batch 13 (3521195) stopped during the download of Lee2019_MI subject 1 (`ChunkedEncodingError`, incomplete read), and the same job again completed. The commits after `4281c78` up to `0b4eca1` add the subject reports, a comment on the exclusions in `datasets.py` and section 23 of this file, and do not change the code. For batch 14, the commits after `c8ab740` up to `86f361e` record the exclusion, the merge code, the tests and section 24, and do not change the preparation code. One job step (script in the batch directory, not in the repository) runs these commands for batch 13:
 
 ```bash
 python -m scripts.sweeps.select_channels --dataset Lee2019_MI-sensorimotor20 \
@@ -217,7 +118,7 @@ python -m scripts.sweeps.select_channels --dataset Cho2017-sensorimotor20 \
     --subject-directory sweep-data/cho2017-sensorimotor20-subjects --report cho2017_sensorimotor20_subjects.csv
 ```
 
-Then the covariance files of the three datasets of the jobs, the reference file of Cho2017 with all the electrodes (for the new job `cho2017-spdnet-cross-validation`) and the jobs:
+Then the covariance files of the three datasets of the jobs, the reference file of Cho2017 with all the electrodes (for the job `cho2017-spdnet-cross-validation`) and the jobs. The covariance files are merged on the login node (54, 48 and 52 subjects).
 
 ```bash
 for dataset in Lee2019_MI-sensorimotor20 Lee2019_MI-sensorimotor20-batch-11-subjects; do
@@ -233,13 +134,7 @@ sbatch --dependency=afterany:<first job> --job-name=sweeps-batch-13-resume --tim
     scripts/sweeps/slurm/sweep_jobs.sbatch <the 9 jobs of batch 13>
 ```
 
-Run on 15 December 2026. A first preparation job (3521195) stopped during the download of Lee2019_MI subject 1 (`ChunkedEncodingError`, incomplete read). The same job again (3521252) completed in 2 minutes 46 seconds. The preparation ran with the code of commit `4281c78`. The later commits up to `0b4eca1` add the subject reports, a comment on the exclusions in `datasets.py` and section 23 of this file, and do not change the code. The three covariance files were merged on the login node (54, 48 and 52 subjects). Slurm job 3521267 ran the 6550 tasks with commit `0b4eca1` in 1 hour 34 minutes 20 seconds of wall-clock time. All 6550 tasks completed, and no task log has an error. The chained job 3521268 found no pending task. Job 3521270 merged all jobs (a directory of symbolic links to the merge directory of batch 12 and to the new jobs) with commit `0b4eca1`: the 122 tables of batches 1 to 12 that the merge writes are byte-identical to the committed tables, except `mdm_minimum_margin_summary.csv` (kept with its committed digits, see above), and every earlier entry of `manifest.json` is identical. The two subject reports and the trial count table of Lee2019_MI are not written by the merge. The figures are made locally from the merged tables:
-
-```bash
-python -m scripts.sweeps.sensorimotor20_figures       # figures/33-*.png to figures/36-*.png
-```
-
-Batch 14 (section 24) runs the modules of jobs 2, 19, 20 and 21 on the control montage of 20 electrodes of Lee2019_MI and Cho2017. It uses its own directory, as batch 13, with the Python environment of the shared directory. The covariances are submatrices of the covariance files of batches 11 and 12; subjects 27, 30, 50 and 51 of Lee2019_MI come from the raw files of batch 11. One job step (script in the batch directory, not in the repository) runs `python -m scripts.sweeps.control_montage` and the commands of batch 13 above with the datasets `Lee2019_MI-control20` and `Cho2017-control20`, without the check of subject 1. Then the covariance files of the three datasets of the jobs, the jobs and the merge:
+Batch 14 runs `python -m scripts.sweeps.control_montage` and the commands of batch 13 with the datasets `Lee2019_MI-control20` and `Cho2017-control20`, without the check of subject 1. Then (covariance files of 53, 48 and 52 subjects):
 
 ```bash
 for dataset in Lee2019_MI-control20 Lee2019_MI-control20-batch-11-subjects; do
@@ -253,15 +148,59 @@ sbatch --dependency=afterany:<first job> --job-name=sweeps-batch-14-resume --tim
     scripts/sweeps/slurm/sweep_jobs.sbatch <the 7 jobs of batch 14>
 ```
 
-Run on 15 December 2026. Slurm job 3521976 prepared the covariances and the subject reports in 2 minutes 22 seconds with commit `c8ab740` (the later commits up to `86f361e` record the exclusion, the merge code, the tests and section 24, and do not change the preparation code). The three covariance files were merged on the login node (53, 48 and 52 subjects). Slurm job 3522015 ran the 4920 tasks with commit `86f361e` in 48 minutes 22 seconds of wall-clock time. All 4920 tasks completed, and no task log has an error. The chained job 3522016 found no pending task. Job 3522017 merged all jobs (a directory of symbolic links to the merge directory of batch 13 and to the new jobs) with commit `86f361e` in 15 minutes 22 seconds: every table of batches 1 to 13 that the merge writes is byte-identical to the committed table, except `mdm_minimum_margin_summary.csv` (kept with its committed digits, see above), and every earlier entry of `manifest.json` is identical. The subject reports and the trial count table of Lee2019_MI are not written by the merge. The figures are made locally from the merged tables:
+### Superseded and test runs
 
-```bash
-python -m scripts.sweeps.control20_figures            # figures/37-*.png to figures/40-*.png
-```
+- Batch 3: job 13 (`cross-subject-axes-spdnet`) was computed again with commit `e347295`, which also writes the patterns of the positive and negative axes (one node, 27 tasks). The first results are kept on the cluster in `sweep-results-superseded-cross-subject-axes-spdnet-2b9fce6`. The merged tables use the second run only.
+- Batch 5: before the run, Slurm job 3448532 computed 4 tasks with the same commit (MDM subjects 1 and 9, SPDNet subject 1 with kappa 0 and 0.1) in `sweep-results-smoke-batch-5`, to measure the time and check the step size. The merge does not use these 4 files.
+- Batch 6: a first run with commit `0a126d0` (Slurm jobs 3479048 and 3479049) did not write the whitened axes. Its results are kept on the cluster in `sweep-results-superseded-electrode-maps-0a126d0`, and the merge does not use them. The two runs give the same summary, electrode and pattern tables.
+- Batch 8: before the run, Slurm job 3500632 computed 4 tasks (MDM and SPDNet, subjects 1 and 9, split 0, network seed 42) in `sweep-results-smoke-batch-8`, with an earlier version of the code (commit `838abbb`, not in the history of the branch, without the absolute columns of the derivative checks). The merge does not use these 4 files.
+
+### Commits after a rebase
+
+- Batch 8: `8c66768` is `c32e558` in the history of the branch, with the same job code (the rebase adds the batch 9 entries to `tasks.py` and `merge_results.py`).
+- Batch 11: `24ddc39` and `86f21a3` are `49c7770` and `9b54fdf` in the history of the branch, with the batch 10 code added: the job `causal-alignment-late-block` in `tasks.py` and `merge_results.py`, and the start of a fixed block in `causal_alignment.py` (column `block_start`). The start is 0 for every alignment of the Lee2019_MI job, so the rebased code gives the same rows with one more column, `block_start` = 0. The task rows keep the commit of the run, `86f21a3`.
+
+### Reproduction of the committed tables
+
+The re-merge of batch 1 gives the same files. Each later merge gives byte-identical files for the earlier tables and identical earlier entries of `manifest.json` (a new job adds an entry), with these exceptions:
+
+- `mdm_minimum_margin_summary.csv`: the committed version has 17 significant digits instead of the 8 of `merge_results` (same values to 1e-7 relative), and it was kept. This applies to every merge of all jobs from batch 3.
+- Merge of batch 3: `unbalanced_recentring_summary.csv` changes (the standard deviation of the MDM, section 9).
+- Batches 9 and 10: the merge used only the jobs `causal-alignment`, `causal-alignment-window` (and `causal-alignment-late-block` for batch 10), with the jobs `procrustes-alignment` and `within-subject-recentred` that the batch 7 merge reads. The committed `causal_alignment_*` tables (and, for batch 10, `causal_alignment_window_*`) computed again this way are byte-identical. The merge of all jobs was not run again, so the entries of the two new jobs in `manifest.json` come from these merges.
+- Batch 8: the merge used the jobs of batches 1 to 7 and the new jobs (batch 9 ran at the same time). After the rebase of batch 8 on batch 9, the merge of all jobs of batches 1 to 9 with the final code gives byte-identical files for every committed table and for `manifest.json`.
+- Batch 11: Slurm job 3509518 (generalised code, without the Lee2019_MI results) gave the same 83 tables of batches 1 to 9. Slurm job 3509619 (code of the run, without batch 10) gave the same tables of batches 1 to 9. Slurm job 3509749 (rebased code with the non-inferiority test of section 21, commit `cb5c743`, and the batch 10 job) gave the same 90 tables of batches 1 to 10. The committed batch 11 tables and `manifest.json` come from job 3509749.
+- Batch 12: Slurm job 3510933 (commit `2941e16`) gave the same 98 tables of batches 1 to 11 that the merge writes.
+- Batch 13: Slurm job 3521270 (commit `0b4eca1`) gave the same 122 tables of batches 1 to 12 that the merge writes.
+- Batch 14: Slurm job 3522017 (commit `86f361e`, 15 min 22 s) gave the same tables of batches 1 to 13 that the merge writes.
+
+The batch 2 jobs train the networks of batch 1 again with the same seeds and threads, and they give the same results: the `raw_all` rows of section 5 are equal to job 4, and the first-axis distance of section 6 is equal to job 3 on all 6032 trials (the `|cos|` on the 4894 trials where job 3 defines it).
 
 Provenance: each result row of batch 2 has the columns `job` and `commit`. The code on the cluster is a copy without the git history, so the commit comes from the file `sweep-commit` at the repository root (see `code_commit` in `scripts/sweeps/common.py`). `merge_results` writes `manifest.json`: for each job, the tasks with a result, the number of rows, the commits found in the rows (`not recorded` for batch 1) and the merged tables. Large trial tables of batch 2 are gzip files (`*.csv.gz`); pandas reads them directly.
 
-Reproducibility: the re-merge of batch 1 gives the same files. The merge with batch 3 gives the same files for batches 1 and 2, except `mdm_minimum_margin_summary.csv`: its committed version has 17 significant digits instead of the 8 of `merge_results` (same values to 1e-7 relative), and it was kept. The batch 2 jobs train the networks of batch 1 again with the same seeds and threads, and they give the same results: the `raw_all` rows of section 5 are equal to job 4, and the first-axis distance of section 6 is equal to job 3 on all 6032 trials (the `|cos|` on the 4894 trials where job 3 defines it).
+### Tables and figures outside the merge
+
+The merge writes neither the two subject reports of each montage of batches 13 and 14 nor the trial count table of Lee2019_MI. The trial count table comes from the covariance file of batch 11:
+
+```bash
+python -m scripts.sweeps.lee2019_mi_summary --covariances sweep-data/lee2019-mi-covariances.npz \
+    --output results/sweeps/lee2019_mi_trial_counts.csv
+```
+
+The figures are made on a local machine from the merged tables:
+
+```bash
+python -m scripts.sweeps.electrode_map_figures --results-directory results/sweeps --output-directory figures   # figures/19-*.png to 24-*.png
+python -m scripts.sweeps.causal_alignment_figure             # figures/25-alignement-causal-entre-sujets.png
+python -m scripts.sweeps.rank_two_optimisation_figure        # figures/26-rang-deux-optimise.png
+python -m scripts.sweeps.causal_alignment_window_figure      # figures/27-fenetre-glissante-alignement-causal.png
+python -m scripts.sweeps.causal_alignment_late_block_figure  # figures/28-bloc-fixe-tardif-alignement-causal.png
+python -m scripts.sweeps.lee2019_mi_figure                   # figures/29-replication-lee2019-mi.png
+python -m scripts.sweeps.replication_figures                 # figures/30-*.png to figures/32-*.png
+python -m scripts.sweeps.sensorimotor20_figures              # figures/33-*.png to figures/36-*.png
+python -m scripts.sweeps.control20_figures                   # figures/37-*.png to figures/40-*.png
+```
+
+### Seeds, splits and conventions
 
 Seeds and splits (`scripts/sweeps/tasks.py`):
 
@@ -1021,6 +960,13 @@ Per subject (`gradient`, `magnitude` for k_min with the iterative counterfactual
 - The steepest-ascent curve is the gradient ray: X* is at 0.99997 times the full-gradient distance, its strongest axis is the gradient axis (`|cos|` 0.999996), and S* has the components of G. So the magnitude and contribution orders give the same k as the truncated gradient, within 0.001 in subject mean. This suggests that the SPDNet margin is almost linear in the whitened coordinates of the trial over the budget distances. It is inferred from X*, not measured (section 16 finds slopes that change by more than 1 % at larger distances).
 - The distance ratios are the first-order estimate ||lambda|| / ||(lambda_1, ..., lambda_k)|| (measured / estimated 1.0003, 1.0001, 1.0 and 1.0 in median for k = 1, 2, 3, 5), and the distance decreases with k on every trial. The smallest k within 10 % of the full gradient is therefore the number of components that carry 1 / 1.1^2 = 83 % of ||G||^2 for 6027 of 6032 trials (the 5 others differ by one component): 6 in median (5 to 8), 6 or 7 in median for every subject.
 - Cost of the rank-one constraint: 1.94 in median, 1.68 to 2.18 in median per subject (subject-level bootstrap interval of the mean of the median log-ratio: 0.62 to 0.72). The rank-two direction of section 6 removes a large part of it (1.44 times the full gradient).
+
+Other numbers of the truncations:
+
+- Distance of the k strongest components of the gradient divided by the distance of the full gradient, median at kappa 0, for k = 1, 2, 3, 4, 5, 6, 8 and 10: MDM 1.68, 1.31, 1.19, 1.12, 1.08, 1.05, 1.03, 1.01; SPDNet 1.94, 1.44, 1.27, 1.18, 1.12, 1.08, 1.04, 1.02.
+- For the SPDNet, the measured ratio is within 0.3 % of the first-order estimate for 90 % of the trials. For the MDM, it is 1 to 2 % below the estimate in median for k from 1 to 6.
+- Among the three strongest components, at least one increases the power and at least one decreases it on all the SPDNet trials and on 74 % of the MDM trials.
+- Truncations of S* at kappa 0: the median k within 10 % is the same with the magnitude and the contribution orders (5 for the MDM, 6 for the SPDNet). The mean number of components (mean of the trials of each subject, then of the subjects) is 5.88 (magnitude) against 5.89 (contribution) for the MDM, and 6.18 in both cases for the SPDNet. For the gradient, the two orders are the same, because the first-order contribution of component j is lambda_j^2.
 
 ### Limits
 
