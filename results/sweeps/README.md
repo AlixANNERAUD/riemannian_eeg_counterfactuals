@@ -1022,6 +1022,13 @@ Per subject (`gradient`, `magnitude` for k_min with the iterative counterfactual
 - The distance ratios are the first-order estimate ||lambda|| / ||(lambda_1, ..., lambda_k)|| (measured / estimated 1.0003, 1.0001, 1.0 and 1.0 in median for k = 1, 2, 3, 5), and the distance decreases with k on every trial. The smallest k within 10 % of the full gradient is therefore the number of components that carry 1 / 1.1^2 = 83 % of ||G||^2 for 6027 of 6032 trials (the 5 others differ by one component): 6 in median (5 to 8), 6 or 7 in median for every subject.
 - Cost of the rank-one constraint: 1.94 in median, 1.68 to 2.18 in median per subject (subject-level bootstrap interval of the mean of the median log-ratio: 0.62 to 0.72). The rank-two direction of section 6 removes a large part of it (1.44 times the full gradient).
 
+Other numbers of the truncations:
+
+- Distance of the k strongest components of the gradient divided by the distance of the full gradient, median at kappa 0, for k = 1, 2, 3, 4, 5, 6, 8 and 10: MDM 1.68, 1.31, 1.19, 1.12, 1.08, 1.05, 1.03, 1.01; SPDNet 1.94, 1.44, 1.27, 1.18, 1.12, 1.08, 1.04, 1.02.
+- For the SPDNet, the measured ratio is within 0.3 % of the first-order estimate for 90 % of the trials. For the MDM, it is 1 to 2 % below the estimate in median for k from 1 to 6.
+- Among the three strongest components, at least one increases the power and at least one decreases it on all the SPDNet trials and on 74 % of the MDM trials.
+- Truncations of S* at kappa 0: the median k within 10 % is the same with the magnitude and the contribution orders (5 for the MDM, 6 for the SPDNet). The mean number of components (mean of the trials of each subject, then of the subjects) is 5.88 (magnitude) against 5.89 (contribution) for the MDM, and 6.18 in both cases for the SPDNet. For the gradient, the two orders are the same, because the first-order contribution of component j is lambda_j^2.
+
 ### Limits
 
 - k_min depends on the budget. Within the budget (distance to the opposite MDM centre), one component flips almost every trial of both models, so the answer "one component" is an answer about this budget. The distance-based sizes (smallest k within 10 % or 25 % of the full-rank distance) depend on the chosen tolerance.
