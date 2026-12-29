@@ -5,7 +5,7 @@ Usage, from the repository root::
     PYTHONPATH=. python memo/make_figures.py [--results-directory results/sweeps] \
         [--output-directory memo/figures]
 
-The script writes seven PDF files. It reads only committed result tables: it
+The script writes eight PDF files. It reads only committed result tables: it
 does not download EEG data and it does not run a notebook. The electrode
 positions of the scalp maps come from the ``colin27_1005`` montage of MNE,
 as in ``scripts/sweeps/electrode_map_figures.py``.
@@ -33,7 +33,10 @@ as in ``scripts/sweeps/electrode_map_figures.py``.
   (``*_electrode_maps_electrodes.csv``), RESULTS.md sections 8.17 and 8.22;
 - ``montage-differences.pdf``: the three paired differences between the
   montages for the accuracy and the rank-one cost
-  (``control20_readings.csv``), RESULTS.md section 8.24.
+  (``control20_readings.csv``), RESULTS.md section 8.24;
+- ``plausibility.pdf``: share of the counterfactuals inside the data and share
+  of neighbours of the target class (``explanation_checks_comparisons.csv``),
+  RESULTS.md section 8.25.
 
 The French PNG figures in ``figures/`` are not changed.
 """
@@ -51,6 +54,7 @@ import numpy as np
 import pandas as pd
 
 from scripts.sweeps.electrode_map_figures import montage_info
+from scripts.sweeps.explanation_checks_figure import ENGLISH, plausibility_figure
 from scripts.sweeps.rank_two_optimisation_figure import ratios
 from scripts.sweeps.replication_figures import pooled_map
 from utilities.reporting import quantile
@@ -542,6 +546,9 @@ def main(arguments=None) -> None:
     margin_ceiling_figure(directory, output / "margin-ceiling.pdf")
     scalp_maps_figure(directory, output / "scalp-maps.pdf")
     montage_figure(directory, output / "montage-differences.pdf")
+    comparisons = pd.read_csv(directory / "explanation_checks_comparisons.csv")
+    figure = plausibility_figure(comparisons, ENGLISH, (PAGE_WIDTH, 3.9))
+    save(figure, output / "plausibility.pdf")
 
 
 if __name__ == "__main__":

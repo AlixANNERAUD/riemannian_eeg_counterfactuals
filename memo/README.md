@@ -30,7 +30,7 @@ The command writes `memo/main.pdf`. The repository does not keep this file.
 
 ## Make the figures again
 
-The figures 2 to 8 come from the committed tables in `results/sweeps/` and `memo/tables/`. The scalp maps use the `colin27_1005` montage of MNE, which is part of the MNE package. The script downloads no data.
+The figures 2 to 9 come from the committed tables in `results/sweeps/` and `memo/tables/`. The scalp maps use the `colin27_1005` montage of MNE, which is part of the MNE package. The script downloads no data.
 
 Run this command from the repository root:
 
@@ -38,7 +38,7 @@ Run this command from the repository root:
 PYTHONPATH=. uv run python memo/make_figures.py
 ```
 
-The script writes the seven PDF files to `memo/figures/`. The options `--results-directory` and `--output-directory` change the input and output directories.
+The script writes the eight PDF files to `memo/figures/`. The options `--results-directory` and `--output-directory` change the input and output directories.
 
 | Figure in the memo | File | Input tables |
 |---|---|---|
@@ -49,7 +49,8 @@ The script writes the seven PDF files to `memo/figures/`. The options `--results
 | 5 | `margin-ceiling.pdf` | `mdm_minimum_margin_budget_summary.csv`, `mdm_margin_limit_summary.csv`, `mdm_margin_limit_centres.csv` |
 | 6 | `scalp-maps.pdf` | `*_electrode_maps_electrodes.csv` for the three data sets |
 | 7 | `montage-differences.pdf` | `control20_readings.csv` |
-| 8 | `rank-two.pdf` | `mdm_rank_two_optimisation_trials.csv.gz`, `spdnet_rank_two_optimisation_trials.csv.gz` |
+| 8 | `plausibility.pdf` | `explanation_checks_comparisons.csv` |
+| 9 | `rank-two.pdf` | `mdm_rank_two_optimisation_trials.csv.gz`, `spdnet_rank_two_optimisation_trials.csv.gz` |
 
 ## Compute the reference trial again
 
