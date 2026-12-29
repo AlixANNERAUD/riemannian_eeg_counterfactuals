@@ -160,6 +160,35 @@ class TaskRowTests(unittest.TestCase):
         np.testing.assert_allclose(directions["gradient_rank1"], np.diag([3.0, 0.0, 0.0, 0.0]), atol=1e-12)
         np.testing.assert_allclose(directions["gradient_rank3"], np.diag([3.0, -2.0, 1.0, 0.0]), atol=1e-12)
 
+    def test_a_ray_that_leaves_double_precision_is_a_failed_search(self):
+        # The first direction crosses the level near C. The second one never crosses it, and the end of its
+        # ray is not positive definite in double precision.
+        C = np.diag([1.0, 2.0, 3.0])
+        coupling = np.array([[0.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 1.0, 0.0]])
+        directions = {"gradient_rank1": np.diag([1.0, 0.0, 0.0]), "reference": coupling}
+
+        def margins(matrices):
+            return np.log(np.asarray(matrices)[:, 0, 0]) - 1
+
+        searches = rows_module.search_directions(C, directions, margins, budget=40.0, level=1.0)
+        found = {(name, stop): result for name, stop, _, result in searches}
+        for stop in rows_module.STOP_BUDGETS:
+            self.assertTrue(found["gradient_rank1", stop]["success"])
+            self.assertFalse(found["reference", stop]["success"])
+        self.assertAlmostEqual(found["gradient_rank1", "typical"]["distance"], 2.0, places=5)
+        self.assertNotIn("error", found["gradient_rank1", "typical"])
+        self.assertRegex(found["reference", "typical"]["error"], "numerical limit after distance")
+
+    def test_the_grid_stops_before_the_numerical_limit(self):
+        grid = np.array([1.0, 10.0, 60.0, 61.0])
+        S = np.array([[0.0, 1.0], [1.0, 0.0]])
+
+        def margins(matrices):
+            return np.zeros(len(matrices))
+
+        reachable = rows_module.reachable_grid(margins, np.eye(2), S, grid)
+        np.testing.assert_array_equal(reachable, [1.0, 10.0])
+
     def test_the_energies_sum_to_one(self):
         maps = self.by_kind["map"]
         self.assertEqual(len(maps), 10)

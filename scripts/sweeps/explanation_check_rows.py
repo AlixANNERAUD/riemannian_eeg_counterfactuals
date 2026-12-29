@@ -16,6 +16,11 @@ Stops: ``boundary`` is the first margin above 0 within 1 delta(C, M_t),
 kappa_typical is the median margin toward t of the test trials of class t that
 the model classifies correctly.
 
+A long ray can leave the range of double precision: X is then not positive
+definite any more in the computer. The search uses the grid points before this
+numerical limit. Without a crossing before it, the search fails, and the
+column ``error`` gives the last distance.
+
 The column ``row_kind`` separates four kinds of rows:
 
 - ``counterfactual``: one row per trial, direction and stop;
@@ -49,6 +54,9 @@ CONTRASTS = {
 }
 # Imagery of a hand decreases the power on the other side of the motor cortex.
 TARGET_SIGNS = {"left_hand": 1.0, "right_hand": -1.0}
+# A matrix that is not positive definite, or eigenvalues that do not converge.
+NUMERICAL_ERRORS = (ValueError, np.linalg.LinAlgError)
+FAILURE = {"success": False, "distance": np.nan, "margin": np.nan, "covariance": None}
 
 
 def airm_distances(Z, references) -> np.ndarray:
@@ -146,12 +154,42 @@ def trial_directions(C, gradient, centre, axis) -> dict:
     }
 
 
-def search_directions(C, directions: dict, margins, budget: float, level: float):
-    """Yield (direction, stop, minimum margin, search result) for every direction and stop."""
-    from utilities.minimal_rank import first_crossing, ray_grid
+def reachable_grid(margins, C, S, grid) -> np.ndarray:
+    """Points of the grid before the first one without a margin in double precision."""
     from utilities.counterfactuals import tangent_ray
 
-    failure = {"success": False, "distance": np.nan, "margin": np.nan, "covariance": None}
+    for position, distance in enumerate(grid):
+        try:
+            X = tangent_ray(C, S, distance)
+            margins(X[None])
+        except NUMERICAL_ERRORS:
+            return grid[:position]
+    return grid
+
+
+def search_ray(C, S, margins, grid, minimum: float) -> dict:
+    """First crossing of the ray of S before the numerical limit."""
+    from utilities.minimal_rank import first_crossing
+
+    options = {"minimum_margin": minimum, "tolerance": common.DISTANCE_TOLERANCE}
+    try:
+        return first_crossing(margins, C, S, grid, **options)
+    except NUMERICAL_ERRORS:
+        reachable = reachable_grid(margins, C, S, grid)
+        if len(reachable) == len(grid):
+            raise
+    found = first_crossing(margins, C, S, reachable, **options) if len(reachable) else dict(FAILURE)
+    if not found["success"]:
+        last = reachable[-1] if len(reachable) else 0.0
+        found["error"] = f"numerical limit after distance {last:.6g}"
+    return found
+
+
+def search_directions(C, directions: dict, margins, budget: float, level: float):
+    """Yield (direction, stop, minimum margin, search result) for every direction and stop."""
+    from utilities.minimal_rank import ray_grid
+    from utilities.counterfactuals import tangent_ray
+
     for stop, multiplier in STOP_BUDGETS.items():
         minimum = 0.0 if stop == "boundary" else level
         grid = ray_grid(budget, common.GRID_SIZE, multiplier)
@@ -163,10 +201,9 @@ def search_directions(C, directions: dict, margins, budget: float, level: float)
                 margin = float(margins(X[None])[0])
                 found = {"success": True, "distance": distance, "margin": margin, "covariance": X}
             elif name == CONTROL or not np.isfinite(minimum):
-                found = failure
+                found = FAILURE
             else:
-                found = first_crossing(margins, C, S, grid, minimum_margin=minimum,
-                                       tolerance=common.DISTANCE_TOLERANCE)
+                found = search_ray(C, S, margins, grid, minimum)
             results[name] = found
             yield name, stop, minimum, found
 
@@ -234,7 +271,8 @@ def task_rows(subject: int, X_train, y_train, X_test, y_test, predictions, test_
             for name, stop, minimum, found in searches:
                 row = {**trial, "direction": name, "stop": stop, "success": found["success"],
                        "budget": budget, "minimum_margin": minimum, "distance": found["distance"],
-                       "margin": found["margin"], **original, "status": "ok", "error": ""}
+                       "margin": found["margin"], **original, "status": "ok",
+                       "error": found.get("error", "")}
                 if found["success"]:
                     X = found["covariance"]
                     d5, share = neighbourhood(X, X_train, y_train, target)
