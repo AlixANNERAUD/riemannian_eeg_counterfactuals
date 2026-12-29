@@ -192,7 +192,8 @@ class TaskRowTests(unittest.TestCase):
         own = int(np.flatnonzero(y == "left_hand")[0])
         distances = sorted(airm_distance(X[own], X[index]) for index in np.flatnonzero(y == "left_hand")
                            if index != own)
-        self.assertAlmostEqual(rows_module.held_out_d5(X[own], X, y, "left_hand", own), sum(distances[:5]) / 5)
+        expected = sum(distances[:5]) / 5
+        self.assertAlmostEqual(rows_module.held_out_d5(X[own], X, y, "left_hand", own), expected)
 
     def test_a_ray_that_leaves_double_precision_is_a_failed_search(self):
         # The first direction crosses the level near C. The second one never crosses it, and the end of its

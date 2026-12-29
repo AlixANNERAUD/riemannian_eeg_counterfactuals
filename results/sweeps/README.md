@@ -2135,6 +2135,85 @@ python -m scripts.sweeps.explanation_checks_summary --results-directory results/
 
 `<results>` must hold the result directories of all the earlier jobs (symbolic links, as in the earlier batches) and of batch 15. Else the merge writes `manifest.json` without the earlier jobs.
 
+## 26. Counterfactuals that follow the gradient and the data (`*_mixed_directions_*`)
+
+No confirmation result yet: the criteria below were fixed before the computation on Lee2019_MI and Cho2017.
+
+Section 25 shows that the rank-one counterfactuals of the MDM leave the data of the target class. The gradient knows the model and not the data. Questions:
+
+1. Does a direction that also points to the target class keep the counterfactual inside the data, at the same rank?
+2. What does this cost: distance, failed searches, agreement with the gradient, left and right contrast?
+3. Does the montage of 20 sensorimotor electrodes (section 23) keep the counterfactuals of the MDM inside the data?
+
+### Definitions
+
+The notation, the models, the splits, the trials, the stops, the numerical limit and the plausibility measures are those of section 25. `L` is the direction of the geodesic from `C` to `M_t` in the whitened coordinates of `C`. The mixed direction is
+
+`D = G / ||G||_F + L / ||L||_F`.
+
+`mixed` is `D`. `mixed_rank1` and `mixed_rank3` keep the 1 or 3 components of `D` with the largest absolute eigenvalue. Each component has a filter, a pattern and a sign, as a component of `G`. For the SPDNet, `M_t` is the MDM mean of the training trials: the network does not use it. The jobs compute `gradient_rank1`, `gradient_rank3` and `random_rank1` again, with the values of section 25.
+
+**Held-out plausibility.** The measure of section 25 uses the distances to the training trials, and `M_t` is the mean of the same trials. So `held_out_inside_share` uses the test trials of class t, which no direction uses: d5 is the mean distance to the 5 nearest test trials of class t, and a real trial does not count itself.
+
+`gradient_cosine` is `<S, G> / (||S||_F ||G||_F)`. It is the first-order efficiency of a direction for the margin (1 for `G`).
+
+### Development on BNCI2014_001
+
+BNCI2014_001 is the development data set. So its results select the direction and do not confirm it. A prototype (MDM, 9 subjects, splits 0 to 2, job 3544897) compared these candidates, at ranks 1 and 3:
+
+- the axis that maximises `|u^T G u| sqrt(v(u) + a v0)`, where `v(u)` is the variance of the target training trials along u and `v0` is its mean over the electrodes, for `a` = 0, 0.3 and 3. For rank 3, the next axes are orthogonal to the first ones;
+- `G / ||G|| + b L / ||L||` for `b` = 0.5, 1 and 2;
+- the 3 strongest components of `L`.
+
+Means of the subjects at the stops `boundary` / `typical`:
+
+| Direction | Successful searches | Distance (median) | Inside, training trials | Inside, test trials |
+|---|---|---|---|---|
+| `gradient_rank1` | 0.979 / 0.963 | 0.91 / 2.30 | 0.72 / 0.45 | 0.75 / 0.50 |
+| variance, `a` = 0, rank 1 | 0.960 / 0.946 | 1.01 / 2.56 | 0.69 / 0.37 | 0.74 / 0.41 |
+| variance, `a` = 0.3, rank 1 | 0.963 / 0.946 | 1.00 / 2.48 | 0.70 / 0.40 | 0.74 / 0.43 |
+| variance, `a` = 3, rank 1 | 0.970 / 0.953 | 0.91 / 2.29 | 0.73 / 0.48 | 0.77 / 0.51 |
+| mixed, `b` = 0.5, rank 1 | 0.993 / 0.995 | 0.90 / 2.07 | 0.81 / 0.59 | 0.84 / 0.62 |
+| mixed, `b` = 1, rank 1 | 0.994 / 0.995 | 0.96 / 2.12 | 0.84 / 0.63 | 0.87 / 0.66 |
+| mixed, `b` = 2, rank 1 | 0.968 / 0.959 | 1.16 / 2.53 | 0.87 / 0.59 | 0.89 / 0.62 |
+| `gradient_rank3` | 0.999 / 0.999 | 0.66 / 1.46 | 0.82 / 0.67 | 0.84 / 0.71 |
+| variance, `a` = 0, rank 3 | 0.997 / 0.999 | 0.77 / 1.70 | 0.79 / 0.57 | 0.83 / 0.64 |
+| variance, `a` = 0.3, rank 3 | 0.997 / 0.999 | 0.75 / 1.66 | 0.80 / 0.60 | 0.83 / 0.65 |
+| variance, `a` = 3, rank 3 | 0.999 / 1.000 | 0.69 / 1.51 | 0.82 / 0.67 | 0.84 / 0.71 |
+| mixed, `b` = 0.5, rank 3 | 1.000 / 1.000 | 0.66 / 1.35 | 0.91 / 0.86 | 0.92 / 0.89 |
+| mixed, `b` = 1, rank 3 | 1.000 / 1.000 | 0.71 / 1.40 | 0.95 / 0.93 | 0.95 / 0.95 |
+| mixed, `b` = 2, rank 3 | 1.000 / 1.000 | 0.85 / 1.60 | 0.98 / 0.96 | 0.98 / 0.98 |
+| geodesic, rank 3 | 0.811 / 0.746 | 1.65 / 3.35 | 0.97 / 0.64 | 0.99 / 0.73 |
+
+The variance does not help. A first-order expansion gives a reason: the change of the squared distance to the target trials along u depends on their mean position and not on their variance. The mixed direction with `b` = 1 (equal weights) goes to the confirmation. `b` = 2 is more often inside, but it is longer and fails more often at rank 1.
+
+### Criteria
+
+The unit is the subject. The criteria apply to Lee2019_MI and Cho2017, for each model. The same rows of BNCI2014_001 are development results. Each Holm family has 4 rows ({rank 1, rank 3} x {`boundary`, `typical`}) inside one data set, model and measure.
+
+- **Absolute.** `inside` / `outside` and `like_target` / `not_like_target` for `mixed_rank1` and `mixed_rank3`, with the rules and thresholds of section 25.
+- **Gain.** `inside_share` and `held_out_inside_share` of `mixed` minus `gradient` at the same rank and stop, on the trials where both searches succeed: `higher`, `lower` or `not_shown` (Holm p below 0.05). A gain is confirmed only if the two measures are `higher`.
+- **Contrast.** The same comparison for `contrast_agrees`. `lower` means that the mixed direction loses a part of the expected left and right contrast.
+- **Montage.** `inside_share` with the 20 sensorimotor electrodes minus all the electrodes, MDM, paired by subject (the trials are not the same). The 8 rows ({gradient, mixed} x rank x stop) are one Holm family.
+
+Descriptive: the distance ratio mixed / gradient (median of a subject), the difference of the success rates, `gradient_cosine`, `map_correlation`, the median `held_out_d5_percentile` and the values of `mixed`.
+
+### Confounds and limits
+
+- `L` points to the mean of the target trials, and the plausibility measures favour the points near this mean (section 25). A gain is thus expected in part by construction. The held-out measure removes the use of the same trials, not this geometric effect. The median percentile shows if the counterfactuals are more central than the real trials (0.5).
+- `L` contains the difference between the classes, so a higher `map_correlation` is also expected by construction.
+- The mixed direction explains the decision and the data together. It is less faithful to the model alone than `G`, and `gradient_cosine` measures this.
+
+### Jobs and tables
+
+| Job | BNCI2014_001 | Lee2019_MI | Cho2017 | Lee2019_MI, 20 electrodes | Cho2017, 20 electrodes |
+|---|---|---|---|---|---|
+| Prefix of the job name | none | `lee2019-mi-` | `cho2017-` | `lee2019-mi-sensorimotor20-` | `cho2017-sensorimotor20-` |
+| `mdm-mixed-directions` | 90 | 480 | 520 | 540 | 520 |
+| `spdnet-mixed-directions` | 135 | 720 | 780 | none | none |
+
+`scripts.sweeps.merge_results` writes `<prefix>_<model>_mixed_directions_{trials,real,maps,splits}`, and `scripts.sweeps.mixed_directions_summary` writes `mixed_directions_{subjects,comparisons,verdicts}.csv`.
+
 ## Deviations from the notebooks
 
 - The notebooks run 80/20 splits and folds of one subject in memory. The sweeps compute the covariances of the 9 subjects once (`prepare_covariances`, same loading and estimator as notebook 06) and read them from one file. The sanity checks show identical results.
