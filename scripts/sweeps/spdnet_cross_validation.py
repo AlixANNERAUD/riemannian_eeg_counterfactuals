@@ -12,19 +12,26 @@ from __future__ import annotations
 from scripts.sweeps import common
 
 
+def train_network(X_train, y_train_int, n_outputs: int, network_seed: int) -> tuple:
+    """Build and train the SPDNet of notebook 06 on the CPU. Returns the network, the losses and the seconds."""
+    from utilities.classification.spdnet import build_spdnet, train_spdnet
+
+    network = build_spdnet(input_dim=X_train.shape[1], n_outputs=n_outputs, seed=network_seed)
+    return train_spdnet(
+        network, X_train, y_train_int, epochs=common.EPOCHS, learning_rate=common.LEARNING_RATE,
+        batch_size=common.BATCH_SIZE, lr_step=common.LR_STEP, lr_gamma=common.LR_GAMMA,
+        seed=network_seed, device="cpu",
+    )
+
+
 def train_and_predict(X_train, y_train, X_test, network_seed: int):
     """Train the SPDNet of notebook 06 on the CPU and predict class labels."""
     from sklearn.preprocessing import LabelEncoder
 
-    from utilities.classification.spdnet import build_spdnet, predict_spdnet, train_spdnet
+    from utilities.classification.spdnet import predict_spdnet
 
     encoder = LabelEncoder().fit(y_train)
-    model = build_spdnet(input_dim=X_train.shape[1], n_outputs=len(encoder.classes_), seed=network_seed)
-    model, losses, seconds = train_spdnet(
-        model, X_train, encoder.transform(y_train), epochs=common.EPOCHS,
-        learning_rate=common.LEARNING_RATE, batch_size=common.BATCH_SIZE,
-        lr_step=common.LR_STEP, lr_gamma=common.LR_GAMMA, seed=network_seed, device="cpu",
-    )
+    model, losses, seconds = train_network(X_train, encoder.transform(y_train), len(encoder.classes_), network_seed)
     predictions = encoder.inverse_transform(predict_spdnet(model, X_test, device="cpu"))
     return predictions, losses, seconds
 

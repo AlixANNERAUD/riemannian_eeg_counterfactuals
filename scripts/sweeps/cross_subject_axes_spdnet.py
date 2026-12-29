@@ -49,21 +49,16 @@ from scripts.sweeps.cross_subject_axes_mdm import (
     within_models,
 )
 from scripts.sweeps.leave_one_subject_out_recentred import recentre_by_group, riemannian_mean, whiten
+from scripts.sweeps.spdnet_cross_validation import train_network
 
 AXES = ("first", "positive", "negative")
 
 
 def train_frozen(X, y_int, network_seed: int):
     """Train the SPDNet of notebook 06 on the CPU and freeze it in float64."""
-    from utilities.classification.spdnet import build_spdnet, train_spdnet
     from utilities.spdnet_counterfactuals import freeze_spdnet_float64
 
-    network = build_spdnet(input_dim=X.shape[1], n_outputs=2, seed=network_seed)
-    network, losses, seconds = train_spdnet(
-        network, X, y_int, epochs=common.EPOCHS, learning_rate=common.LEARNING_RATE,
-        batch_size=common.BATCH_SIZE, lr_step=common.LR_STEP, lr_gamma=common.LR_GAMMA,
-        seed=network_seed, device="cpu",
-    )
+    network, _, _ = train_network(X, y_int, 2, network_seed)
     return freeze_spdnet_float64(network)
 
 

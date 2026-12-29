@@ -22,6 +22,7 @@ from __future__ import annotations
 import numpy as np
 
 from scripts.sweeps import common
+from scripts.sweeps.spdnet_cross_validation import train_network
 
 
 def prepare_spdnet_task(data, subject: int, split_seed: int, network_seed: int) -> dict:
@@ -37,23 +38,16 @@ def prepare_spdnet_task(data, subject: int, split_seed: int, network_seed: int) 
     from pyriemann.classification import MDM
     from sklearn.preprocessing import LabelEncoder
 
-    from utilities.classification.spdnet import build_spdnet, predict_spdnet, train_spdnet
-    from utilities.preprocessing import split_stratified
+    from utilities.classification.spdnet import predict_spdnet
     from utilities.spdnet_counterfactuals import freeze_spdnet_float64, spdnet_logits
 
-    covariances, labels = common.subject_trials(data, subject)
-    train_index, test_index = split_stratified(labels, test_size=common.TEST_SIZE, random_state=split_seed)
+    covariances, labels, train_index, test_index = common.split_subject(data, subject, split_seed)
     X_train, X_test = covariances[train_index], covariances[test_index]
     y_train, y_test = labels[train_index], labels[test_index]
 
     encoder = LabelEncoder().fit(y_train)
     y_train_int, y_test_int = encoder.transform(y_train), encoder.transform(y_test)
-    network = build_spdnet(input_dim=X_train.shape[1], n_outputs=2, seed=network_seed)
-    network, losses, seconds = train_spdnet(
-        network, X_train, y_train_int, epochs=common.EPOCHS, learning_rate=common.LEARNING_RATE,
-        batch_size=common.BATCH_SIZE, lr_step=common.LR_STEP, lr_gamma=common.LR_GAMMA,
-        seed=network_seed, device="cpu",
-    )
+    network, losses, seconds = train_network(X_train, y_train_int, 2, network_seed)
     float32_predictions = predict_spdnet(network, X_test, device="cpu")
     model = freeze_spdnet_float64(network)
     float64_predictions = spdnet_logits(model, X_test).argmax(axis=1)
