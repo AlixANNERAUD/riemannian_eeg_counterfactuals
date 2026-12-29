@@ -72,7 +72,9 @@ def model_functions(model, C, target, budget: float) -> rows_module.ModelFunctio
 
 
 def compute(data, subject: int, split_seed: int) -> list[dict]:
-    from utilities.counterfactuals import centres_by_label, distance_to_centre, mdm_margin, mdm_margin_gradient
+    from utilities.counterfactuals import (
+        centres_by_label, distance_to_centre, mdm_margin, mdm_margin_gradient,
+    )
 
     model, X_test, y_test, test_index, accuracy = common.fit_subject_mdm(data, subject, split_seed)
 

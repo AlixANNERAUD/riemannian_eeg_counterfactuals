@@ -147,7 +147,7 @@ def fit_subject_mdm(data: dict, subject: int, split_seed: int) -> tuple:
 
 
 def correct_mdm_trials(model, X_test, y_test, test_index):
-    """For each test trial that the MDM classifies correctly: covariance, target class, first columns of a row."""
+    """For each correctly classified test trial of an MDM: covariance, target class, first row columns."""
     from utilities.counterfactuals import _correctly_classified_trials
 
     for index, C, initial, target in _correctly_classified_trials(model, X_test, y_test):

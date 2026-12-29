@@ -35,7 +35,9 @@ def channel_names(data, n_channels: int) -> list[str]:
 
 def compute(data, subject: int, split_seed: int) -> list[dict]:
     from scripts.sweeps.electrode_map_rows import gradient_directions, random_axis, trial_rows
-    from utilities.counterfactuals import _target_index, mdm_margin_gradient, search_target_on_ray, whitened_log
+    from utilities.counterfactuals import (
+        _target_index, mdm_margin_gradient, search_target_on_ray, whitened_log,
+    )
 
     model, X_test, y_test, test_index, accuracy = common.fit_subject_mdm(data, subject, split_seed)
     names = channel_names(data, X_test.shape[1])
