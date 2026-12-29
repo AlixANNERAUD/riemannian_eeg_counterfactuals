@@ -35,7 +35,8 @@ STOPS = ("boundary", "typical")
 CRITERION_DIRECTIONS = tuple(f"{start}_{rank}" for start in ("gradient", "mixed") for rank in RANKS)
 # Measures with a mean over the trials of a subject, and the interval rule of `Results` for each one.
 MEAN_MEASURES = {"inside_share": "inside", "held_out_inside_share": "",
-                 "target_neighbour_difference": "like_target", "contrast_agrees": "", "map_correlation": "", "gradient_cosine": ""}
+                 "target_neighbour_difference": "like_target", "contrast_agrees": "", "map_correlation": "",
+                 "gradient_cosine": ""}
 MEDIAN_MEASURES = ("held_out_d5_percentile", "distance")
 # Measures of the paired comparison mixed minus gradient that have a criterion.
 CRITERION_DIFFERENCES = ("inside_share", "held_out_inside_share", "contrast_agrees")

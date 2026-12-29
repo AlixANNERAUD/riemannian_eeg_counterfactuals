@@ -22,7 +22,8 @@ def synthetic_trials(shift: float, subjects=(1, 2, 3, 4)) -> tuple[pd.DataFrame,
                     failed = direction == "gradient_rank1" and trial == 19
                     rows.append({
                         "subject": subject, "split_seed": 0, "trial_index": trial,
-                        "target_class": "left_hand", "direction": direction, "stop": stop, "success": not failed,
+                        "target_class": "left_hand", "direction": direction, "stop": stop,
+                        "success": not failed,
                         "distance": np.nan if failed else (3.0 if mixed else 2.0),
                         "d5_percentile": np.nan if failed else (0.5 if inside else 1.0),
                         "held_out_d5_percentile": np.nan if failed else 0.5,
