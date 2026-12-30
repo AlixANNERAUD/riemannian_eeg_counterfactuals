@@ -1,0 +1,15 @@
+dataset,model,check,measure,direction,stop,contrast_db,site,subjects,mean,lower_95,upper_95,p_value,subjects_without_value,failure_rate,reference_failure_rate,holm_family,p_value_holm,verdict
+BNCI2014_001-simulated-sources,mdm,place,identified_minus_control,pattern,,3,all,9,0.71841135,0.70248916,0.73433354,8.1324111e-14,0,,,place,3.2529644e-13,above_control
+BNCI2014_001-simulated-sources,mdm,place,identified_minus_control,filter,,3,all,9,0.69502057,0.66589653,0.72414461,1.3189977e-11,0,,,place,3.9569932e-11,above_control
+BNCI2014_001-simulated-sources,mdm,place,identified_pattern_minus_filter,pattern,,3,all,9,0.094759603,0.068999551,0.12051965,2.8573178e-05,0,,,place,2.8573178e-05,higher
+BNCI2014_001-simulated-sources,mdm,place,identified_minus_no_contrast,pattern,,3,all,9,0.68189179,0.60341945,0.76036413,4.0132627e-08,0,,,place,8.0265255e-08,higher
+BNCI2014_001-simulated-sources,mdm,counterfactual,truth_cosine_minus_random_rank1,gradient_rank1,boundary,3,all,9,0.94515953,0.94246731,0.94785175,6.0696256e-21,0,,,counterfactual,1.8208877e-20,above_control
+BNCI2014_001-simulated-sources,mdm,counterfactual,truth_cosine_minus_reference,gradient_rank1,boundary,3,all,9,0.68246543,0.65876716,0.70616371,2.9416582e-12,0,,,counterfactual,5.8833164e-12,higher
+BNCI2014_001-simulated-sources,mdm,counterfactual,truth_cosine_minus_gradient,gradient_rank1,boundary,3,all,9,0.12341929,0.10855534,0.13828323,5.7357449e-08,0,,,counterfactual,5.7357449e-08,higher
+BNCI2014_001-simulated-sources,spdnet,place,identified_minus_control,pattern,,3,all,9,0.60187997,0.55368158,0.65007836,2.2882648e-09,0,,,place,9.1530594e-09,above_control
+BNCI2014_001-simulated-sources,spdnet,place,identified_minus_control,filter,,3,all,9,0.45585191,0.41488817,0.49681566,5.7024751e-09,0,,,place,1.7107425e-08,above_control
+BNCI2014_001-simulated-sources,spdnet,place,identified_pattern_minus_filter,pattern,,3,all,9,0.21903676,0.17118211,0.26689141,5.6637945e-06,0,,,place,5.6637945e-06,higher
+BNCI2014_001-simulated-sources,spdnet,place,identified_minus_no_contrast,pattern,,3,all,9,0.59877007,0.53190165,0.66563848,3.1692593e-08,0,,,place,6.3385186e-08,higher
+BNCI2014_001-simulated-sources,spdnet,counterfactual,truth_cosine_minus_random_rank1,gradient_rank1,boundary,3,all,9,0.66378127,0.61369313,0.7138694,1.4278404e-09,0,,,counterfactual,4.2835211e-09,above_control
+BNCI2014_001-simulated-sources,spdnet,counterfactual,truth_cosine_minus_reference,gradient_rank1,boundary,3,all,9,0.39008551,0.32715005,0.45302098,5.5994638e-07,0,,,counterfactual,5.5994638e-07,higher
+BNCI2014_001-simulated-sources,spdnet,counterfactual,truth_cosine_minus_gradient,gradient_rank1,boundary,3,all,9,0.27101042,0.2335976,0.30842324,1.668812e-07,0,,,counterfactual,3.3376239e-07,higher

@@ -62,6 +62,7 @@ python -m scripts.sweeps.merge_results --results-directory sweep-results --outpu
 | 15 | 25 | the 13 jobs of section 25 | `6cd7af8`; 856 tasks again with `413dbc0` | 29 December | preparation 3538232, sweep 3538233, resume 3538234, tasks computed again 3541826, merge 3541827 | 4265; 856 | 2 h 9 min 29 s (preparation 19 min 24 s); 47 min 5 s | 856 tasks computed again after the numerical limit rule of section 25. |
 | 16 | 26 | the 8 jobs of section 26 | `18d52d4` (BNCI2014_001), `b0694b3` (Lee2019_MI, Cho2017); summary `c63951e` | 29 and 30 December | prototype 3544897, BNCI2014_001 3545665, sweep 3545695, resume 3545696, merge 3545697 | 225 + 3560 = 3785 | 1 min 32 s; 2 h 31 min 1 s (median 25 min and 11 min per SPDNet task on Lee2019_MI and Cho2017) | No task log has an error. |
 | 17 | 27 | the 4 jobs of section 27 | `598e3ca` | 30 December | preparation 3550925, sweep 3550926, merge 3550927 | 450 | 2 min 33 s (preparation 49 s) | No task log has an error. |
+| 18 | 28 | `simulated-sources` | `e0fbb83` | 31 December | calibration 3553469 and 3553472, sweep 3553487, merge 3553488 | 900 | 7 min 2 s (preparation and first calibration 2 min 55 s) | No task log has an error. |
 
 All the tasks of each batch completed without errors, and each resume job found no pending task.
 
@@ -2578,12 +2579,77 @@ Descriptive: each site, the components 2 and 3, the contrasts 0 and 6 dB, and th
 - The size of `identified` matters as well as the verdict. A value above the control but below 0.5 means that the map of a single trial is wrong in most trials.
 - `not_shown` with 9 subjects does not show that there is no effect.
 
+### Results: place
+
+Contrast D = 3 dB, component 1, mean of the 9 subjects and 95 % interval. The accuracy is 0.72 (MDM) and 0.69 (SPDNet).
+
+| `identified` | MDM | Holm p | Verdict | SPDNet | Holm p | Verdict |
+|---|---|---|---|---|---|---|
+| pattern (value) | 1.00 | none | descriptive | 0.89 | none | descriptive |
+| filter (value) | 0.91 | none | descriptive | 0.67 | none | descriptive |
+| pattern minus the random axis | +0.72 [+0.70; +0.73] | < 0.001 | `above_control` | +0.60 [+0.55; +0.65] | < 0.001 | `above_control` |
+| filter minus the random axis | +0.69 [+0.67; +0.72] | < 0.001 | `above_control` | +0.46 [+0.42; +0.50] | < 0.001 | `above_control` |
+| pattern minus filter | +0.09 [+0.07; +0.12] | < 0.001 | `higher` | +0.22 [+0.17; +0.27] | < 0.001 | `higher` |
+| pattern minus pattern with D = 0 | +0.68 [+0.60; +0.76] | < 0.001 | `higher` | +0.60 [+0.53; +0.67] | < 0.001 | `higher` |
+
+- **The two explanations find the place of the source** (first reading, with the results of the next table). The pattern of the MDM identifies the site in almost all the trials (in one of the 450 tasks, one trial fails). The pattern of the SPDNet identifies it in 89 % of the trials (73 % for the subject with the lowest value).
+- **The map shows the class difference, not only a strong source.** With D = 0, the same source is in all the trials, and the pattern identifies it in 0.32 (MDM) and 0.29 (SPDNet) of the trials, near the random axis (0.28).
+- **The pattern is the map to show.** It is `higher` than the filter for the two models. The filter of the SPDNet fails for the sites Cz (0.29) and Pz (0.33).
+- **The components 2 and 3 do not show the source**: their patterns identify it in 0.17 and 0.18 (MDM) and 0.24 and 0.24 (SPDNet) of the trials, not more than the random axis.
+- The sign of the component 1 is correct in 100 % (MDM) and 98.7 % (SPDNet) of the trials.
+
+### Results: counterfactual
+
+`truth_cosine` at D = 3 dB, mean of the 9 subjects. The rank-one direction of the exact counterfactual itself has a cosine of 0.998 (square root of `true_rank_one_share`).
+
+| Direction | MDM | SPDNet |
+|---|---|---|
+| `gradient_rank1` | 0.98 | 0.69 |
+| `gradient_rank3` | 0.93 | 0.53 |
+| `gradient` | 0.86 | 0.42 |
+| `reference` (geodesic to the class mean) | 0.30 | 0.30 |
+| `random_rank1` | 0.04 | 0.03 |
+
+| `gradient_rank1` minus | MDM | Holm p | Verdict | SPDNet | Holm p | Verdict |
+|---|---|---|---|---|---|---|
+| random axis | +0.95 [+0.94; +0.95] | < 0.001 | `above_control` | +0.66 [+0.61; +0.71] | < 0.001 | `above_control` |
+| geodesic | +0.68 [+0.66; +0.71] | < 0.001 | `higher` | +0.39 [+0.33; +0.45] | < 0.001 | `higher` |
+| full gradient | +0.12 [+0.11; +0.14] | < 0.001 | `higher` | +0.27 [+0.23; +0.31] | < 0.001 | `higher` |
+
+- **One component is sufficient when the truth has one source.** It is also more correct: the other components of the gradient move the counterfactual away from the exact one.
+- **The geodesic to the class mean is not close to the exact counterfactual.** At the boundary, its counterfactual is 2.3 (MDM) and 2.2 (SPDNet) times as far from `X*` as the original trial (`remaining_distance`). It replaces the properties of the trial that do not depend on the class. For `gradient_rank1`, this value is 0.56 and 0.88.
+- **For the SPDNet, the typical margin goes too far**: `remaining_distance` of `gradient_rank1` is 1.13 at this stop, so the counterfactual is farther from `X*` than the original trial. For the MDM it is 0.80, and with D = 6 dB it is 0.38 (MDM) and 0.56 (SPDNet).
+
+### Computed after the results
+
+These values were not in the protocol, so they are descriptive.
+
+- The ratio between the distances of `gradient_rank1` and `gradient` at the boundary (means over the trials, then over the subjects) is 1.07 for the MDM with one simulated source, against 1.76 for the two hands in section 25. So the additional distance of the rank one is small when the class difference has one source. The high ratio with the hands agrees with a class difference that has several sources, but it does not prove it. For the SPDNet, the ratio is 1.89 with one source and 1.96 with the hands. So this ratio does not give the number of sources for the SPDNet: its strongest component has only 29 % of `||G||^2` with one source (77 % for the MDM).
+- Check of the simulation: with labels permuted after the simulation, the MDM has an accuracy of 0.49 and the pattern identifies the site in 0.44 of the trials (30 tasks, against 0.99 with the correct labels). The source remains the most variable part of these trials, which can explain a value above the random axis.
+
+The figure is `figures/44-source-simulee.png` (`scripts.sweeps.simulated_sources_figure`).
+
 ### Confounds and limits
 
 - The simulation has one radial dipole in a spherical head. A real source can be tangential or extended, and then its largest potential is not above it.
 - The source is independent of the rest of the signal, and its place does not change between the trials.
+- The power difference between the classes, without a model, identifies the site in all the tasks (`trials_identify`). So the five sites are easy to separate, and this test is favourable. The explanation gives the site for each trial, and the difference gives it for the mean only.
 - The five sites are the only candidates of `identified`. A different set of sites changes its values, but the control has the same candidates.
 - The test shows if the method finds a source of this type. It does not show the source of the real class difference.
+
+### Job and tables
+
+The job `simulated-sources` has 900 tasks: 2 models, 5 sites, 9 subjects and 10 draws. Each task computes the three contrasts.
+
+```bash
+source scripts/sweeps/slurm/environment.sh
+"$SWEEP_PYTHON" -m scripts.sweeps.simulated_sources
+sbatch --job-name=sweeps-batch-18 --time=01:30:00 scripts/sweeps/slurm/sweep_jobs.sbatch simulated-sources
+python -m scripts.sweeps.merge_results --results-directory <results> --output-directory results/sweeps
+python -m scripts.sweeps.simulated_sources_figure
+```
+
+The preparation runs in a job, not on the login node.
 
 ## Deviations from the notebooks
 
