@@ -2396,6 +2396,78 @@ python -m scripts.sweeps.mixed_directions_summary --results-directory results/sw
 
 `<results>` must hold the result directories of all the earlier jobs, as in section 25.
 
+## 27. One hand against the feet (`*_feet_*_explanation_checks_*`, `class_power_differences.csv`, `class_pairs_*`)
+
+The definitions, the criteria and the readings of this section were fixed before the computation.
+
+The earlier sections use the left hand and the right hand only. Imagery of the feet has another place on the scalp: the midline, near Cz. So a correct explanation must change its place and its sign when the pair of classes changes. The trials of the feet are in the same recordings of BNCI2014_001 (72 trials per class and session).
+
+Questions:
+
+1. **Place.** Does the map follow the hand (C3 for the right hand, C4 for the left hand), and does it go to the midline when a class is the feet?
+2. **Sign.** Does the counterfactual change the power of the hand area and of the midline in the expected directions?
+
+### Definitions
+
+The three pairs are left hand and right hand (section 25, not computed again), right hand and feet (`BNCI2014_001-right-hand-feet`), and left hand and feet (`BNCI2014_001-left-hand-feet`). The preparation, the models, the splits, the network seeds, the directions, the stops and the control are those of section 25. The models are trained again for each pair. The tongue is not used.
+
+Areas: the left area is C3, FC3, C5, C1 and CP3, the right area is C4, FC4, C2, C6 and CP4, and the midline is FCz, Cz and CPz.
+
+The energy of a map is the energy of the weighted components 1 to 3 of `G` (section 25) minus the energy of the random axis for the same trials. For one subject:
+
+- `follows_the_hand` = (left area - right area) for the pair right hand and feet, minus the same difference for the pair left hand and feet. It is expected positive.
+- `midline_gain` = midline energy (mean of the two pairs with the feet) minus the midline energy of the pair of the two hands. It is expected positive.
+
+Contrast of a counterfactual: `L(X)` = change of C3 minus change of Cz in dB for the right hand and the feet, and change of C4 minus change of Cz for the left hand and the feet. Imagery of a hand decreases the power of the hand area on the other side, and imagery of the feet decreases the power of the midline. So L is expected positive for the target `feet` and negative for a target hand. `contrast_agrees`, `map_correlation` and `group_contrast_agrees` (the areas in place of the electrodes) are then those of section 25.
+
+`class_power_differences.csv` has the power difference between the classes at each electrode, from all the trials and without a model. It shows if the expected difference exists in the data.
+
+### Criteria
+
+The unit is the subject (9 subjects), with 95 % Student intervals. Each Holm family is inside one model. A difference is significant when its Holm p-value is below 0.05.
+
+- **Place.** `follows_the_hand` and `midline_gain`, for the pattern and the filter: one family of 4 rows, `higher`, `lower` or `not_shown`.
+- **Sign.** `contrast_agrees` of `gradient_rank1` and `gradient_rank3` at the two stops, mean of the two pairs with the feet, minus the random axis: one family of 4 rows, `above_control`, `below_control` or `not_shown`. The same comparison for `map_correlation` is a second family.
+
+Descriptive: each pair alone, the components 1, 2 and 3, the single electrodes C3, C4 and Cz (`_single`), `group_contrast_agrees`, the accuracy and the measures of the trials.
+
+### Readings fixed before the results
+
+- **The map moves with the task** (for one model): `follows_the_hand` and `midline_gain` are both `higher` for the pattern.
+- **The map follows the hand only**: `follows_the_hand` is `higher`, and `midline_gain` is not. This can come from the data: imagery of the feet can also increase the power of the hand areas (Pfurtscheller et al., NeuroImage 31, 153-159, 2006, doi 10.1016/j.neuroimage.2005.12.003). Then the hand areas separate the classes, and the midline is not necessary.
+- **The map does not follow the hand**: `follows_the_hand` is `not_shown` or `lower` for the pattern. This is evidence against the use of the map as a place on the scalp, if the trials show the difference and the model is accurate.
+- If the trials do not show the expected difference on the midline, a missing `midline_gain` or a missing contrast is a property of the data and not an error of the explanation.
+- `not_shown` with 9 subjects does not show that there is no effect.
+
+### Confounds and limits
+
+- The three pairs share trials: each hand is in two pairs. The comparisons are between pairs of the same subjects, not between independent data.
+- Volume conduction mixes the areas: C1 and C2 are near Cz.
+- The models learn from the trials, so a map that agrees with the trials is faithful to the data. This is not a proof of the physiological source.
+- There is one data set with 9 subjects, and no replication.
+
+### Jobs and tables
+
+| Job | Tasks |
+|---|---|
+| `left-hand-feet-mdm-explanation-checks`, `right-hand-feet-mdm-explanation-checks` | 90 each |
+| `left-hand-feet-spdnet-explanation-checks`, `right-hand-feet-spdnet-explanation-checks` | 135 each |
+
+```bash
+source scripts/sweeps/slurm/environment.sh
+for hand in left right; do
+    "$SWEEP_PYTHON" -m scripts.sweeps.prepare_covariances --dataset "BNCI2014_001-$hand-hand-feet"
+done
+sbatch --job-name=sweeps-batch-17 --time=01:00:00 scripts/sweeps/slurm/sweep_jobs.sbatch \
+    left-hand-feet-spdnet-explanation-checks right-hand-feet-spdnet-explanation-checks \
+    left-hand-feet-mdm-explanation-checks right-hand-feet-mdm-explanation-checks
+python -m scripts.sweeps.merge_results --results-directory <results> --output-directory results/sweeps
+python -m scripts.sweeps.class_power_differences --output-directory results/sweeps
+python -m scripts.sweeps.class_pairs_summary --results-directory results/sweeps
+```
+
+The preparation runs in a job, not on the login node.
+
 ## Deviations from the notebooks
 
 - The notebooks run 80/20 splits and folds of one subject in memory. The sweeps compute the covariances of the 9 subjects once (`prepare_covariances`, same loading and estimator as notebook 06) and read them from one file. The sanity checks show identical results.
