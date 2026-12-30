@@ -2,7 +2,7 @@
 
 Ce document résume les résultats des notebooks 01 à 09 et des calculs sur le cluster, pour la rédaction du rapport et des comptes rendus. Chaque chiffre vient de la version commitée du notebook indiqué (exécution sur CPU). Les notebooks donnent le détail, les figures et le code.
 
-État au 29 décembre 2026. Les travaux en cours sont listés en section 10 et dans l'issue [#1](https://github.com/AlixANNERAUD/riemannian_eeg_counterfactuals/issues/1).
+État au 30 décembre 2026. Les travaux en cours sont listés en section 10 et dans l'issue [#1](https://github.com/AlixANNERAUD/riemannian_eeg_counterfactuals/issues/1).
 
 ## 1. Question
 
@@ -24,7 +24,7 @@ Deux classifieurs sont expliqués : le **MDM** (distance minimale aux centres de
 | Troisième jeu de données (8.22 à 8.26) | Cho2017 (MOABB), 52 sujets, 1 session, 64 électrodes, 200 essais (240 pour 3 sujets) |
 | Sous-ensemble d'électrodes (8.23) | 20 électrodes sensorimotrices de Lee2019_MI (54 sujets) et de Cho2017 (52 sujets), sous-matrices des covariances |
 | Montage témoin (8.24) | 20 électrodes loin du cortex moteur de Lee2019_MI (53 sujets) et de Cho2017 (52 sujets), sous-matrices des covariances |
-| Classes | main gauche, main droite |
+| Classes | main gauche, main droite ; pieds contre une main en 8.27 (BNCI2014_001) |
 | Signal | 22 électrodes (BNCI2014_001), 4 s par essai (3 s pour Cho2017), filtre 7-35 Hz |
 | Essais | 288 par sujet (144 par session), classes équilibrées |
 | Représentation | covariance empirique 22 × 22 de chaque essai (pyRiemann `Covariances()`) |
@@ -846,6 +846,27 @@ Part des contrefactuels dans le nuage (essais d'entraînement, seuil 0,85), moye
 
 **Limites.** `L` vise la moyenne de la classe cible, et la mesure favorise les points proches de cette moyenne : une partie du gain est attendue par construction. Sur Cho2017 (MDM, 3 composantes), le contrefactuel est plus central qu'un vrai essai typique (percentile médian de 0,30 et 0,31, contre 0,5). La direction mixte explique à la fois la décision et les données, donc elle est moins fidèle au modèle seul. Ce lot n'a pas de montage témoin : il ne sépare pas le nombre d'électrodes de leur position.
 
+### 8.27 Une main contre les pieds : la carte bouge-t-elle avec la tâche ? (dix-septième lot)
+
+Jusqu'ici, les deux classes étaient toujours les deux mains. BNCI2014_001 contient aussi l'imagerie des **pieds**, dont la zone motrice est sur la ligne médiane, près de Cz. Si les cartes disent où est la source, elles doivent bouger quand la tâche change. On compare donc trois paires pour les 9 sujets : les deux mains (8.25), pieds et main droite, pieds et main gauche. Les modèles sont réentraînés pour chaque paire. Les critères et les lectures ont été fixés avant le calcul. Détail : section 27 de `results/sweeps/README.md`, figure `figures/43-mains-et-pieds.png`.
+
+- « **Suit la main** » : énergie du côté gauche moins côté droit pour la paire pieds et main droite, moins la même différence pour la paire pieds et main gauche. Attendu positif.
+- « **Va vers la ligne médiane** » : énergie sur FCz, Cz et CPz avec les pieds, moins la même énergie pour les deux mains. Attendu positif.
+
+| Motif des composantes 1 à 3 | Suit la main [IC 95 %] | p Holm | Va vers la ligne médiane [IC 95 %] | p Holm |
+|---|---|---|---|---|
+| MDM | +0,28 [+0,09 ; +0,47] | 0,034 | +0,02 [−0,05 ; +0,09] | 0,50 |
+| SPDNet | +0,25 [+0,07 ; +0,43] | 0,053 | +0,03 [−0,00 ; +0,06] | 0,19 |
+| Essais seuls, sans modèle (descriptif) | +0,29 [+0,09 ; +0,48] | | +0,03 [−0,02 ; +0,07] | |
+
+- **La carte du MDM suit la main** : elle est à gauche pour la main droite et à droite pour la main gauche, pour les 9 sujets. Pour le SPDNet, la valeur est proche, mais elle passe juste au-dessus du seuil : ce n'est pas démontré.
+- **Aucune carte ne va vers la ligne médiane, et les essais non plus.** De la main vers les pieds, la puissance augmente à C3 et C4 (environ +0,65 dB) et aussi à Cz (+0,26 et +0,31 dB), alors qu'on attendait une baisse à Cz. Dans cette bande (7-35 Hz), ce sont les zones des mains qui séparent les classes. L'absence de Cz dans les cartes vient donc des données, pas de l'explication.
+- **Sens du changement** (C3 ou C4 contre Cz) : il est plus souvent celui attendu qu'avec un axe au hasard pour le SPDNet avec 3 composantes (+0,24 [+0,08 ; +0,40], p Holm 0,028). Ce n'est pas démontré pour le SPDNet de rang 1 (+0,17, p Holm 0,12) ni pour le MDM (+0,23 et +0,27, p Holm 0,15).
+- **Le changement de puissance ressemble à la différence entre les classes du sujet** plus qu'avec un axe au hasard, dans les 8 cas (p Holm au plus 0,002).
+- **Observé après coup, donc descriptif** : chez certains sujets, les essais ont un contraste opposé à celui attendu (4 cas sur 18). Le contrefactuel suit alors les essais, pas l'anatomie : avec 3 composantes, le MDM change la puissance dans le sens attendu pour 96 % des essais quand le contraste attendu existe dans les données, et pour 14 % quand il est inversé.
+
+**Limites.** Un seul jeu de données, 9 sujets, pas de réplication. Les trois paires partagent des essais. Les modèles apprennent sur les essais : une carte qui leur ressemble est fidèle aux données, ce qui ne prouve pas la source physiologique. Sans période de repos, on ne sait pas si la zone de la main perd de la puissance avec la main ou en gagne avec les pieds.
+
 ## 9. Ce qui est montré et ce qui ne l'est pas
 
 **Montré** :
@@ -867,6 +888,7 @@ Part des contrefactuels dans le nuage (essais d'entraînement, seuil 0,85), moye
 - les contrefactuels de rang 1 changent la puissance de C3 et de C4 dans le sens attendu plus souvent que des axes au hasard, dans 5 cas (jeu de données, modèle) sur 6 (8.25).
 - le contrefactuel de rang 1 du MDM sort du nuage de données de la classe cible sur BNCI2014_001 et Lee2019_MI (0,69 et 0,70 des contrefactuels dans le nuage à la frontière, 0,41 et 0,36 à la marge typique) ; celui du SPDNet y reste sur Lee2019_MI et Cho2017, mais il bouge peu et garde presque les voisins de l'essai de départ (8.25).
 - ajouter au gradient la direction de la géodésique garde les contrefactuels plus souvent dans le nuage, à rang égal : gain de 0,05 à 0,13 pour le MDM et de 0,01 à 0,03 pour le SPDNet, confirmé sur Lee2019_MI et Cho2017, et attendu en partie par construction. Avec 3 composantes, le contrefactuel du MDM sur Cho2017 remplit les deux critères de plausibilité, même à la marge typique (8.26).
+- quand on oppose une main aux pieds (BNCI2014_001, 9 sujets), le motif du MDM suit la main : du côté gauche pour la main droite, du côté droit pour la main gauche (+0,28, p Holm 0,034). Pour les deux modèles, le changement de puissance ressemble plus à la différence entre les classes du sujet qu'avec un axe au hasard (8.27).
 
 **Pas montré** :
 
@@ -874,6 +896,7 @@ Part des contrefactuels dans le nuage (essais d'entraînement, seuil 0,85), moye
 - la plus courte modification de rang 1 possible : l'optimisation trouve un minimum local, et le plancher |marge| / 2 est trop loin pour borner ce qui reste à gagner ;
 - la plus courte modification de rang 2 possible : l'optimisation trouve un minimum local près du plan du gradient (8.19) ;
 - la plausibilité des covariances modifiées : sur BNCI2014_001 et Lee2019_MI, il n'est pas montré que les contrefactuels de rang 1 ou 3 remplissent à la fois les deux critères (être dans le nuage de données, avoir les voisins d'un vrai essai de la classe cible) (8.25). Les basculements sur la frontière (marge de l'ordre de 10⁻⁷) sont fragiles, et s'en éloigner le long de l'axe du gradient fait sortir le MDM du nuage. Sur Lee2019_MI, la direction mixte réduit cette sortie sans la supprimer (0,65 dans le nuage à la marge typique avec 3 composantes). Sur BNCI2014_001, ses résultats ont servi à la choisir et ne la confirment pas (8.26) ;
+- que le motif du SPDNet suive la main (+0,25, p Holm 0,053), et que les cartes aillent vers la ligne médiane quand une classe est « pieds » : les essais eux-mêmes ne montrent pas de baisse de puissance à Cz (8.27) ;
 - que l'énergie postérieure des cartes vienne ou ne vienne pas de la flèche affichée à l'écran (8.25) ;
 - la stabilité des filtres et des motifs d'un tirage, d'une graine ou d'un sujet à l'autre ;
 - un budget justifié pour le SPDNet, qui n'a pas de centres de classe ;

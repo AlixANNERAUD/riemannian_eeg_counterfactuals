@@ -39,7 +39,11 @@ as in ``scripts/sweeps/electrode_map_figures.py``.
   RESULTS.md section 8.25;
 - ``mixed-directions.pdf``: share of the counterfactuals inside the data for
   the gradient and for the mixed direction
-  (``mixed_directions_comparisons.csv``), RESULTS.md section 8.26.
+  (``mixed_directions_comparisons.csv``), RESULTS.md section 8.26;
+- ``class-pairs.pdf``: maps of the trials and of the two models for one hand
+  against the other hand or the feet (``class_power_differences.csv``,
+  ``class_pairs_subjects.csv`` and the maps of batches 15 and 17), RESULTS.md
+  section 8.27.
 
 The French PNG figures in ``figures/`` are not changed.
 """
@@ -56,6 +60,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+from scripts.sweeps.class_pairs_figure import ENGLISH as PAIRS_ENGLISH
+from scripts.sweeps.class_pairs_figure import class_pairs_figure
 from scripts.sweeps.electrode_map_figures import montage_info
 from scripts.sweeps.explanation_checks_figure import ENGLISH, plausibility_figure
 from scripts.sweeps.mixed_directions_figure import ENGLISH as MIXED_ENGLISH
@@ -557,6 +563,7 @@ def main(arguments=None) -> None:
     comparisons = pd.read_csv(directory / "mixed_directions_comparisons.csv")
     figure = mixed_directions_figure(comparisons, MIXED_ENGLISH, (PAGE_WIDTH, 3.4))
     save(figure, output / "mixed-directions.pdf")
+    save(class_pairs_figure(directory, PAIRS_ENGLISH, (PAGE_WIDTH, 5.0), 7), output / "class-pairs.pdf")
 
 
 if __name__ == "__main__":
