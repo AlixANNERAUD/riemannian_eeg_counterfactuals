@@ -5,7 +5,7 @@ Usage, from the repository root::
     PYTHONPATH=. python memo/make_figures.py [--results-directory results/sweeps] \
         [--output-directory memo/figures]
 
-The script writes eight PDF files. It reads only committed result tables: it
+The script writes nine PDF files. It reads only committed result tables: it
 does not download EEG data and it does not run a notebook. The electrode
 positions of the scalp maps come from the ``colin27_1005`` montage of MNE,
 as in ``scripts/sweeps/electrode_map_figures.py``.
@@ -36,7 +36,10 @@ as in ``scripts/sweeps/electrode_map_figures.py``.
   (``control20_readings.csv``), RESULTS.md section 8.24;
 - ``plausibility.pdf``: share of the counterfactuals inside the data and share
   of neighbours of the target class (``explanation_checks_comparisons.csv``),
-  RESULTS.md section 8.25.
+  RESULTS.md section 8.25;
+- ``mixed-directions.pdf``: share of the counterfactuals inside the data for
+  the gradient and for the mixed direction
+  (``mixed_directions_comparisons.csv``), RESULTS.md section 8.26.
 
 The French PNG figures in ``figures/`` are not changed.
 """
@@ -55,6 +58,8 @@ import pandas as pd
 
 from scripts.sweeps.electrode_map_figures import montage_info
 from scripts.sweeps.explanation_checks_figure import ENGLISH, plausibility_figure
+from scripts.sweeps.mixed_directions_figure import ENGLISH as MIXED_ENGLISH
+from scripts.sweeps.mixed_directions_figure import mixed_directions_figure
 from scripts.sweeps.rank_two_optimisation_figure import ratios
 from scripts.sweeps.replication_figures import pooled_map
 from utilities.reporting import quantile
@@ -549,6 +554,9 @@ def main(arguments=None) -> None:
     comparisons = pd.read_csv(directory / "explanation_checks_comparisons.csv")
     figure = plausibility_figure(comparisons, ENGLISH, (PAGE_WIDTH, 3.9))
     save(figure, output / "plausibility.pdf")
+    comparisons = pd.read_csv(directory / "mixed_directions_comparisons.csv")
+    figure = mixed_directions_figure(comparisons, MIXED_ENGLISH, (PAGE_WIDTH, 3.4))
+    save(figure, output / "mixed-directions.pdf")
 
 
 if __name__ == "__main__":
