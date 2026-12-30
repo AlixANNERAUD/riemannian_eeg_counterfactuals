@@ -1,4 +1,4 @@
-"""Rows of one task of the explanation checks of batch 15 (MDM and SPDNet).
+"""Rows of one task of the explanation checks of batches 15 and 16 (MDM and SPDNet).
 
 Notation: C is the covariance of a correctly classified test trial of class c,
 t is the other class, G is the margin gradient at C in the whitened
@@ -21,6 +21,14 @@ grid point where the condition number of X is at most `MAXIMUM_CONDITION`.
 Without a crossing before this numerical limit, the search fails, and the
 column ``error`` says "numerical limit". The control has the same limit.
 
+Batch 16 (``mixed=True``) replaces ``gradient`` and ``reference`` by their
+sum D = G / ||G|| + L / ||L||, where L is the direction of the geodesic to M_t.
+``mixed`` is D, ``mixed_rank1`` and ``mixed_rank3`` keep the 1 or 3 components
+of D with the largest absolute eigenvalue. The maps are those of D. Its rows
+have two more columns: ``held_out_d5_percentile`` uses the distances to the
+test trials of class t (without the trial itself), which no direction uses,
+and ``gradient_cosine`` is <S, G> / (||S|| ||G||).
+
 The column ``row_kind`` separates four kinds of rows:
 
 - ``counterfactual``: one row per trial, direction and stop;
@@ -41,6 +49,7 @@ import numpy as np
 from scripts.sweeps import common
 
 DIRECTIONS = ("gradient_rank1", "gradient_rank3", "gradient", "reference", "random_rank1")
+MIXED_DIRECTIONS = ("gradient_rank1", "gradient_rank3", "mixed_rank1", "mixed_rank3", "mixed", "random_rank1")
 MATCHED_DIRECTION = "gradient_rank1"
 CONTROL = "random_rank1"
 STOP_BUDGETS = {"boundary": 1, "typical": 3}
@@ -75,6 +84,15 @@ def neighbourhood(Z, X_train, y_train, target) -> tuple[float, float]:
     d5 = np.mean(np.sort(distances[of_target])[:NEAREST_OF_TARGET])
     nearest = np.argsort(distances, kind="stable")[:NEAREST_OF_BOTH]
     return float(d5), float(np.mean(of_target[nearest]))
+
+
+def held_out_d5(Z, X_test, y_test, target, own_index: int | None = None) -> float:
+    """d5 of ``Z`` among the test trials of the target class, without the test trial ``own_index``."""
+    kept = y_test == target
+    if own_index is not None:
+        kept[own_index] = False
+    distances = np.sort(airm_distances(Z, X_test[kept]))
+    return float(np.mean(distances[:NEAREST_OF_TARGET]))
 
 
 def percentile(value: float, reference) -> float:
@@ -154,6 +172,21 @@ def trial_directions(C, gradient, centre, axis) -> dict:
         "reference": whitened_log(C, centre),
         CONTROL: sign * np.outer(axis, axis),
     }
+
+
+def mixed_directions(C, gradient, centre, axis) -> dict:
+    """Direction matrix S of each name of `MIXED_DIRECTIONS`: the gradient and its sum with the geodesic."""
+    from utilities.minimal_rank import magnitude_order, symmetric_components, truncated_direction
+
+    directions = trial_directions(C, gradient, centre, axis)
+    reference = directions["reference"]
+    mixed = gradient / np.linalg.norm(gradient) + reference / np.linalg.norm(reference)
+    values, vectors = symmetric_components(mixed)
+    order = magnitude_order(values)
+    directions["mixed"] = mixed
+    directions["mixed_rank1"] = truncated_direction(values, vectors, order, 1)
+    directions["mixed_rank3"] = truncated_direction(values, vectors, order, COMPONENTS)
+    return {name: directions[name] for name in MIXED_DIRECTIONS}
 
 
 def before_numerical_limit(C, S, distance: float) -> bool:
@@ -249,17 +282,19 @@ def component_maps(C, gradient, axis) -> dict:
 
 
 def task_rows(subject: int, X_train, y_train, X_test, y_test, predictions, test_index, centres: dict,
-              functions, names: list[str]) -> list[dict]:
+              functions, names: list[str], mixed: bool = False) -> list[dict]:
     """All the rows of one task. The labels are the class names.
 
     ``centres`` maps a class to its MDM mean. ``functions(target)`` returns the
     margin of a stack of matrices toward ``target`` and the margin gradient.
+    ``mixed`` selects the directions and the columns of batch 16.
     """
     from utilities.counterfactuals import distance_to_centre, other_class
 
     classes = list(centres)
     functions = {target: functions(target) for target in classes}
-    rows, references, levels = [], {}, {}
+    rows, references, levels, held_out_references = [], {}, {}, {}
+    build_directions = mixed_directions if mixed else trial_directions
     for target in classes:
         members = np.flatnonzero(y_test == target)
         found = [neighbourhood(X_test[index], X_train, y_train, target) for index in members]
@@ -270,6 +305,12 @@ def task_rows(subject: int, X_train, y_train, X_test, y_test, predictions, test_
                          "subject_trial_index": int(test_index[index]), "target_class": target, "d5": d5,
                          "d5_percentile": percentile(d5, references[target]),
                          "target_neighbour_share": share})
+        if mixed:
+            held_out = np.array([held_out_d5(X_test[index], X_test, y_test, target, index)
+                                 for index in members])
+            held_out_references[target] = held_out
+            for row, value in zip(rows[len(rows) - len(members):], held_out):
+                row["held_out_d5_percentile"] = percentile(value, held_out)
 
     lateral = lateral_power(X_train, y_train)
     correct = np.flatnonzero(predictions == y_test)
@@ -283,11 +324,15 @@ def task_rows(subject: int, X_train, y_train, X_test, y_test, predictions, test_
             budget = distance_to_centre(C, centres[target])
             gradient = gradient_function(C)
             axis = control_axis(subject, int(test_index[index]), len(C))
-            directions = trial_directions(C, gradient, centres[target], axis)
+            directions = build_directions(C, gradient, centres[target], axis)
             original_d5, original_share = neighbourhood(C, X_train, y_train, target)
             original = {"original_d5": original_d5,
                         "original_d5_percentile": percentile(original_d5, references[target]),
                         "original_target_neighbour_share": original_share}
+            if mixed:
+                original_held_out = held_out_d5(C, X_test, y_test, target)
+                original["original_held_out_d5_percentile"] = percentile(original_held_out,
+                                                                         held_out_references[target])
             trial_rows = []
             searches = search_directions(C, directions, margins, budget, levels[target])
             for name, stop, minimum, found in searches:
@@ -300,8 +345,15 @@ def task_rows(subject: int, X_train, y_train, X_test, y_test, predictions, test_
                     d5, share = neighbourhood(X, X_train, y_train, target)
                     row.update(d5=d5, d5_percentile=percentile(d5, references[target]),
                                target_neighbour_share=share, **contrast_columns(C, X, target, lateral, names))
+                if mixed:
+                    S = directions[name]
+                    scale = np.linalg.norm(S) * np.linalg.norm(gradient)
+                    row["gradient_cosine"] = float(np.sum(S * gradient) / scale)
+                    if found["success"]:
+                        held_out = held_out_d5(X, X_test, y_test, target)
+                        row["held_out_d5_percentile"] = percentile(held_out, held_out_references[target])
                 trial_rows.append(row)
-            for key, energy in component_maps(C, gradient, axis).items():
+            for key, energy in component_maps(C, directions.get("mixed", gradient), axis).items():
                 map_sums[key] = map_sums.get(key, 0) + energy
             map_count += 1
             rows.extend(trial_rows)

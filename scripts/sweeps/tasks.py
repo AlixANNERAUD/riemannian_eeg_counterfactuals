@@ -235,6 +235,22 @@ for _prefix, _dataset in _REMOVAL_DATASETS:
         "parameters": {"subject": datasets.settings(_dataset).subjects, "split_seed": _SPLIT_GRID},
     }
 
+# Batch 16: directions that mix the gradient with the geodesic to the target mean. BNCI2014_001 is the
+# development dataset, Lee2019_MI and Cho2017 confirm. The MDM also runs with the 20 sensorimotor electrodes.
+for _prefix, _dataset, _models in (
+        ("", datasets.DEFAULT_DATASET, ("mdm", "spdnet")), ("lee2019-mi-", "Lee2019_MI", ("mdm", "spdnet")),
+        ("cho2017-", "Cho2017", ("mdm", "spdnet")),
+        ("lee2019-mi-sensorimotor20-", "Lee2019_MI-sensorimotor20", ("mdm",)),
+        ("cho2017-sensorimotor20-", "Cho2017-sensorimotor20", ("mdm",))):
+    for _model in _models:
+        _parameters = {"subject": datasets.settings(_dataset).subjects, "split_seed": _SPLIT_GRID}
+        if _model == "spdnet":
+            _parameters.update(split_seed=_NETWORK_SPLIT_GRID, network_seed=(42, 0, 1))
+        JOBS[f"{_prefix}{_model}-mixed-directions"] = {
+            "module": f"scripts.sweeps.{_model}_mixed_directions", "dataset": _dataset,
+            "parameters": _parameters,
+        }
+
 _FILE_NAME_LABELS = {
     "subject": "subject",
     "test_subject": "test-subject",

@@ -60,6 +60,7 @@ python -m scripts.sweeps.merge_results --results-directory sweep-results --outpu
 | 13 | 23 | the 9 jobs of section 23 | `0b4eca1` (preparation `4281c78`) | 15 December | preparation 3521252, sweep 3521267, resume 3521268 | 6550 | 1 h 34 min 20 s (preparation 2 min 46 s) | No task log has an error. |
 | 14 | 24 | the 7 jobs of section 24 | `86f361e` (preparation `c8ab740`) | 15 December | preparation 3521976, sweep 3522015, resume 3522016 | 4920 | 48 min 22 s (preparation 2 min 22 s) | No task log has an error. |
 | 15 | 25 | the 13 jobs of section 25 | `6cd7af8`; 856 tasks again with `413dbc0` | 29 December | preparation 3538232, sweep 3538233, resume 3538234, tasks computed again 3541826, merge 3541827 | 4265; 856 | 2 h 9 min 29 s (preparation 19 min 24 s); 47 min 5 s | 856 tasks computed again after the numerical limit rule of section 25. |
+| 16 | 26 | the 8 jobs of section 26 | `18d52d4` (BNCI2014_001), `b0694b3` (Lee2019_MI, Cho2017); summary `c63951e` | 29 and 30 December | prototype 3544897, BNCI2014_001 3545665, sweep 3545695, resume 3545696, merge 3545697 | 225 + 3560 = 3785 | 1 min 32 s; 2 h 31 min 1 s (median 25 min and 11 min per SPDNet task on Lee2019_MI and Cho2017) | No task log has an error. |
 
 All the tasks of each batch completed without errors, and each resume job found no pending task.
 
@@ -2134,6 +2135,266 @@ python -m scripts.sweeps.explanation_checks_summary --results-directory results/
 **Superseded runs.** The first merge (3538235) stopped, because 1638 trials had a numerical error: 1286 (MDM) and 342 (SPDNet) of Lee2019_MI, and 10 (MDM) of Cho2017. A first rule (`664f38b`, 168 tasks computed again, job 3540731) left 137 errors. The final rule (`413dbc0`) replaced it, and 856 tasks were computed again. They are all the tasks with a ray that can pass the limit: the condition number of `X(r)` is at most the condition number of `C` multiplied by exp(√2 r), and a task is selected if this bound passes 1e13 for one of its rows. A row of these 856 tasks that did not reach the numerical limit is identical before and after the final rule, except 507 rows of `random_rank1` at the stop `typical`: they fail because `gradient_rank1` now fails. After the final run, the searches at the numerical limit are at the stop `typical`, except 5 rows at the boundary. For `gradient_rank1`, they are 2998 of the 23322 trials of Lee2019_MI (MDM), 346 of 43708 (Lee2019_MI, SPDNet) and 162 of 12504 (Cho2017, MDM). BNCI2014_001 has none.
 
 `<results>` must hold the result directories of all the earlier jobs (symbolic links, as in the earlier batches) and of batch 15. Else the merge writes `manifest.json` without the earlier jobs.
+
+## 26. Counterfactuals that follow the gradient and the data (`*_mixed_directions_*`)
+
+The criteria were fixed before the computation on Lee2019_MI and Cho2017, and completed before a result of these data sets was read (see Criteria).
+
+Section 25 shows that the rank-one counterfactuals of the MDM leave the data of the target class. The gradient knows the model and not the data. Questions:
+
+1. Does a direction that also points to the target class keep the counterfactual inside the data, at the same rank?
+2. What does this cost: distance, failed searches, agreement with the gradient, left and right contrast?
+3. Does the montage of 20 sensorimotor electrodes (section 23) keep the counterfactuals of the MDM inside the data?
+
+### Definitions
+
+The notation, the models, the splits, the trials, the stops, the numerical limit and the plausibility measures are those of section 25, except `L` and `D`: here, they are directions and not the contrast and the class difference. `L` is the direction of the geodesic from `C` to `M_t` in the whitened coordinates of `C`. The mixed direction is
+
+`D = G / ||G||_F + L / ||L||_F`.
+
+For the MDM, `G` is the difference of the unit directions to the two class means. So `D` gives more weight to the target mean, and it adds no other direction.
+
+`mixed` is `D`. `mixed_rank1` and `mixed_rank3` keep the 1 or 3 components of `D` with the largest absolute eigenvalue. Each component has a filter, a pattern and a sign, as a component of `G`. For the SPDNet, `M_t` is the MDM mean of the training trials: the network does not use it. The jobs compute `gradient_rank1`, `gradient_rank3` and `random_rank1` again, with the values of section 25.
+
+**Held-out plausibility.** The measure of section 25 uses the distances to the training trials, and `M_t` is the mean of the same trials. So `held_out_inside_share` uses the test trials of class t, which no direction uses: d5 is the mean distance to the 5 nearest test trials of class t, and a real trial does not count itself.
+
+`gradient_cosine` is `<S, G> / (||S||_F ||G||_F)`. It is the first-order efficiency of a direction for the margin (1 for `G`).
+
+### Development on BNCI2014_001
+
+BNCI2014_001 is the development data set. So its results select the direction and do not confirm it. A prototype (MDM, 9 subjects, splits 0 to 2, job 3544897) compared these candidates, at ranks 1 and 3:
+
+- the axis that maximises `|u^T G u| sqrt(v(u) + a v0)`, where `v(u)` is the variance of the target training trials along u and `v0` is its mean over the electrodes, for `a` = 0, 0.3 and 3. For rank 3, the next axes are orthogonal to the first ones;
+- `G / ||G|| + b L / ||L||` for `b` = 0.5, 1 and 2;
+- the 3 strongest components of `L`.
+
+Means of the subjects at the stops `boundary` / `typical`:
+
+| Direction | Successful searches | Distance (median) | Inside, training trials | Inside, test trials |
+|---|---|---|---|---|
+| `gradient_rank1` | 0.979 / 0.963 | 0.91 / 2.30 | 0.72 / 0.45 | 0.75 / 0.50 |
+| variance, `a` = 0, rank 1 | 0.960 / 0.946 | 1.01 / 2.56 | 0.69 / 0.37 | 0.74 / 0.41 |
+| variance, `a` = 0.3, rank 1 | 0.963 / 0.946 | 1.00 / 2.48 | 0.70 / 0.40 | 0.74 / 0.43 |
+| variance, `a` = 3, rank 1 | 0.970 / 0.953 | 0.91 / 2.29 | 0.73 / 0.48 | 0.77 / 0.51 |
+| mixed, `b` = 0.5, rank 1 | 0.993 / 0.995 | 0.90 / 2.07 | 0.81 / 0.59 | 0.84 / 0.62 |
+| mixed, `b` = 1, rank 1 | 0.994 / 0.995 | 0.96 / 2.12 | 0.84 / 0.63 | 0.87 / 0.66 |
+| mixed, `b` = 2, rank 1 | 0.968 / 0.959 | 1.16 / 2.53 | 0.87 / 0.59 | 0.89 / 0.62 |
+| `gradient_rank3` | 0.999 / 0.999 | 0.66 / 1.46 | 0.82 / 0.67 | 0.84 / 0.71 |
+| variance, `a` = 0, rank 3 | 0.997 / 0.999 | 0.77 / 1.70 | 0.79 / 0.57 | 0.83 / 0.64 |
+| variance, `a` = 0.3, rank 3 | 0.997 / 0.999 | 0.75 / 1.66 | 0.80 / 0.60 | 0.83 / 0.65 |
+| variance, `a` = 3, rank 3 | 0.999 / 1.000 | 0.69 / 1.51 | 0.82 / 0.67 | 0.84 / 0.71 |
+| mixed, `b` = 0.5, rank 3 | 1.000 / 1.000 | 0.66 / 1.35 | 0.91 / 0.86 | 0.92 / 0.89 |
+| mixed, `b` = 1, rank 3 | 1.000 / 1.000 | 0.71 / 1.40 | 0.95 / 0.93 | 0.95 / 0.95 |
+| mixed, `b` = 2, rank 3 | 1.000 / 1.000 | 0.85 / 1.60 | 0.98 / 0.96 | 0.98 / 0.98 |
+| geodesic, rank 3 | 0.811 / 0.746 | 1.65 / 3.35 | 0.97 / 0.64 | 0.99 / 0.73 |
+
+The variance criterion gives no clear gain, and `a` = 0 is worse than the gradient. One possible reason: at first order, the mean change of the squared distance to all the target trials depends on their mean position only. This does not describe d5 or a long step. The mixed direction with `b` = 1 (equal weights) goes to the confirmation. `b` = 2 is more often inside at rank 3, but not at rank 1 at the typical margin. It is also longer, and it fails more often at rank 1. The prototype script is not in the repository.
+
+### Criteria
+
+The unit is the subject. The criteria apply to Lee2019_MI and Cho2017, for each model. The same rows of BNCI2014_001 are development results. Each Holm family has 4 rows ({rank 1, rank 3} x {`boundary`, `typical`}) inside one data set, model and measure.
+
+A review of this section completed the criteria during the computation and before a confirmation result was read: the rule of `held_out_inside_share`, the unit of a confirmation and the role of the montages.
+
+- **Absolute.** `inside` / `outside` and `like_target` / `not_like_target` for `mixed_rank1` and `mixed_rank3`, with the rules and thresholds of section 25. `held_out_inside_share` has the rule of `inside_share`. A row (rank and stop) is inside the data only if the two measures are `inside`. The gradient rows have the same verdicts, for the comparison. `like_target` uses the training trials only.
+- **Gain.** `inside_share` and `held_out_inside_share` of `mixed` minus `gradient` at the same rank and stop, on the trials where both searches succeed: `higher`, `lower` or `not_shown` (Holm p below 0.05). A row has a gain on a data set only if the two measures are `higher`. The gain of a model at one rank and stop is confirmed if the row has a gain on Lee2019_MI and on Cho2017.
+- **Contrast.** The same comparison for `contrast_agrees`. `lower` means that the mixed direction loses a part of the expected left and right contrast.
+- **Montage.** `inside_share` with the 20 sensorimotor electrodes minus all the electrodes, MDM, paired by subject (the trials are not the same). The 8 rows ({gradient, mixed} x rank x stop) of one data set are one Holm family. For Lee2019_MI, this comparison uses the 48 subjects of the two montages, and the other rows with 20 electrodes use 54 subjects. The absolute and gain verdicts with 20 electrodes are secondary: they do not enter in the confirmation.
+
+Descriptive: the distance ratio mixed / gradient (median of a subject), the difference of the success rates, `gradient_cosine`, `map_correlation`, the median `held_out_d5_percentile` and the values of `mixed`.
+
+### Results: gain and cost of the mixed direction
+
+`mixed` minus `gradient` at the same rank and stop, on the trials where both searches succeed: mean of the subjects and 95 % interval. `Gain` is `yes` if the two measures are `higher`. The last four columns are descriptive.
+
+| Data set, model | Rank, stop | Inside, training trials | Holm p | Inside, held-out trials | Holm p | Gain | `contrast_agrees` | Holm p | Verdict | Distance ratio | Success rate | `gradient_cosine` | `map_correlation` |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Lee2019_MI, MDM | rank 1, `boundary` | +0.046 [+0.036; +0.057] | 1.5e-11 | +0.047 [+0.034; +0.060] | 2.4e-09 | yes | +0.006 [−0.023; +0.035] | 1 | `not_shown` | 1.03 | +0.016 | −0.06 | −0.02 |
+| Lee2019_MI, MDM | rank 3, `boundary` | +0.072 [+0.060; +0.085] | 1.7e-14 | +0.063 [+0.049; +0.077] | 8.7e-12 | yes | −0.016 [−0.044; +0.012] | 0.98 | `not_shown` | 1.10 | +0.021 | −0.11 | −0.06 |
+| Lee2019_MI, MDM | rank 1, `typical` | +0.061 [+0.048; +0.075] | 8.8e-12 | +0.071 [+0.056; +0.086] | 8.7e-12 | yes | +0.013 [−0.020; +0.045] | 1 | `not_shown` | 0.95 | +0.036 | −0.06 | −0.02 |
+| Lee2019_MI, MDM | rank 3, `typical` | +0.119 [+0.102; +0.135] | 2.7e-18 | +0.126 [+0.102; +0.150] | 2.6e-13 | yes | −0.008 [−0.031; +0.015] | 1 | `not_shown` | 1.02 | +0.028 | −0.11 | −0.02 |
+| Lee2019_MI, SPDNet | rank 1, `boundary` | +0.011 [+0.007; +0.016] | 3.1e-06 | +0.007 [+0.005; +0.009] | 7.4e-09 | yes | −0.011 [−0.035; +0.013] | 1 | `not_shown` | 1.07 | −0.005 | −0.05 | −0.00 |
+| Lee2019_MI, SPDNet | rank 3, `boundary` | +0.012 [+0.008; +0.017] | 3.1e-06 | +0.007 [+0.005; +0.009] | 4.2e-08 | yes | −0.005 [−0.023; +0.013] | 1 | `not_shown` | 1.11 | +0.000 | −0.09 | −0.04 |
+| Lee2019_MI, SPDNet | rank 1, `typical` | +0.019 [+0.013; +0.026] | 4.1e-07 | +0.013 [+0.008; +0.017] | 2.5e-07 | yes | −0.015 [−0.036; +0.005] | 0.57 | `not_shown` | 1.07 | −0.012 | −0.05 | −0.00 |
+| Lee2019_MI, SPDNet | rank 3, `typical` | +0.020 [+0.013; +0.027] | 3.1e-06 | +0.012 [+0.009; +0.015] | 8.3e-10 | yes | −0.003 [−0.022; +0.016] | 1 | `not_shown` | 1.11 | −0.000 | −0.09 | −0.04 |
+| Cho2017, MDM | rank 1, `boundary` | +0.065 [+0.053; +0.077] | 7.3e-15 | +0.050 [+0.038; +0.061] | 2.3e-11 | yes | −0.019 [−0.055; +0.017] | 0.61 | `not_shown` | 1.11 | +0.003 | −0.06 | −0.03 |
+| Cho2017, MDM | rank 3, `boundary` | +0.066 [+0.052; +0.079] | 2.4e-13 | +0.046 [+0.032; +0.059] | 7.4e-09 | yes | −0.030 [−0.063; +0.004] | 0.32 | `not_shown` | 1.18 | +0.001 | −0.11 | −0.10 |
+| Cho2017, MDM | rank 1, `typical` | +0.107 [+0.090; +0.124] | 1.1e-16 | +0.095 [+0.078; +0.112] | 7.4e-15 | yes | −0.019 [−0.056; +0.017] | 0.61 | `not_shown` | 1.03 | +0.015 | −0.06 | −0.02 |
+| Cho2017, MDM | rank 3, `typical` | +0.131 [+0.109; +0.153] | 1.3e-15 | +0.105 [+0.082; +0.129] | 8.6e-12 | yes | −0.021 [−0.053; +0.012] | 0.61 | `not_shown` | 1.11 | +0.001 | −0.11 | −0.07 |
+| Cho2017, SPDNet | rank 1, `boundary` | +0.016 [+0.011; +0.022] | 1.6e-06 | +0.013 [+0.006; +0.020] | 0.0013 | yes | −0.018 [−0.048; +0.011] | 0.84 | `not_shown` | 1.08 | −0.000 | −0.05 | −0.04 |
+| Cho2017, SPDNet | rank 3, `boundary` | +0.016 [+0.008; +0.023] | 0.00015 | +0.013 [+0.005; +0.021] | 0.0027 | yes | −0.009 [−0.032; +0.013] | 0.84 | `not_shown` | 1.12 | +0.000 | −0.09 | −0.04 |
+| Cho2017, SPDNet | rank 1, `typical` | +0.028 [+0.021; +0.034] | 4.4e-10 | +0.021 [+0.013; +0.029] | 4.2e-06 | yes | −0.018 [−0.046; +0.011] | 0.84 | `not_shown` | 1.07 | −0.005 | −0.05 | −0.04 |
+| Cho2017, SPDNet | rank 3, `typical` | +0.027 [+0.014; +0.040] | 0.00015 | +0.022 [+0.009; +0.035] | 0.0024 | yes | −0.010 [−0.031; +0.012] | 0.84 | `not_shown` | 1.12 | +0.000 | −0.09 | −0.03 |
+
+- **The gain is confirmed for the two models, at the two ranks and the two stops** (16 differences, all `higher`). For the MDM, the mixed direction adds 0.05 to 0.13 to the share inside the data. For the SPDNet, it adds 0.01 to 0.03 only, because the gradient is already inside.
+- **Cost.** The flip distance is 0.95 to 1.18 times the distance of the gradient. `gradient_cosine` decreases by 0.05 to 0.11. The MDM fails less often (the success rate increases by up to 0.036), and the SPDNet fails a little more often at rank one (by up to 0.012).
+- **Contrast.** No loss of the left and right contrast is shown. The intervals include a loss of up to 0.06, so a small loss is not excluded.
+- `map_correlation` decreases in each row (by 0.00 to 0.10). The limits below expected an increase by construction, and the results do not show it.
+
+### Results: plausibility of the mixed direction
+
+| Data set, model | Direction, stop | Failed searches | Inside, training trials | Verdict | Inside, held-out trials | Verdict | Target neighbours, difference from the real trials | Verdict |
+|---|---|---|---|---|---|---|---|---|
+| Lee2019_MI, MDM | `mixed_rank1`, `boundary` | 8.7 % | 0.73 [0.69; 0.78] | `outside` | 0.82 [0.78; 0.86] | `inconclusive` | −0.06 [−0.09; −0.03] | `like_target` |
+| Lee2019_MI, MDM | `mixed_rank3`, `boundary` | 1.6 % | 0.85 [0.80; 0.89] | `inconclusive` | 0.89 [0.85; 0.93] | `inside` | −0.05 [−0.09; −0.02] | `like_target` |
+| Lee2019_MI, MDM | `mixed_rank1`, `typical` | 12.3 % | 0.41 [0.34; 0.47] | `outside` | 0.51 [0.45; 0.58] | `outside` | +0.06 [+0.04; +0.08] | `like_target` |
+| Lee2019_MI, MDM | `mixed_rank3`, `typical` | 4.1 % | 0.65 [0.58; 0.72] | `outside` | 0.73 [0.68; 0.79] | `outside` | +0.07 [+0.05; +0.08] | `like_target` |
+| Lee2019_MI, SPDNet | `mixed_rank1`, `boundary` | 0.5 % | 0.92 [0.89; 0.96] | `inside` | 0.93 [0.90; 0.97] | `inside` | −0.12 [−0.17; −0.08] | `inconclusive` |
+| Lee2019_MI, SPDNet | `mixed_rank3`, `boundary` | 0.0 % | 0.93 [0.89; 0.96] | `inside` | 0.94 [0.90; 0.97] | `inside` | −0.13 [−0.17; −0.08] | `inconclusive` |
+| Lee2019_MI, SPDNet | `mixed_rank1`, `typical` | 2.2 % | 0.92 [0.88; 0.95] | `inside` | 0.93 [0.90; 0.97] | `inside` | −0.09 [−0.13; −0.06] | `inconclusive` |
+| Lee2019_MI, SPDNet | `mixed_rank3`, `typical` | 0.4 % | 0.93 [0.90; 0.97] | `inside` | 0.94 [0.90; 0.98] | `inside` | −0.10 [−0.14; −0.06] | `inconclusive` |
+| Cho2017, MDM | `mixed_rank1`, `boundary` | 0.8 % | 0.88 [0.85; 0.91] | `inconclusive` | 0.92 [0.89; 0.94] | `inside` | −0.01 [−0.03; +0.01] | `like_target` |
+| Cho2017, MDM | `mixed_rank3`, `boundary` | 0.0 % | 0.96 [0.94; 0.97] | `inside` | 0.97 [0.97; 0.98] | `inside` | −0.01 [−0.03; +0.01] | `like_target` |
+| Cho2017, MDM | `mixed_rank1`, `typical` | 0.8 % | 0.70 [0.64; 0.77] | `outside` | 0.78 [0.71; 0.84] | `outside` | +0.07 [+0.06; +0.08] | `like_target` |
+| Cho2017, MDM | `mixed_rank3`, `typical` | 0.1 % | 0.91 [0.88; 0.95] | `inside` | 0.94 [0.91; 0.97] | `inside` | +0.08 [+0.07; +0.09] | `like_target` |
+| Cho2017, SPDNet | `mixed_rank1`, `boundary` | 0.0 % | 0.95 [0.93; 0.97] | `inside` | 0.96 [0.94; 0.97] | `inside` | −0.05 [−0.08; −0.03] | `like_target` |
+| Cho2017, SPDNet | `mixed_rank3`, `boundary` | 0.0 % | 0.95 [0.94; 0.97] | `inside` | 0.96 [0.95; 0.97] | `inside` | −0.05 [−0.08; −0.03] | `like_target` |
+| Cho2017, SPDNet | `mixed_rank1`, `typical` | 0.5 % | 0.95 [0.92; 0.97] | `inside` | 0.95 [0.94; 0.97] | `inside` | −0.03 [−0.06; −0.01] | `like_target` |
+| Cho2017, SPDNet | `mixed_rank3`, `typical` | 0.0 % | 0.96 [0.95; 0.97] | `inside` | 0.97 [0.96; 0.97] | `inside` | −0.04 [−0.06; −0.01] | `like_target` |
+
+- **MDM on Cho2017: `mixed_rank3` is inside the data and `like_target` at the two stops.** At the boundary, `gradient_rank3` has the same verdicts already. At the typical margin, `gradient_rank3` is `outside` for the training trials and `inconclusive` for the held-out trials.
+- **MDM on Lee2019_MI: the mixed direction is not enough.** `mixed_rank3` is `inconclusive` at the boundary for the training trials (`inside` for the held-out trials) and `outside` at the typical margin.
+- **One component is not enough for the MDM.** `mixed_rank1` is `outside` at the typical margin on the two data sets. At the boundary, no data set has the two measures `inside`.
+- **SPDNet: all the rows are `inside`, as for the gradient** (section 25). The neighbours have the same verdicts as for the gradient: `like_target` on Cho2017, `inconclusive` on Lee2019_MI.
+
+Median percentile of the held-out distance (`held_out_d5_percentile`, median of a subject, then mean of the subjects). A typical real trial has 0.5, and a smaller value is more central:
+
+| Data set, model | Stop | `original` | `gradient_rank1` | `mixed_rank1` | `gradient_rank3` | `mixed_rank3` | `mixed` | `mixed`: inside, held-out trials |
+|---|---|---|---|---|---|---|---|---|
+| BNCI2014_001 (development), MDM | `boundary` | 0.68 | 0.78 | 0.64 | 0.70 | 0.42 | 0.23 | 0.98 |
+| BNCI2014_001 (development), MDM | `typical` | 0.68 | 0.92 | 0.83 | 0.82 | 0.38 | 0.04 | 0.99 |
+| BNCI2014_001 (development), SPDNet | `boundary` | 0.68 | 0.70 | 0.57 | 0.64 | 0.46 | 0.33 | 0.95 |
+| BNCI2014_001 (development), SPDNet | `typical` | 0.68 | 0.78 | 0.61 | 0.65 | 0.32 | 0.09 | 0.98 |
+| Lee2019_MI, MDM | `boundary` | 0.55 | 0.77 | 0.73 | 0.69 | 0.59 | 0.26 | 0.97 |
+| Lee2019_MI, MDM | `typical` | 0.55 | 0.95 | 0.92 | 0.86 | 0.76 | 0.16 | 0.97 |
+| Lee2019_MI, SPDNet | `boundary` | 0.55 | 0.55 | 0.52 | 0.53 | 0.50 | 0.40 | 0.95 |
+| Lee2019_MI, SPDNet | `typical` | 0.55 | 0.58 | 0.53 | 0.54 | 0.48 | 0.29 | 0.96 |
+| Cho2017, MDM | `boundary` | 0.47 | 0.64 | 0.49 | 0.54 | 0.30 | 0.08 | 0.99 |
+| Cho2017, MDM | `typical` | 0.47 | 0.85 | 0.70 | 0.69 | 0.31 | 0.00 | 0.99 |
+| Cho2017, SPDNet | `boundary` | 0.51 | 0.52 | 0.46 | 0.50 | 0.44 | 0.26 | 0.97 |
+| Cho2017, SPDNet | `typical` | 0.51 | 0.56 | 0.45 | 0.51 | 0.40 | 0.10 | 0.98 |
+
+- On Cho2017 (MDM), `mixed_rank3` is more central than a typical real trial (0.30 and 0.31, and 0.47 for the original trials). On Lee2019_MI (MDM), it is less central (0.59 and 0.76).
+- `mixed` (full rank) has a share of 0.95 to 0.99 inside the data, but its median percentile is 0.00 to 0.40. It is thus more central than the real trials.
+
+### Results: 20 sensorimotor electrodes (MDM)
+
+`inside_share` with 20 electrodes minus all the electrodes, paired by subject:
+
+| Data set | Direction, stop | Subjects | 20 minus all electrodes | Holm p | Verdict |
+|---|---|---|---|---|---|
+| Lee2019_MI | `gradient_rank1`, `boundary` | 48 | +0.068 [+0.030; +0.107] | 0.0016 | `higher` |
+| Lee2019_MI | `gradient_rank1`, `typical` | 47 | +0.132 [+0.069; +0.196] | 0.00045 | `higher` |
+| Lee2019_MI | `gradient_rank3`, `boundary` | 48 | +0.038 [+0.004; +0.072] | 0.029 | `higher` |
+| Lee2019_MI | `gradient_rank3`, `typical` | 47 | +0.120 [+0.062; +0.178] | 0.00045 | `higher` |
+| Lee2019_MI | `mixed_rank1`, `boundary` | 48 | +0.105 [+0.070; +0.140] | 1.4e-06 | `higher` |
+| Lee2019_MI | `mixed_rank1`, `typical` | 47 | +0.189 [+0.127; +0.252] | 1.4e-06 | `higher` |
+| Lee2019_MI | `mixed_rank3`, `boundary` | 48 | +0.075 [+0.048; +0.102] | 7.5e-06 | `higher` |
+| Lee2019_MI | `mixed_rank3`, `typical` | 48 | +0.203 [+0.158; +0.249] | 6e-11 | `higher` |
+| Cho2017 | `gradient_rank1`, `boundary` | 52 | +0.050 [+0.021; +0.079] | 0.0064 | `higher` |
+| Cho2017 | `gradient_rank1`, `typical` | 52 | +0.085 [+0.031; +0.139] | 0.01 | `higher` |
+| Cho2017 | `gradient_rank3`, `boundary` | 52 | +0.006 [−0.010; +0.021] | 0.47 | `not_shown` |
+| Cho2017 | `gradient_rank3`, `typical` | 52 | +0.029 [−0.009; +0.068] | 0.27 | `not_shown` |
+| Cho2017 | `mixed_rank1`, `boundary` | 52 | +0.052 [+0.029; +0.075] | 0.00021 | `higher` |
+| Cho2017 | `mixed_rank1`, `typical` | 52 | +0.123 [+0.071; +0.175] | 0.00013 | `higher` |
+| Cho2017 | `mixed_rank3`, `boundary` | 52 | +0.008 [+0.001; +0.015] | 0.077 | `not_shown` |
+| Cho2017 | `mixed_rank3`, `typical` | 52 | +0.048 [+0.019; +0.076] | 0.0069 | `higher` |
+
+- **The montage of 20 electrodes keeps the counterfactuals inside the data more often**: 8 rows of 8 on Lee2019_MI, 5 of 8 on Cho2017.
+
+Secondary verdicts with 20 electrodes (they do not enter in the confirmation):
+
+| Data set, model | Direction, stop | Failed searches | Inside, training trials | Verdict | Inside, held-out trials | Verdict | Target neighbours, difference from the real trials | Verdict |
+|---|---|---|---|---|---|---|---|---|
+| Lee2019_MI, 20 electrodes, MDM | `mixed_rank1`, `boundary` | 3.7 % | 0.84 [0.81; 0.88] | `inconclusive` | 0.90 [0.87; 0.92] | `inside` | −0.10 [−0.14; −0.06] | `inconclusive` |
+| Lee2019_MI, 20 electrodes, MDM | `mixed_rank3`, `boundary` | 0.2 % | 0.92 [0.89; 0.95] | `inside` | 0.95 [0.93; 0.97] | `inside` | −0.10 [−0.14; −0.06] | `inconclusive` |
+| Lee2019_MI, 20 electrodes, MDM | `mixed_rank1`, `typical` | 5.2 % | 0.60 [0.54; 0.66] | `outside` | 0.69 [0.64; 0.74] | `outside` | +0.05 [+0.04; +0.06] | `like_target` |
+| Lee2019_MI, 20 electrodes, MDM | `mixed_rank3`, `typical` | 1.2 % | 0.85 [0.81; 0.90] | `inconclusive` | 0.90 [0.87; 0.94] | `inside` | +0.06 [+0.05; +0.07] | `like_target` |
+| Cho2017, 20 electrodes, MDM | `mixed_rank1`, `boundary` | 0.7 % | 0.93 [0.92; 0.95] | `inside` | 0.96 [0.95; 0.97] | `inside` | −0.04 [−0.06; −0.01] | `like_target` |
+| Cho2017, 20 electrodes, MDM | `mixed_rank3`, `boundary` | 0.0 % | 0.96 [0.95; 0.97] | `inside` | 0.98 [0.97; 0.98] | `inside` | −0.04 [−0.06; −0.01] | `like_target` |
+| Cho2017, 20 electrodes, MDM | `mixed_rank1`, `typical` | 1.1 % | 0.83 [0.78; 0.88] | `inconclusive` | 0.88 [0.84; 0.91] | `inconclusive` | +0.07 [+0.06; +0.08] | `like_target` |
+| Cho2017, 20 electrodes, MDM | `mixed_rank3`, `typical` | 0.0 % | 0.96 [0.94; 0.98] | `inside` | 0.97 [0.97; 0.98] | `inside` | +0.07 [+0.06; +0.08] | `like_target` |
+
+| Data set, model | Rank, stop | Inside, training trials | Holm p | Inside, held-out trials | Holm p | Gain | `contrast_agrees` | Holm p | Verdict | Distance ratio | Success rate | `gradient_cosine` | `map_correlation` |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Lee2019_MI, 20 electrodes, MDM | rank 1, `boundary` | +0.083 [+0.065; +0.102] | 4.7e-12 | +0.069 [+0.053; +0.086] | 4.8e-11 | yes | −0.038 [−0.064; −0.012] | 0.014 | `lower` | 1.05 | +0.023 | −0.10 | −0.05 |
+| Lee2019_MI, 20 electrodes, MDM | rank 3, `boundary` | +0.102 [+0.076; +0.127] | 1.3e-10 | +0.078 [+0.056; +0.101] | 5.2e-09 | yes | −0.010 [−0.031; +0.010] | 0.65 | `not_shown` | 1.10 | +0.016 | −0.16 | −0.06 |
+| Lee2019_MI, 20 electrodes, MDM | rank 1, `typical` | +0.126 [+0.104; +0.148] | 2.2e-15 | +0.135 [+0.111; +0.159] | 8e-15 | yes | −0.042 [−0.067; −0.016] | 0.0082 | `lower` | 0.97 | +0.040 | −0.10 | −0.05 |
+| Lee2019_MI, 20 electrodes, MDM | rank 3, `typical` | +0.201 [+0.164; +0.238] | 1.2e-14 | +0.186 [+0.143; +0.229] | 3.8e-11 | yes | −0.007 [−0.026; +0.012] | 0.65 | `not_shown` | 0.98 | +0.023 | −0.16 | −0.04 |
+| Cho2017, 20 electrodes, MDM | rank 1, `boundary` | +0.069 [+0.057; +0.080] | 9.1e-16 | +0.051 [+0.041; +0.062] | 2.9e-13 | yes | −0.000 [−0.039; +0.038] | 1 | `not_shown` | 1.09 | +0.008 | −0.10 | −0.04 |
+| Cho2017, 20 electrodes, MDM | rank 3, `boundary` | +0.069 [+0.053; +0.084] | 9.2e-12 | +0.051 [+0.037; +0.064] | 1.2e-09 | yes | −0.026 [−0.054; +0.002] | 0.29 | `not_shown` | 1.14 | +0.003 | −0.16 | −0.10 |
+| Cho2017, 20 electrodes, MDM | rank 1, `typical` | +0.147 [+0.125; +0.170] | 4.6e-17 | +0.133 [+0.111; +0.155] | 2.8e-16 | yes | −0.002 [−0.040; +0.037] | 1 | `not_shown` | 1.02 | +0.012 | −0.10 | −0.04 |
+| Cho2017, 20 electrodes, MDM | rank 3, `typical` | +0.151 [+0.117; +0.186] | 9.2e-12 | +0.115 [+0.084; +0.147] | 2.1e-09 | yes | −0.022 [−0.049; +0.004] | 0.29 | `not_shown` | 1.05 | +0.006 | −0.16 | −0.08 |
+
+- With 20 electrodes, `mixed_rank3` is `inside` at the boundary on the two data sets. At the typical margin, it is `inside` on Cho2017. On Lee2019_MI, it is `inconclusive` for the training trials and `inside` for the held-out trials.
+- **At rank one on Lee2019_MI, the mixed direction loses a part of the expected contrast** (−0.04, `lower` at the two stops). This loss is not shown at rank three or on Cho2017.
+- The montage has fewer electrodes and a more accurate MDM (section 23). This batch has no control montage, so it does not separate the number of the electrodes from their position.
+
+### Results: development data set
+
+These rows selected the direction, so they do not confirm it.
+
+| Data set, model | Direction, stop | Failed searches | Inside, training trials | Verdict | Inside, held-out trials | Verdict | Target neighbours, difference from the real trials | Verdict |
+|---|---|---|---|---|---|---|---|---|
+| BNCI2014_001 (development), MDM | `mixed_rank1`, `boundary` | 0.6 % | 0.84 [0.75; 0.92] | `inconclusive` | 0.85 [0.78; 0.92] | `inconclusive` | −0.13 [−0.25; −0.02] | `inconclusive` |
+| BNCI2014_001 (development), MDM | `mixed_rank3`, `boundary` | 0.0 % | 0.95 [0.93; 0.97] | `inside` | 0.95 [0.93; 0.97] | `inside` | −0.13 [−0.24; −0.02] | `inconclusive` |
+| BNCI2014_001 (development), MDM | `mixed_rank1`, `typical` | 1.5 % | 0.59 [0.42; 0.77] | `outside` | 0.62 [0.45; 0.79] | `outside` | +0.07 [+0.03; +0.12] | `like_target` |
+| BNCI2014_001 (development), MDM | `mixed_rank3`, `typical` | 0.0 % | 0.91 [0.83; 0.99] | `inconclusive` | 0.92 [0.86; 0.98] | `inside` | +0.08 [+0.04; +0.11] | `like_target` |
+| BNCI2014_001 (development), SPDNet | `mixed_rank1`, `boundary` | 0.2 % | 0.91 [0.87; 0.94] | `inside` | 0.91 [0.87; 0.95] | `inside` | −0.19 [−0.32; −0.05] | `inconclusive` |
+| BNCI2014_001 (development), SPDNet | `mixed_rank3`, `boundary` | 0.0 % | 0.95 [0.93; 0.96] | `inside` | 0.94 [0.92; 0.95] | `inside` | −0.20 [−0.35; −0.06] | `inconclusive` |
+| BNCI2014_001 (development), SPDNet | `mixed_rank1`, `typical` | 2.2 % | 0.85 [0.75; 0.94] | `inconclusive` | 0.86 [0.77; 0.95] | `inconclusive` | −0.05 [−0.11; +0.00] | `inconclusive` |
+| BNCI2014_001 (development), SPDNet | `mixed_rank3`, `typical` | 2.0 % | 0.97 [0.97; 0.98] | `inside` | 0.97 [0.96; 0.97] | `inside` | −0.07 [−0.14; +0.00] | `inconclusive` |
+
+| Data set, model | Rank, stop | Inside, training trials | Holm p | Inside, held-out trials | Holm p | Gain | `contrast_agrees` | Holm p | Verdict | Distance ratio | Success rate | `gradient_cosine` | `map_correlation` |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| BNCI2014_001 (development), MDM | rank 1, `boundary` | +0.155 [+0.074; +0.236] | 0.0045 | +0.132 [+0.055; +0.210] | 0.0085 | yes | −0.043 [−0.076; −0.010] | 0.071 | `not_shown` | 1.04 | +0.017 | −0.08 | −0.05 |
+| BNCI2014_001 (development), MDM | rank 3, `boundary` | +0.147 [+0.062; +0.231] | 0.0045 | +0.133 [+0.055; +0.212] | 0.0085 | yes | −0.019 [−0.048; +0.010] | 0.32 | `not_shown` | 1.09 | +0.001 | −0.14 | −0.07 |
+| BNCI2014_001 (development), MDM | rank 1, `typical` | +0.194 [+0.144; +0.245] | 8.2e-05 | +0.181 [+0.118; +0.243] | 0.00063 | yes | −0.043 [−0.077; −0.008] | 0.071 | `not_shown` | 0.95 | +0.038 | −0.08 | −0.04 |
+| BNCI2014_001 (development), MDM | rank 3, `typical` | +0.281 [+0.162; +0.400] | 0.0018 | +0.271 [+0.155; +0.387] | 0.002 | yes | −0.020 [−0.049; +0.009] | 0.32 | `not_shown` | 1.00 | +0.006 | −0.14 | −0.04 |
+| BNCI2014_001 (development), SPDNet | rank 1, `boundary` | +0.089 [+0.030; +0.148] | 0.024 | +0.089 [+0.036; +0.142] | 0.011 | yes | +0.063 [−0.090; +0.216] | 1 | `not_shown` | 1.17 | −0.002 | −0.09 | −0.03 |
+| BNCI2014_001 (development), SPDNet | rank 3, `boundary` | +0.073 [+0.025; +0.121] | 0.024 | +0.070 [+0.032; +0.108] | 0.011 | yes | +0.078 [−0.094; +0.249] | 1 | `not_shown` | 1.22 | +0.000 | −0.15 | −0.06 |
+| BNCI2014_001 (development), SPDNet | rank 1, `typical` | +0.132 [+0.060; +0.205] | 0.012 | +0.133 [+0.061; +0.206] | 0.011 | yes | +0.062 [−0.092; +0.215] | 1 | `not_shown` | 1.16 | −0.001 | −0.09 | −0.04 |
+| BNCI2014_001 (development), SPDNet | rank 3, `typical` | +0.109 [+0.036; +0.182] | 0.024 | +0.110 [+0.045; +0.175] | 0.011 | yes | +0.086 [−0.095; +0.266] | 1 | `not_shown` | 1.21 | +0.000 | −0.15 | −0.04 |
+
+Figure: `figures/42-direction-mixte.png` (`inside_share` of the gradient and of the mixed direction).
+
+### Confounds and limits
+
+- `L` points to the mean of the target trials, and the plausibility measures favour the points near this mean (section 25). A gain is thus expected in part by construction. The absolute verdict `like_target` has the same limit. The held-out measure removes the use of the same trials, not this geometric effect. The median percentile shows if the counterfactuals are more central than the real trials (0.5).
+- The held-out trials also give the level of the stop `typical` (one median margin, the same for all the directions). A real test trial has one reference trial less than a counterfactual (about 28 against 29 on BNCI2014_001), which favours the counterfactual a little. This effect is the same for `gradient` and `mixed`.
+- `L` contains the difference between the classes, so a higher `map_correlation` is also expected by construction.
+- The mixed direction explains the decision and the data together. It is less faithful to the model alone than `G`, and `gradient_cosine` measures this.
+
+### Jobs and tables
+
+| Job | BNCI2014_001 | Lee2019_MI | Cho2017 | Lee2019_MI, 20 electrodes | Cho2017, 20 electrodes |
+|---|---|---|---|---|---|
+| Prefix of the job name | none | `lee2019-mi-` | `cho2017-` | `lee2019-mi-sensorimotor20-` | `cho2017-sensorimotor20-` |
+| `mdm-mixed-directions` | 90 | 480 | 520 | 540 | 520 |
+| `spdnet-mixed-directions` | 135 | 720 | 780 | none | none |
+
+`scripts.sweeps.merge_results` writes `<prefix>_<model>_mixed_directions_{trials,real,maps,splits}`, and `scripts.sweeps.mixed_directions_summary` writes `mixed_directions_{subjects,comparisons,verdicts}.csv`. The column `role` of the last two tables is `development`, `confirmation` or `montage`.
+
+The tables of the trials and of the maps of Lee2019_MI and Cho2017 (`{lee2019_mi,cho2017}_*_mixed_directions_{trials,maps}.csv.gz`, 96 MB) are too large for the repository. They are on the cluster in `<batch 16 directory>/merge-output/`. `mixed_directions_summary` needs the trial tables, and no script reads the maps. All the other tables are in the repository.
+
+Commands. `SWEEP_DATA` needs `covariances.npz`, `lee2019-mi-covariances.npz`, `cho2017-covariances.npz` and the covariances of the sensorimotor montage of section 23:
+
+```bash
+source scripts/sweeps/slurm/environment.sh
+mkdir -p sweep-logs
+sbatch --job-name=sweeps-batch-16-bnci --time=03:00:00 scripts/sweeps/slurm/sweep_jobs.sbatch \
+    spdnet-mixed-directions mdm-mixed-directions
+jobs="lee2019-mi-spdnet-mixed-directions cho2017-spdnet-mixed-directions"
+jobs="$jobs lee2019-mi-mdm-mixed-directions cho2017-mdm-mixed-directions"
+jobs="$jobs lee2019-mi-sensorimotor20-mdm-mixed-directions cho2017-sensorimotor20-mdm-mixed-directions"
+sbatch --job-name=sweeps-batch-16 --time=03:00:00 scripts/sweeps/slurm/sweep_jobs.sbatch $jobs
+sbatch --dependency=afterany:<sweep job> --job-name=sweeps-batch-16-resume --time=03:00:00 \
+    scripts/sweeps/slurm/sweep_jobs.sbatch $jobs
+python -m scripts.sweeps.merge_results --results-directory <results> --output-directory results/sweeps
+python -m scripts.sweeps.mixed_directions_summary --results-directory results/sweeps
+```
+
+`<results>` must hold the result directories of all the earlier jobs, as in section 25.
 
 ## Deviations from the notebooks
 

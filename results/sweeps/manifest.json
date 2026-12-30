@@ -129,6 +129,20 @@
     "tasks": 520,
     "tasks_with_result": 520
   },
+  "cho2017-mdm-mixed-directions": {
+    "commits": {
+      "b0694b3c0a7396984ec96a1462cfed69b03ef9d2": 176808
+    },
+    "outputs": [
+      "cho2017_mdm_mixed_directions_maps.csv.gz",
+      "cho2017_mdm_mixed_directions_real.csv.gz",
+      "cho2017_mdm_mixed_directions_splits.csv",
+      "cho2017_mdm_mixed_directions_trials.csv.gz"
+    ],
+    "rows": 176808,
+    "tasks": 520,
+    "tasks_with_result": 520
+  },
   "cho2017-sensorimotor20-mdm-electrode-maps": {
     "commits": {
       "0b4eca13bb81381cbeebc4f572b4d1ac4a2da8e9": 39090
@@ -141,6 +155,20 @@
       "cho2017_sensorimotor20_mdm_pattern_maps.csv"
     ],
     "rows": 39090,
+    "tasks": 520,
+    "tasks_with_result": 520
+  },
+  "cho2017-sensorimotor20-mdm-mixed-directions": {
+    "commits": {
+      "b0694b3c0a7396984ec96a1462cfed69b03ef9d2": 183120
+    },
+    "outputs": [
+      "cho2017_sensorimotor20_mdm_mixed_directions_maps.csv.gz",
+      "cho2017_sensorimotor20_mdm_mixed_directions_real.csv.gz",
+      "cho2017_sensorimotor20_mdm_mixed_directions_splits.csv",
+      "cho2017_sensorimotor20_mdm_mixed_directions_trials.csv.gz"
+    ],
+    "rows": 183120,
     "tasks": 520,
     "tasks_with_result": 520
   },
@@ -221,6 +249,20 @@
       "cho2017_spdnet_explanation_checks_trials.csv.gz"
     ],
     "rows": 251250,
+    "tasks": 780,
+    "tasks_with_result": 780
+  },
+  "cho2017-spdnet-mixed-directions": {
+    "commits": {
+      "b0694b3c0a7396984ec96a1462cfed69b03ef9d2": 293472
+    },
+    "outputs": [
+      "cho2017_spdnet_mixed_directions_maps.csv.gz",
+      "cho2017_spdnet_mixed_directions_real.csv.gz",
+      "cho2017_spdnet_mixed_directions_splits.csv",
+      "cho2017_spdnet_mixed_directions_trials.csv.gz"
+    ],
+    "rows": 293472,
     "tasks": 780,
     "tasks_with_result": 780
   },
@@ -444,6 +486,20 @@
     "tasks": 480,
     "tasks_with_result": 480
   },
+  "lee2019-mi-mdm-mixed-directions": {
+    "commits": {
+      "b0694b3c0a7396984ec96a1462cfed69b03ef9d2": 323544
+    },
+    "outputs": [
+      "lee2019_mi_mdm_mixed_directions_maps.csv.gz",
+      "lee2019_mi_mdm_mixed_directions_real.csv.gz",
+      "lee2019_mi_mdm_mixed_directions_splits.csv",
+      "lee2019_mi_mdm_mixed_directions_trials.csv.gz"
+    ],
+    "rows": 323544,
+    "tasks": 480,
+    "tasks_with_result": 480
+  },
   "lee2019-mi-sensorimotor20-batch-11-subjects-causal-alignment": {
     "commits": {
       "0b4eca13bb81381cbeebc4f572b4d1ac4a2da8e9": 1180800
@@ -486,6 +542,20 @@
       "lee2019_mi_sensorimotor20_mdm_pattern_maps.csv"
     ],
     "rows": 85422,
+    "tasks": 540,
+    "tasks_with_result": 540
+  },
+  "lee2019-mi-sensorimotor20-mdm-mixed-directions": {
+    "commits": {
+      "b0694b3c0a7396984ec96a1462cfed69b03ef9d2": 390828
+    },
+    "outputs": [
+      "lee2019_mi_sensorimotor20_mdm_mixed_directions_maps.csv.gz",
+      "lee2019_mi_sensorimotor20_mdm_mixed_directions_real.csv.gz",
+      "lee2019_mi_sensorimotor20_mdm_mixed_directions_splits.csv",
+      "lee2019_mi_sensorimotor20_mdm_mixed_directions_trials.csv.gz"
+    ],
+    "rows": 390828,
     "tasks": 540,
     "tasks_with_result": 540
   },
@@ -557,6 +627,20 @@
       "lee2019_mi_spdnet_explanation_checks_trials.csv.gz"
     ],
     "rows": 502600,
+    "tasks": 720,
+    "tasks_with_result": 720
+  },
+  "lee2019-mi-spdnet-mixed-directions": {
+    "commits": {
+      "b0694b3c0a7396984ec96a1462cfed69b03ef9d2": 590016
+    },
+    "outputs": [
+      "lee2019_mi_spdnet_mixed_directions_maps.csv.gz",
+      "lee2019_mi_spdnet_mixed_directions_real.csv.gz",
+      "lee2019_mi_spdnet_mixed_directions_splits.csv",
+      "lee2019_mi_spdnet_mixed_directions_trials.csv.gz"
+    ],
+    "rows": 590016,
     "tasks": 720,
     "tasks_with_result": 720
   },
@@ -666,6 +750,20 @@
     "rows": 45960,
     "tasks": 1080,
     "tasks_with_result": 1080
+  },
+  "mdm-mixed-directions": {
+    "commits": {
+      "18d52d42c8d18d8490725ad2f8115d53577430c7": 52170
+    },
+    "outputs": [
+      "mdm_mixed_directions_maps.csv.gz",
+      "mdm_mixed_directions_real.csv.gz",
+      "mdm_mixed_directions_splits.csv",
+      "mdm_mixed_directions_trials.csv.gz"
+    ],
+    "rows": 52170,
+    "tasks": 90,
+    "tasks_with_result": 90
   },
   "mdm-rank-two-optimisation": {
     "commits": {
@@ -800,6 +898,20 @@
     "rows": 12064,
     "tasks": 270,
     "tasks_with_result": 270
+  },
+  "spdnet-mixed-directions": {
+    "commits": {
+      "18d52d42c8d18d8490725ad2f8115d53577430c7": 81699
+    },
+    "outputs": [
+      "spdnet_mixed_directions_maps.csv.gz",
+      "spdnet_mixed_directions_real.csv.gz",
+      "spdnet_mixed_directions_splits.csv",
+      "spdnet_mixed_directions_trials.csv.gz"
+    ],
+    "rows": 81699,
+    "tasks": 135,
+    "tasks_with_result": 135
   },
   "spdnet-rank-two": {
     "commits": {

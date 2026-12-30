@@ -13,7 +13,7 @@ from scripts.sweeps import common
 from scripts.sweeps.spdnet_directions import prepare_spdnet_task
 
 
-def compute(data, subject: int, split_seed: int, network_seed: int) -> list[dict]:
+def compute(data, subject: int, split_seed: int, network_seed: int, mixed: bool = False) -> list[dict]:
     from scripts.sweeps.explanation_check_rows import task_rows
     from scripts.sweeps.mdm_electrode_maps import channel_names
     from scripts.sweeps.spdnet_minimal_rank import margin_functions
@@ -35,7 +35,7 @@ def compute(data, subject: int, split_seed: int, network_seed: int) -> list[dict
 
     rows = task_rows(subject, covariances[train_index], labels[train_index], X_test, task["y_test"],
                      predictions, task["test_index"], centres, functions,
-                     channel_names(data, X_test.shape[1]))
+                     channel_names(data, X_test.shape[1]), mixed)
     rows[-1].update(task["task_columns"])
     return rows
 

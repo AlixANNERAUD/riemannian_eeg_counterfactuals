@@ -1,5 +1,7 @@
 """Subject tables, comparisons and verdicts of batch 15 (results/sweeps/README.md, section 25).
 
+`scripts.sweeps.mixed_directions_summary` uses the same tables for batch 16.
+
 `merge_explanation_checks` splits the result files of the jobs by ``row_kind``
 into the merged tables; `scripts.sweeps.merge_results` calls it. Then this
 module reads the merged tables and writes three tables::
@@ -44,13 +46,16 @@ LIKE_TARGET_MARGIN = -0.10
 SIGNIFICANCE = 0.05
 DESCRIPTIVE = "descriptive"
 
-PARTS = {"counterfactual": "explanation_checks_trials.csv.gz", "real": "explanation_checks_real.csv.gz",
-         "map": "explanation_checks_maps.csv.gz", "split": "explanation_checks_splits.csv"}
+ROW_KIND_FILES = {"counterfactual": "trials.csv.gz", "real": "real.csv.gz", "map": "maps.csv.gz",
+                  "split": "splits.csv"}
+PARTS = {kind: f"explanation_checks_{end}" for kind, end in ROW_KIND_FILES.items()}
 REMOVAL_PART = "electrode_removal_electrodes.csv"
 # Module of a job -> (model, start of the names of its merged tables).
 JOB_TABLES = {"mdm_explanation_checks": ("mdm", "explanation_checks_"),
               "spdnet_explanation_checks": ("spdnet", "explanation_checks_"),
-              "mdm_electrode_removal": ("mdm", "electrode_removal_")}
+              "mdm_electrode_removal": ("mdm", "electrode_removal_"),
+              "mdm_mixed_directions": ("mdm", "mixed_directions_"),
+              "spdnet_mixed_directions": ("spdnet", "mixed_directions_")}
 
 
 def table_name(dataset: str, model: str, part: str) -> str:
@@ -65,7 +70,7 @@ def job_module(job: str) -> str:
 
 
 def output_prefixes() -> dict[str, str]:
-    """Start of the names of the merged tables of each job of batch 15, for the manifest."""
+    """Start of the names of the merged tables of each job of batches 15 and 16, for the manifest."""
     prefixes = {}
     for job in tasks.JOBS:
         if job_module(job) in JOB_TABLES:
@@ -74,20 +79,20 @@ def output_prefixes() -> dict[str, str]:
 
 
 def merge_explanation_checks(loaded: dict) -> dict[str, pd.DataFrame]:
-    """Merged tables of the jobs of batch 15 that have results."""
+    """Merged tables of the jobs of batches 15 and 16 that have results."""
     tables = {}
     for job, table in loaded.items():
         module = job_module(job)
         if table is None or module not in JOB_TABLES:
             continue
-        dataset, model = tasks.job_dataset(job), JOB_TABLES[module][0]
+        dataset, (model, start) = tasks.job_dataset(job), JOB_TABLES[module]
         if module == "mdm_electrode_removal":
             tables[table_name(dataset, model, REMOVAL_PART)] = table
             continue
         require_ok_status(table[table["row_kind"] == "counterfactual"], job)
-        for kind, part in PARTS.items():
+        for kind, end in ROW_KIND_FILES.items():
             selected = table[table["row_kind"] == kind].drop(columns="row_kind").dropna(axis=1, how="all")
-            tables[table_name(dataset, model, part)] = selected
+            tables[table_name(dataset, model, f"{start}{end}")] = selected
     return tables
 
 
@@ -126,12 +131,16 @@ def cue_verdict(row) -> str:
     return "cue_supported" if shown_difference(row) == 1 else "not_shown"
 
 
+def difference_verdict(row) -> str:
+    return {1: "higher", -1: "lower", 0: "not_shown"}[shown_difference(row)]
+
+
 def random_verdict(row) -> str:
     return {1: "above_random", -1: "below_random", 0: "not_shown"}[shown_difference(row)]
 
 
 VERDICTS = {"inside": inside_verdict, "like_target": like_target_verdict, "control": control_verdict,
-            "cue": cue_verdict, "random": random_verdict}
+            "cue": cue_verdict, "random": random_verdict, "difference": difference_verdict}
 
 
 class Results:
@@ -169,7 +178,8 @@ class Results:
             "rule": rule, "holm_family": family,
         })
 
-    def tables(self) -> dict[str, pd.DataFrame]:
+    def tables(self, name: str = "explanation_checks") -> dict[str, pd.DataFrame]:
+        """The three summary tables; ``name`` starts their file names."""
         comparisons = pd.DataFrame(self.comparison_rows)
         in_family = comparisons["holm_family"] != ""
         comparisons["p_value_holm"] = np.nan
@@ -187,9 +197,9 @@ class Results:
         comparisons["verdict"] = verdicts
         comparisons = comparisons.drop(columns="rule")
         return {
-            "explanation_checks_subjects.csv": pd.DataFrame(self.subject_rows),
-            "explanation_checks_comparisons.csv": comparisons,
-            "explanation_checks_verdicts.csv": comparisons[comparisons["verdict"] != DESCRIPTIVE],
+            f"{name}_subjects.csv": pd.DataFrame(self.subject_rows),
+            f"{name}_comparisons.csv": comparisons,
+            f"{name}_verdicts.csv": comparisons[comparisons["verdict"] != DESCRIPTIVE],
         }
 
 

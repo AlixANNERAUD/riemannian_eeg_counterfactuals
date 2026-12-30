@@ -20,8 +20,8 @@ Deux classifieurs sont expliqués : le **MDM** (distance minimale aux centres de
 | Élément | Choix |
 |---|---|
 | Jeu de données | BNCI2014_001 (MOABB), 9 sujets, 2 sessions |
-| Second jeu de données (8.21 à 8.25) | Lee2019_MI (MOABB), 48 sujets sur 54, 2 sessions, 62 électrodes, 200 essais par session |
-| Troisième jeu de données (8.22 à 8.25) | Cho2017 (MOABB), 52 sujets, 1 session, 64 électrodes, 200 essais (240 pour 3 sujets) |
+| Second jeu de données (8.21 à 8.26) | Lee2019_MI (MOABB), 48 sujets sur 54, 2 sessions, 62 électrodes, 200 essais par session |
+| Troisième jeu de données (8.22 à 8.26) | Cho2017 (MOABB), 52 sujets, 1 session, 64 électrodes, 200 essais (240 pour 3 sujets) |
 | Sous-ensemble d'électrodes (8.23) | 20 électrodes sensorimotrices de Lee2019_MI (54 sujets) et de Cho2017 (52 sujets), sous-matrices des covariances |
 | Montage témoin (8.24) | 20 électrodes loin du cortex moteur de Lee2019_MI (53 sujets) et de Cho2017 (52 sujets), sous-matrices des covariances |
 | Classes | main gauche, main droite |
@@ -811,6 +811,41 @@ Deux arrêts : **sur la frontière** (marge juste au-dessus de 0) et **à la mar
 
 **Ce qui n'est pas montré** : qu'un contrefactuel de rang 1 soit un essai plausible de l'autre classe sur BNCI2014_001 ou Lee2019_MI ; l'absence d'effet de la flèche ; un écart entre le motif et le filtre (non testé ici). La distance de la question 1 est celle du MDM, donc la mesure n'est pas neutre entre les deux modèles. Pour le MDM sur Lee2019_MI, 10 % (frontière) et 16 % (marge typique) des recherches de rang 1 échouent, et les valeurs portent sur les autres ; à la marge typique, le sujet 29 n'a aucune valeur (47 sujets sur 48).
 
+### 8.26 Direction mixte : suivre le gradient et les données (seizième lot)
+
+En 8.25, le contrefactuel de rang 1 du MDM sort du nuage de données. Le gradient connaît le modèle, pas les données. La **direction mixte** ajoute au gradient `G` la direction `L` de la géodésique vers la moyenne de la classe cible, à poids égaux : `D = G/‖G‖ + L/‖L‖`. On garde ensuite les 1 ou 3 composantes de `D` les plus fortes. BNCI2014_001 a servi à choisir cette direction. Lee2019_MI et Cho2017 servent à la confirmer, avec des critères fixés avant leur calcul et complétés avant la lecture de leurs résultats. La même mesure, calculée avec les essais de test, évite de juger la direction sur les essais d'entraînement qui servent à la construire. Détail : section 26 de `results/sweeps/README.md`, figure `figures/42-direction-mixte.png`.
+
+Part des contrefactuels dans le nuage (essais d'entraînement, seuil 0,85), moyenne des sujets :
+
+| Jeu de données, modèle | Rang, arrêt | Gradient [IC 95 %] | Direction mixte [IC 95 %] | Écart apparié [IC 95 %] |
+|---|---|---|---|---|
+| Lee2019_MI, MDM | rang 1, frontière | 0,70 [0,66 ; 0,74], dehors | 0,73 [0,69 ; 0,78], dehors | +0,05 [+0,04 ; +0,06] |
+| Lee2019_MI, MDM | rang 1, marge typique | 0,36 [0,30 ; 0,42], dehors | 0,41 [0,34 ; 0,47], dehors | +0,06 [+0,05 ; +0,07] |
+| Lee2019_MI, MDM | rang 3, frontière | 0,79 [0,75 ; 0,83], dehors | 0,85 [0,80 ; 0,89], non conclu | +0,07 [+0,06 ; +0,09] |
+| Lee2019_MI, MDM | rang 3, marge typique | 0,56 [0,50 ; 0,62], dehors | 0,65 [0,58 ; 0,72], dehors | +0,12 [+0,10 ; +0,13] |
+| Lee2019_MI, SPDNet | rang 1, frontière | 0,91 [0,88 ; 0,95], dedans | 0,92 [0,89 ; 0,96], dedans | +0,01 [+0,01 ; +0,02] |
+| Lee2019_MI, SPDNet | rang 1, marge typique | 0,90 [0,85 ; 0,94], dedans | 0,92 [0,88 ; 0,95], dedans | +0,02 [+0,01 ; +0,03] |
+| Lee2019_MI, SPDNet | rang 3, frontière | 0,92 [0,88 ; 0,95], dedans | 0,93 [0,89 ; 0,96], dedans | +0,01 [+0,01 ; +0,02] |
+| Lee2019_MI, SPDNet | rang 3, marge typique | 0,91 [0,88 ; 0,95], dedans | 0,93 [0,90 ; 0,97], dedans | +0,02 [+0,01 ; +0,03] |
+| Cho2017, MDM | rang 1, frontière | 0,82 [0,78 ; 0,86], non conclu | 0,88 [0,85 ; 0,91], non conclu | +0,07 [+0,05 ; +0,08] |
+| Cho2017, MDM | rang 1, marge typique | 0,60 [0,53 ; 0,67], dehors | 0,70 [0,64 ; 0,77], dehors | +0,11 [+0,09 ; +0,12] |
+| Cho2017, MDM | rang 3, frontière | 0,89 [0,87 ; 0,92], dedans | 0,96 [0,94 ; 0,97], dedans | +0,07 [+0,05 ; +0,08] |
+| Cho2017, MDM | rang 3, marge typique | 0,78 [0,73 ; 0,83], dehors | 0,91 [0,88 ; 0,95], dedans | +0,13 [+0,11 ; +0,15] |
+| Cho2017, SPDNet | rang 1, frontière | 0,93 [0,91 ; 0,95], dedans | 0,95 [0,93 ; 0,97], dedans | +0,02 [+0,01 ; +0,02] |
+| Cho2017, SPDNet | rang 1, marge typique | 0,92 [0,89 ; 0,94], dedans | 0,95 [0,92 ; 0,97], dedans | +0,03 [+0,02 ; +0,03] |
+| Cho2017, SPDNet | rang 3, frontière | 0,94 [0,92 ; 0,96], dedans | 0,95 [0,94 ; 0,97], dedans | +0,02 [+0,01 ; +0,02] |
+| Cho2017, SPDNet | rang 3, marge typique | 0,93 [0,91 ; 0,96], dedans | 0,96 [0,95 ; 0,97], dedans | +0,03 [+0,01 ; +0,04] |
+
+- **Le gain est confirmé pour les deux modèles, aux deux rangs et aux deux arrêts** : les 16 écarts sont positifs (p Holm au plus 0,003, avec les essais d'entraînement et avec les essais de test). Il est de 0,05 à 0,13 pour le MDM, et de 0,01 à 0,03 pour le SPDNet, qui était déjà dans le nuage. Pour le SPDNet, les verdicts sur les voisins ne changent pas : la direction mixte ne corrige pas ce point.
+- **Cho2017, MDM : avec 3 composantes, la direction mixte remplit les deux critères (dans le nuage, voisins de la classe cible), même à la marge typique.** Le gradient de rang 3 ne les remplit ensemble qu'à la frontière.
+- **Lee2019_MI, MDM : ce n'est pas suffisant.** Avec 3 composantes, le résultat n'est pas conclu à la frontière (dedans avec les essais de test) et le contrefactuel est dehors à la marge typique.
+- **Une seule composante ne suffit pas pour le MDM** : à la marge typique, elle est dehors sur les deux jeux de données.
+- **Coût** : la distance est de 0,95 à 1,18 fois celle du gradient. Le contrefactuel suit moins bien le gradient du modèle (cosinus : −0,05 à −0,11). Une perte du contraste gauche-droite n'est pas démontrée, mais une perte allant jusqu'à 0,06 n'est pas exclue. La carte des changements de puissance ressemble un peu moins à la différence entre les classes du sujet qu'avec le gradient (corrélation plus basse, jusqu'à −0,10, sans test).
+- **Recherches qui échouent** : les valeurs ne les comptent pas, et le gain porte sur les essais où les deux recherches réussissent. Pour le MDM sur Lee2019_MI, la direction mixte de rang 1 échoue pour 8,7 % (frontière) et 12,3 % (marge typique) des essais, moins que le gradient (10,2 % et 15,9 %). Au rang 1, elle échoue un peu plus souvent que le gradient pour le SPDNet (jusqu'à 1,2 point).
+- **20 électrodes sensorimotrices** (MDM) : les contrefactuels restent plus souvent dans le nuage qu'avec toutes les électrodes, dans 8 cas sur 8 sur Lee2019_MI et 5 sur 8 sur Cho2017. Avec 3 composantes, la direction mixte est dans le nuage à la frontière sur les deux jeux de données. À la marge typique, elle y est sur Cho2017, et le résultat n'est pas conclu sur Lee2019_MI. Au rang 1 sur Lee2019_MI, elle perd une partie du contraste attendu (−0,04, p Holm 0,014 et 0,008). Les verdicts avec 20 électrodes sont secondaires : ils n'entrent pas dans la confirmation.
+
+**Limites.** `L` vise la moyenne de la classe cible, et la mesure favorise les points proches de cette moyenne : une partie du gain est attendue par construction. Sur Cho2017 (MDM, 3 composantes), le contrefactuel est plus central qu'un vrai essai typique (percentile médian de 0,30 et 0,31, contre 0,5). La direction mixte explique à la fois la décision et les données, donc elle est moins fidèle au modèle seul. Ce lot n'a pas de montage témoin : il ne sépare pas le nombre d'électrodes de leur position.
+
 ## 9. Ce qui est montré et ce qui ne l'est pas
 
 **Montré** :
@@ -831,13 +866,14 @@ Deux arrêts : **sur la frontière** (marge juste au-dessus de 0) et **à la mar
 - avec 20 électrodes témoins loin du cortex moteur, sur les mêmes enregistrements et les mêmes sujets, le MDM n'est pas plus précis qu'avec toutes les électrodes, et il est moins précis qu'avec les 20 électrodes sensorimotrices (−7,7 points sur Lee2019_MI, −4,5 sur Cho2017, p Holm 0,044, près du seuil) : le gain du MDM en 8.23 suit la position des électrodes, pas leur nombre seul. Limites : les électrodes frontales et occipitales du montage témoin enregistrent aussi les mouvements des yeux et le rythme alpha visuel, et ses électrodes pariétales (P1, Pz, P2) sont proches des électrodes sensorimotrices, donc un petit effet de la position peut rester caché. Le coût du rang 1 du MDM baisse presque autant avec le montage témoin qu'avec le montage sensorimoteur (80 % et 97 % de la baisse, sans intervalle) : cette baisse suit surtout le nombre d'électrodes. Le montage témoin fait baisser la précision du SPDNet (−5,5 et −3,2 points) (8.24).
 - les contrefactuels de rang 1 changent la puissance de C3 et de C4 dans le sens attendu plus souvent que des axes au hasard, dans 5 cas (jeu de données, modèle) sur 6 (8.25).
 - le contrefactuel de rang 1 du MDM sort du nuage de données de la classe cible sur BNCI2014_001 et Lee2019_MI (0,69 et 0,70 des contrefactuels dans le nuage à la frontière, 0,41 et 0,36 à la marge typique) ; celui du SPDNet y reste sur Lee2019_MI et Cho2017, mais il bouge peu et garde presque les voisins de l'essai de départ (8.25).
+- ajouter au gradient la direction de la géodésique garde les contrefactuels plus souvent dans le nuage, à rang égal : gain de 0,05 à 0,13 pour le MDM et de 0,01 à 0,03 pour le SPDNet, confirmé sur Lee2019_MI et Cho2017, et attendu en partie par construction. Avec 3 composantes, le contrefactuel du MDM sur Cho2017 remplit les deux critères de plausibilité, même à la marge typique (8.26).
 
 **Pas montré** :
 
 - que l'axe **le plus fort** du SPDNet ressemble à celui du MDM : c'est vrai sur le cas du notebook 07, faux sur la moitié des essais en général ;
 - la plus courte modification de rang 1 possible : l'optimisation trouve un minimum local, et le plancher |marge| / 2 est trop loin pour borner ce qui reste à gagner ;
 - la plus courte modification de rang 2 possible : l'optimisation trouve un minimum local près du plan du gradient (8.19) ;
-- la plausibilité des covariances modifiées : sur BNCI2014_001 et Lee2019_MI, il n'est pas montré que les contrefactuels de rang 1 ou 3 remplissent à la fois les deux critères (être dans le nuage de données, avoir les voisins d'un vrai essai de la classe cible) (8.25). Les basculements sur la frontière (marge de l'ordre de 10⁻⁷) sont fragiles, et s'en éloigner fait sortir le MDM du nuage ;
+- la plausibilité des covariances modifiées : sur BNCI2014_001 et Lee2019_MI, il n'est pas montré que les contrefactuels de rang 1 ou 3 remplissent à la fois les deux critères (être dans le nuage de données, avoir les voisins d'un vrai essai de la classe cible) (8.25). Les basculements sur la frontière (marge de l'ordre de 10⁻⁷) sont fragiles, et s'en éloigner le long de l'axe du gradient fait sortir le MDM du nuage. Sur Lee2019_MI, la direction mixte réduit cette sortie sans la supprimer (0,65 dans le nuage à la marge typique avec 3 composantes). Sur BNCI2014_001, ses résultats ont servi à la choisir et ne la confirment pas (8.26) ;
 - que l'énergie postérieure des cartes vienne ou ne vienne pas de la flèche affichée à l'écran (8.25) ;
 - la stabilité des filtres et des motifs d'un tirage, d'une graine ou d'un sujet à l'autre ;
 - un budget justifié pour le SPDNet, qui n'a pas de centres de classe ;

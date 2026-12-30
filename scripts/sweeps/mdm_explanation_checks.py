@@ -11,7 +11,7 @@ from __future__ import annotations
 from scripts.sweeps import common
 
 
-def compute(data, subject: int, split_seed: int) -> list[dict]:
+def compute(data, subject: int, split_seed: int, mixed: bool = False) -> list[dict]:
     from pyriemann.classification import MDM
 
     from scripts.sweeps.explanation_check_rows import task_rows
@@ -30,7 +30,7 @@ def compute(data, subject: int, split_seed: int) -> list[dict]:
         return margins, gradient
 
     return task_rows(subject, X_train, y_train, X_test, y_test, model.predict(X_test), test_index,
-                     centres_by_label(model), functions, names)
+                     centres_by_label(model), functions, names, mixed)
 
 
 def main(arguments=None) -> None:
