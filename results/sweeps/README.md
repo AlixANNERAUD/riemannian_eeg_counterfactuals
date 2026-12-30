@@ -2148,9 +2148,11 @@ Section 25 shows that the rank-one counterfactuals of the MDM leave the data of 
 
 ### Definitions
 
-The notation, the models, the splits, the trials, the stops, the numerical limit and the plausibility measures are those of section 25. `L` is the direction of the geodesic from `C` to `M_t` in the whitened coordinates of `C`. The mixed direction is
+The notation, the models, the splits, the trials, the stops, the numerical limit and the plausibility measures are those of section 25, except `L` and `D`: here, they are directions and not the contrast and the class difference. `L` is the direction of the geodesic from `C` to `M_t` in the whitened coordinates of `C`. The mixed direction is
 
 `D = G / ||G||_F + L / ||L||_F`.
+
+For the MDM, `G` is the difference of the unit directions to the two class means. So `D` gives more weight to the target mean, and it adds no other direction.
 
 `mixed` is `D`. `mixed_rank1` and `mixed_rank3` keep the 1 or 3 components of `D` with the largest absolute eigenvalue. Each component has a filter, a pattern and a sign, as a component of `G`. For the SPDNet, `M_t` is the MDM mean of the training trials: the network does not use it. The jobs compute `gradient_rank1`, `gradient_rank3` and `random_rank1` again, with the values of section 25.
 
@@ -2186,7 +2188,7 @@ Means of the subjects at the stops `boundary` / `typical`:
 | mixed, `b` = 2, rank 3 | 1.000 / 1.000 | 0.85 / 1.60 | 0.98 / 0.96 | 0.98 / 0.98 |
 | geodesic, rank 3 | 0.811 / 0.746 | 1.65 / 3.35 | 0.97 / 0.64 | 0.99 / 0.73 |
 
-The variance changes little. One possible reason: at first order, the mean change of the squared distance to all the target trials depends on their mean position only. This does not describe d5 or a long step. The mixed direction with `b` = 1 (equal weights) goes to the confirmation. `b` = 2 is more often inside at rank 3, but not at rank 1 at the typical margin. It is also longer, and it fails more often at rank 1. The prototype script is not in the repository.
+The variance criterion gives no clear gain, and `a` = 0 is worse than the gradient. One possible reason: at first order, the mean change of the squared distance to all the target trials depends on their mean position only. This does not describe d5 or a long step. The mixed direction with `b` = 1 (equal weights) goes to the confirmation. `b` = 2 is more often inside at rank 3, but not at rank 1 at the typical margin. It is also longer, and it fails more often at rank 1. The prototype script is not in the repository.
 
 ### Criteria
 
