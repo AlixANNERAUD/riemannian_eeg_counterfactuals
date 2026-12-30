@@ -2452,8 +2452,9 @@ Mean of the 9 subjects and 95 % interval, with the Holm p-value. The row `trials
 | SPDNet | filter | +0.23 [−0.02; +0.48] | 0.19 | `not_shown` | +0.11 [−0.02; +0.23] | 0.19 | `not_shown` |
 | trials | power | +0.29 [+0.09; +0.48] | none | descriptive | +0.03 [−0.02; +0.07] | none | descriptive |
 
-- **MDM: the map follows the hand only** (second reading). The value is positive for the 9 subjects. The midline does not gain energy.
-- **SPDNet: `follows_the_hand` is not shown** (Holm p = 0.053). The value is close to the value of the MDM, and it is positive for 8 of 9 subjects. The third reading applies: this batch does not show that the pattern of the SPDNet follows the hand. It does not show the contrary.
+- **MDM: the map follows the hand only** (second reading). The value is positive for the 9 subjects. It is a difference between two pairs: the pattern is on the left side for the right hand (+0.21 [+0.09; +0.33], 8 of 9 subjects), but it is not clearly on the right side for the left hand (−0.07 [−0.21; +0.06], 6 of 9 subjects). In the trials, the left-hand pair is not on the right side either (+0.05 [−0.10; +0.19]).
+- **SPDNet: `follows_the_hand` is not shown** (Holm p = 0.053). The value is close to the value of the MDM, and it is positive for 8 of 9 subjects. The third reading applies: the trials show the difference and the model is accurate, so this is evidence against the use of the SPDNet pattern as a place on the scalp. This evidence is weak, because the p-value is near the threshold and there are 9 subjects.
+- **The gain on the midline is `not_shown`, which does not show that it is absent.** For the filter, it is positive for 9 (MDM) and 8 (SPDNet) of 9 subjects, with wide intervals.
 - **The trials do not show a decrease on the midline.** From the hand to the feet, the mean power increases at all the 22 electrodes: at C3 by 0.64 dB [+0.17; +1.11] (right hand), at C4 by 0.65 dB [+0.12; +1.19] (left hand), and at Cz by 0.26 dB [+0.01; +0.51] and 0.31 dB [−0.01; +0.62]. So the expected decrease at Cz does not exist in this band (7-35 Hz), and the missing `midline_gain` is a property of the data (fourth reading). The two measures of the place have almost the same values in the trials and in the patterns.
 - The trials alone do not tell if the hand areas lose power with the hand or gain power with the feet: there is no rest period in the epochs.
 
@@ -2472,7 +2473,7 @@ Mean of the two pairs with the feet, minus the random axis, at the stop `boundar
 - **The power change agrees with the difference between the classes in the trials of the subject**, for the two models, the two directions and the two stops.
 - A positive contrast does not mean that the power of Cz decreases: in the trials, the power of the two electrodes increases, and the power of the hand area increases more.
 
-Accuracy (80/20 splits): MDM 0.73 (two hands), 0.83 (right hand and feet) and 0.81 (left hand and feet); SPDNet 0.77, 0.87 and 0.88. Failed searches of `gradient_rank1` of the MDM: 5.7 % and 1.7 % of the trials at the boundary (left hand, right hand), 14.9 % and 7.6 % at the typical margin. The SPDNet has none.
+Accuracy (80/20 splits): MDM 0.73 (two hands), 0.83 (right hand and feet) and 0.81 (left hand and feet); SPDNet 0.77, 0.87 and 0.88. Failed searches of `gradient_rank1` of the MDM (mean over the subjects): 5.8 % and 1.6 % at the boundary (left hand, right hand), 14.7 % and 6.8 % at the typical margin. The SPDNet has none.
 
 ### Computed after the results
 
@@ -2485,7 +2486,7 @@ This observation was not in the protocol, so it is descriptive. The trials of a 
 | SPDNet | `gradient_rank1` | 0.78 | 0.36 |
 | SPDNet | `gradient_rank3` | 0.88 | 0.34 |
 
-So the counterfactuals follow the trials of the subject, also when these trials are opposite to the expected contrast. This explains a part of the wide intervals. The test trials are a part of these trials.
+So the counterfactuals mostly follow the trials of the subject, also when these trials are opposite to the expected contrast. This is clearer for the MDM than for the SPDNet. This explains a part of the wide intervals. The test trials are a part of these trials.
 
 The figure is `figures/43-mains-et-pieds.png` (`scripts.sweeps.class_pairs_figure`).
 

@@ -34,12 +34,14 @@ FRENCH = {
     HANDS: "main gauche\n- main droite", RIGHT_FEET: "pieds\n- main droite",
     LEFT_FEET: "pieds\n- main gauche", "trials": "Essais, sans modèle",
     "difference": "Écart de puissance (dB)", "energy": "Énergie / uniforme",
-    "follows": "suit\nla main", "midline": "va vers\nla ligne\nmédiane", "place": "Écart d'énergie,\npar sujet",
+    "follows": "suit\nla main", "midline": "va vers\nla ligne\nmédiane",
+    "place": "Écart d'énergie,\npar sujet",
 }
 ENGLISH = {
     HANDS: "left hand\n- right hand", RIGHT_FEET: "feet\n- right hand", LEFT_FEET: "feet\n- left hand",
     "trials": "Trials, no model", "difference": "Power difference (dB)", "energy": "Energy / uniform",
-    "follows": "follows\nthe hand", "midline": "goes to\nthe midline", "place": "Energy difference,\nby subject",
+    "follows": "follows\nthe hand", "midline": "goes to\nthe midline",
+    "place": "Energy difference,\nby subject",
 }
 
 
