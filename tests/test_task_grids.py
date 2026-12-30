@@ -1,4 +1,4 @@
-"""Synthetic checks of the task grids of the sweeps of batches 1 to 17 (no EEG data)."""
+"""Synthetic checks of the task grids of the sweeps of batches 1 to 18 (no EEG data)."""
 
 import hashlib
 import os
@@ -171,12 +171,18 @@ class TaskGridTests(unittest.TestCase):
         self.assertEqual(counts, expected)
 
     def test_grids_of_the_batch_17_jobs(self):
-        counts = {job: tasks.task_count(job) for job in list(tasks.JOBS)[EARLIER_JOBS + 21:]}
+        counts = {job: tasks.task_count(job) for job in list(tasks.JOBS)[EARLIER_JOBS + 21:EARLIER_JOBS + 25]}
         expected = {
             "left-hand-feet-mdm-explanation-checks": 90, "left-hand-feet-spdnet-explanation-checks": 135,
             "right-hand-feet-mdm-explanation-checks": 90, "right-hand-feet-spdnet-explanation-checks": 135,
         }
         self.assertEqual(counts, expected)
+
+    def test_grid_of_the_batch_18_job(self):
+        self.assertEqual(list(tasks.JOBS)[EARLIER_JOBS + 25:], ["simulated-sources"])
+        self.assertEqual(tasks.task_count("simulated-sources"), 2 * 5 * 9 * 10)
+        first = tasks.task_parameters("simulated-sources", 0)
+        self.assertEqual(first, {"model": "spdnet", "site": "C3", "subject": 1, "split_seed": 0})
 
 
 class TaskParameterTests(unittest.TestCase):

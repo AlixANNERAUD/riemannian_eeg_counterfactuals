@@ -44,6 +44,7 @@ from scripts.sweeps import (
     replication_electrode_maps,
     control20_summary,
     sensorimotor20_summary,
+    simulated_sources_summary,
     subject_comparison,
     tasks,
 )
@@ -1136,6 +1137,7 @@ def merge_all(results_directory) -> tuple[dict[str, pd.DataFrame], dict]:
     tables.update(sensorimotor20_summary.merge_sensorimotor20(loaded))
     tables.update(control20_summary.merge_control20(loaded))
     tables.update(explanation_checks_summary.merge_explanation_checks(loaded))
+    tables.update(simulated_sources_summary.merge_simulated_sources(loaded))
     for job, entry in manifest.items():
         entry["outputs"] = sorted(name for name in tables if _output_job(name) == job)
     return tables, manifest

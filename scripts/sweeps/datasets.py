@@ -80,6 +80,11 @@ Class pairs (batch 17). ``events`` names the two classes of the trials. Every
 dataset has the left hand and the right hand, except the two datasets of
 BNCI2014_001 that pair one hand with the feet (see results/sweeps/README.md,
 section 27).
+
+Simulated sources (batch 18). ``BNCI2014_001-simulated-sources`` has its own
+preparation (`scripts.sweeps.simulated_sources`): the file holds the trials of
+the two hands and a simulated oscillation (see results/sweeps/README.md,
+section 28).
 """
 
 from __future__ import annotations
@@ -301,6 +306,16 @@ for _hand in HANDS:
         source="BNCI2014_001",
         events=(_hand, "feet"),
     )
+
+# Batch 18: the trials of the two hands with a simulated source.
+DATASETS["BNCI2014_001-simulated-sources"] = DatasetSettings(
+    name="BNCI2014_001-simulated-sources",
+    all_subjects=tuple(range(1, 10)),
+    sessions=("0train", "1test"),
+    covariance_file="bnci2014-001-simulated-sources.npz",
+    file_prefix="simulated_sources",
+    source="BNCI2014_001",
+)
 
 
 def settings(name: str) -> DatasetSettings:
