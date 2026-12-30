@@ -644,6 +644,34 @@
     "tasks": 720,
     "tasks_with_result": 720
   },
+  "left-hand-feet-mdm-explanation-checks": {
+    "commits": {
+      "598e3ca95e201e3e5ba91e42d28a72c8eed298a5": 48600
+    },
+    "outputs": [
+      "bnci2014_001_left_hand_feet_mdm_explanation_checks_maps.csv.gz",
+      "bnci2014_001_left_hand_feet_mdm_explanation_checks_real.csv.gz",
+      "bnci2014_001_left_hand_feet_mdm_explanation_checks_splits.csv",
+      "bnci2014_001_left_hand_feet_mdm_explanation_checks_trials.csv.gz"
+    ],
+    "rows": 48600,
+    "tasks": 90,
+    "tasks_with_result": 90
+  },
+  "left-hand-feet-spdnet-explanation-checks": {
+    "commits": {
+      "598e3ca95e201e3e5ba91e42d28a72c8eed298a5": 77895
+    },
+    "outputs": [
+      "bnci2014_001_left_hand_feet_spdnet_explanation_checks_maps.csv.gz",
+      "bnci2014_001_left_hand_feet_spdnet_explanation_checks_real.csv.gz",
+      "bnci2014_001_left_hand_feet_spdnet_explanation_checks_splits.csv",
+      "bnci2014_001_left_hand_feet_spdnet_explanation_checks_trials.csv.gz"
+    ],
+    "rows": 77895,
+    "tasks": 135,
+    "tasks_with_result": 135
+  },
   "mdm-directions": {
     "commits": {
       "not recorded": 3830
@@ -802,6 +830,34 @@
     "rows": 54,
     "tasks": 27,
     "tasks_with_result": 27
+  },
+  "right-hand-feet-mdm-explanation-checks": {
+    "commits": {
+      "598e3ca95e201e3e5ba91e42d28a72c8eed298a5": 49450
+    },
+    "outputs": [
+      "bnci2014_001_right_hand_feet_mdm_explanation_checks_maps.csv.gz",
+      "bnci2014_001_right_hand_feet_mdm_explanation_checks_real.csv.gz",
+      "bnci2014_001_right_hand_feet_mdm_explanation_checks_splits.csv",
+      "bnci2014_001_right_hand_feet_mdm_explanation_checks_trials.csv.gz"
+    ],
+    "rows": 49450,
+    "tasks": 90,
+    "tasks_with_result": 90
+  },
+  "right-hand-feet-spdnet-explanation-checks": {
+    "commits": {
+      "598e3ca95e201e3e5ba91e42d28a72c8eed298a5": 77735
+    },
+    "outputs": [
+      "bnci2014_001_right_hand_feet_spdnet_explanation_checks_maps.csv.gz",
+      "bnci2014_001_right_hand_feet_spdnet_explanation_checks_real.csv.gz",
+      "bnci2014_001_right_hand_feet_spdnet_explanation_checks_splits.csv",
+      "bnci2014_001_right_hand_feet_spdnet_explanation_checks_trials.csv.gz"
+    ],
+    "rows": 77735,
+    "tasks": 135,
+    "tasks_with_result": 135
   },
   "spdnet-axis-optimisation": {
     "commits": {
