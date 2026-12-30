@@ -61,6 +61,7 @@ python -m scripts.sweeps.merge_results --results-directory sweep-results --outpu
 | 14 | 24 | the 7 jobs of section 24 | `86f361e` (preparation `c8ab740`) | 15 December | preparation 3521976, sweep 3522015, resume 3522016 | 4920 | 48 min 22 s (preparation 2 min 22 s) | No task log has an error. |
 | 15 | 25 | the 13 jobs of section 25 | `6cd7af8`; 856 tasks again with `413dbc0` | 29 December | preparation 3538232, sweep 3538233, resume 3538234, tasks computed again 3541826, merge 3541827 | 4265; 856 | 2 h 9 min 29 s (preparation 19 min 24 s); 47 min 5 s | 856 tasks computed again after the numerical limit rule of section 25. |
 | 16 | 26 | the 8 jobs of section 26 | `18d52d4` (BNCI2014_001), `b0694b3` (Lee2019_MI, Cho2017); summary `c63951e` | 29 and 30 December | prototype 3544897, BNCI2014_001 3545665, sweep 3545695, resume 3545696, merge 3545697 | 225 + 3560 = 3785 | 1 min 32 s; 2 h 31 min 1 s (median 25 min and 11 min per SPDNet task on Lee2019_MI and Cho2017) | No task log has an error. |
+| 17 | 27 | the 4 jobs of section 27 | `598e3ca` | 30 December | preparation 3550925, sweep 3550926, merge 3550927 | 450 | 2 min 33 s (preparation 49 s) | No task log has an error. |
 
 All the tasks of each batch completed without errors, and each resume job found no pending task.
 
@@ -2438,6 +2439,55 @@ Descriptive: each pair alone, the components 1, 2 and 3, the single electrodes C
 - **The map does not follow the hand**: `follows_the_hand` is `not_shown` or `lower` for the pattern. This is evidence against the use of the map as a place on the scalp, if the trials show the difference and the model is accurate.
 - If the trials do not show the expected difference on the midline, a missing `midline_gain` or a missing contrast is a property of the data and not an error of the explanation.
 - `not_shown` with 9 subjects does not show that there is no effect.
+
+### Results: place
+
+Mean of the 9 subjects and 95 % interval, with the Holm p-value. The row `trials` has the squared power difference of the trials (sum 1), without a model and without the random axis.
+
+| Model | Map | `follows_the_hand` | Holm p | Verdict | `midline_gain` | Holm p | Verdict |
+|---|---|---|---|---|---|---|---|
+| MDM | pattern | +0.28 [+0.09; +0.47] | 0.034 | `higher` | +0.02 [−0.05; +0.09] | 0.50 | `not_shown` |
+| MDM | filter | +0.34 [+0.05; +0.63] | 0.081 | `not_shown` | +0.11 [−0.06; +0.28] | 0.36 | `not_shown` |
+| SPDNet | pattern | +0.25 [+0.07; +0.43] | 0.053 | `not_shown` | +0.03 [−0.00; +0.06] | 0.19 | `not_shown` |
+| SPDNet | filter | +0.23 [−0.02; +0.48] | 0.19 | `not_shown` | +0.11 [−0.02; +0.23] | 0.19 | `not_shown` |
+| trials | power | +0.29 [+0.09; +0.48] | none | descriptive | +0.03 [−0.02; +0.07] | none | descriptive |
+
+- **MDM: the map follows the hand only** (second reading). The value is positive for the 9 subjects. The midline does not gain energy.
+- **SPDNet: `follows_the_hand` is not shown** (Holm p = 0.053). The value is close to the value of the MDM, and it is positive for 8 of 9 subjects. The third reading applies: this batch does not show that the pattern of the SPDNet follows the hand. It does not show the contrary.
+- **The trials do not show a decrease on the midline.** From the hand to the feet, the mean power increases at all the 22 electrodes: at C3 by 0.64 dB [+0.17; +1.11] (right hand), at C4 by 0.65 dB [+0.12; +1.19] (left hand), and at Cz by 0.26 dB [+0.01; +0.51] and 0.31 dB [−0.01; +0.62]. So the expected decrease at Cz does not exist in this band (7-35 Hz), and the missing `midline_gain` is a property of the data (fourth reading). The two measures of the place have almost the same values in the trials and in the patterns.
+- The trials alone do not tell if the hand areas lose power with the hand or gain power with the feet: there is no rest period in the epochs.
+
+### Results: sign
+
+Mean of the two pairs with the feet, minus the random axis, at the stop `boundary`. The rows of the stop `typical` have the same verdicts, and their means differ by at most 0.03.
+
+| Model | Direction | `contrast_agrees`, share | Minus control | Holm p | Verdict | `map_correlation` minus control | Holm p | Verdict |
+|---|---|---|---|---|---|---|---|---|
+| MDM | `gradient_rank1` | 0.74 | +0.23 [−0.02; +0.49] | 0.15 | `not_shown` | +0.67 [+0.57; +0.78] | < 0.001 | `above_control` |
+| MDM | `gradient_rank3` | 0.78 | +0.27 [+0.02; +0.52] | 0.15 | `not_shown` | +0.78 [+0.69; +0.88] | < 0.001 | `above_control` |
+| SPDNet | `gradient_rank1` | 0.68 | +0.17 [−0.01; +0.35] | 0.12 | `not_shown` | +0.35 [+0.20; +0.51] | 0.002 | `above_control` |
+| SPDNet | `gradient_rank3` | 0.76 | +0.24 [+0.08; +0.40] | 0.028 | `above_control` | +0.51 [+0.33; +0.70] | < 0.001 | `above_control` |
+
+- **The expected sign is shown for the SPDNet with 3 components only.** The three other directions have positive means and no significant difference.
+- **The power change agrees with the difference between the classes in the trials of the subject**, for the two models, the two directions and the two stops.
+- A positive contrast does not mean that the power of Cz decreases: in the trials, the power of the two electrodes increases, and the power of the hand area increases more.
+
+Accuracy (80/20 splits): MDM 0.73 (two hands), 0.83 (right hand and feet) and 0.81 (left hand and feet); SPDNet 0.77, 0.87 and 0.88. Failed searches of `gradient_rank1` of the MDM: 5.7 % and 1.7 % of the trials at the boundary (left hand, right hand), 14.9 % and 7.6 % at the typical margin. The SPDNet has none.
+
+### Computed after the results
+
+This observation was not in the protocol, so it is descriptive. The trials of a subject do not always have the expected contrast. It is positive in 14 of the 18 cases (subject, pair with the feet), and negative for subject 2 (two pairs), subject 5 (left hand) and subject 8 (right hand). At the boundary, the mean share of `contrast_agrees` is:
+
+| Model | Direction | Expected contrast in the trials (14 cases) | Opposite contrast in the trials (4 cases) |
+|---|---|---|---|
+| MDM | `gradient_rank1` | 0.89 | 0.20 |
+| MDM | `gradient_rank3` | 0.96 | 0.14 |
+| SPDNet | `gradient_rank1` | 0.78 | 0.36 |
+| SPDNet | `gradient_rank3` | 0.88 | 0.34 |
+
+So the counterfactuals follow the trials of the subject, also when these trials are opposite to the expected contrast. This explains a part of the wide intervals. The test trials are a part of these trials.
+
+The figure is `figures/43-mains-et-pieds.png` (`scripts.sweeps.class_pairs_figure`).
 
 ### Confounds and limits
 
