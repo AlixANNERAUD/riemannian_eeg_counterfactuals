@@ -1,4 +1,4 @@
-"""Synthetic checks of the task grids of the sweeps of batches 1 to 15 (no EEG data)."""
+"""Synthetic checks of the task grids of the sweeps of batches 1 to 17 (no EEG data)."""
 
 import hashlib
 import os
@@ -160,13 +160,21 @@ class TaskGridTests(unittest.TestCase):
         self.assertEqual(counts, expected)
 
     def test_grids_of_the_batch_16_jobs(self):
-        counts = {job: tasks.task_count(job) for job in list(tasks.JOBS)[EARLIER_JOBS + 13:]}
+        counts = {job: tasks.task_count(job) for job in list(tasks.JOBS)[EARLIER_JOBS + 13:EARLIER_JOBS + 21]}
         expected = {
             "mdm-mixed-directions": 90, "spdnet-mixed-directions": 135,
             "lee2019-mi-mdm-mixed-directions": 480, "lee2019-mi-spdnet-mixed-directions": 720,
             "cho2017-mdm-mixed-directions": 520, "cho2017-spdnet-mixed-directions": 780,
             "lee2019-mi-sensorimotor20-mdm-mixed-directions": 540,
             "cho2017-sensorimotor20-mdm-mixed-directions": 520,
+        }
+        self.assertEqual(counts, expected)
+
+    def test_grids_of_the_batch_17_jobs(self):
+        counts = {job: tasks.task_count(job) for job in list(tasks.JOBS)[EARLIER_JOBS + 21:]}
+        expected = {
+            "left-hand-feet-mdm-explanation-checks": 90, "left-hand-feet-spdnet-explanation-checks": 135,
+            "right-hand-feet-mdm-explanation-checks": 90, "right-hand-feet-spdnet-explanation-checks": 135,
         }
         self.assertEqual(counts, expected)
 

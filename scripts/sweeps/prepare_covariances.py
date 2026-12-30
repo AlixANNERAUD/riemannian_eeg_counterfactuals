@@ -6,7 +6,8 @@ Two separate steps, because the compute nodes may have no Internet access
 
 1. ``--download-only`` (login node): MOABB downloads the raw files, no processing.
 2. without it (compute node): same loading as notebook 06 (7-35 Hz
-   `FilterBankMotorImagery`, left hand and right hand, one subject at a time),
+   `FilterBankMotorImagery`, the two classes ``events`` of the dataset
+   settings, one subject at a time),
    then one sample covariance per trial (`compute_covariances`, in µV²).
 
 ``--dataset`` selects the dataset (`scripts.sweeps.datasets`, default
@@ -46,7 +47,7 @@ from pathlib import Path
 import numpy as np
 
 from scripts.sweeps import datasets
-from scripts.sweeps.common import EVENTS, FILTER_BAND
+from scripts.sweeps.common import FILTER_BAND
 
 ARRAY_NAMES = ("covariances", "labels", "subjects", "sessions", "runs", "event_samples")
 
@@ -81,17 +82,18 @@ def crop_window(signals, sampling_rate: float, window) -> np.ndarray:
     return signals[..., first:first + count]
 
 
-def subject_arrays(dataset, subject: int, channels=(), window=()) -> tuple[dict, list]:
+def subject_arrays(dataset, subject: int, channels=(), window=(), events=datasets.HANDS) -> tuple[dict, list]:
     """Covariances and trial descriptions of one subject, and its channel names.
 
     ``channels`` keeps only these electrodes, in this order (empty: all the electrodes).
     ``window`` keeps only these seconds of the epoch (empty: the whole epoch).
+    ``events`` has the MOABB names of the classes.
     """
     from utilities.covariances import compute_covariances
     from utilities.preprocessing import load_motor_imagery_epochs
 
     epochs, labels, metadata = load_motor_imagery_epochs(
-        dataset, subjects=[subject], filters=[FILTER_BAND], events=EVENTS
+        dataset, subjects=[subject], filters=[FILTER_BAND], events=list(events)
     )
     signals = epochs.get_data()
     if window:
@@ -218,7 +220,8 @@ def main(arguments=None) -> None:
             if path.exists():
                 print(f"{path} already exists, nothing to do")
                 continue
-        arrays, channel_names = subject_arrays(dataset, subject, settings.channels, settings.window)
+        arrays, channel_names = subject_arrays(dataset, subject, settings.channels, settings.window,
+                                               settings.events)
         trial_count = len(arrays["labels"])
         channel_count = len(channel_names)
         counts = trial_count_text(arrays)

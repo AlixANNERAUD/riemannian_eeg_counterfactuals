@@ -61,6 +61,7 @@ python -m scripts.sweeps.merge_results --results-directory sweep-results --outpu
 | 14 | 24 | the 7 jobs of section 24 | `86f361e` (preparation `c8ab740`) | 15 December | preparation 3521976, sweep 3522015, resume 3522016 | 4920 | 48 min 22 s (preparation 2 min 22 s) | No task log has an error. |
 | 15 | 25 | the 13 jobs of section 25 | `6cd7af8`; 856 tasks again with `413dbc0` | 29 December | preparation 3538232, sweep 3538233, resume 3538234, tasks computed again 3541826, merge 3541827 | 4265; 856 | 2 h 9 min 29 s (preparation 19 min 24 s); 47 min 5 s | 856 tasks computed again after the numerical limit rule of section 25. |
 | 16 | 26 | the 8 jobs of section 26 | `18d52d4` (BNCI2014_001), `b0694b3` (Lee2019_MI, Cho2017); summary `c63951e` | 29 and 30 December | prototype 3544897, BNCI2014_001 3545665, sweep 3545695, resume 3545696, merge 3545697 | 225 + 3560 = 3785 | 1 min 32 s; 2 h 31 min 1 s (median 25 min and 11 min per SPDNet task on Lee2019_MI and Cho2017) | No task log has an error. |
+| 17 | 27 | the 4 jobs of section 27 | `598e3ca` | 30 December | preparation 3550925, sweep 3550926, merge 3550927 | 450 | 2 min 33 s (preparation 49 s) | No task log has an error. |
 
 All the tasks of each batch completed without errors, and each resume job found no pending task.
 
@@ -2395,6 +2396,128 @@ python -m scripts.sweeps.mixed_directions_summary --results-directory results/sw
 ```
 
 `<results>` must hold the result directories of all the earlier jobs, as in section 25.
+
+## 27. One hand against the feet (`*_feet_*_explanation_checks_*`, `class_power_differences.csv`, `class_pairs_*`)
+
+The definitions, the criteria and the readings of this section were fixed before the computation.
+
+The earlier sections use the left hand and the right hand only. Imagery of the feet has another place on the scalp: the midline, near Cz. So a correct explanation must change its place and its sign when the pair of classes changes. The trials of the feet are in the same recordings of BNCI2014_001 (72 trials per class and session).
+
+Questions:
+
+1. **Place.** Does the map follow the hand (C3 for the right hand, C4 for the left hand), and does it go to the midline when a class is the feet?
+2. **Sign.** Does the counterfactual change the power of the hand area and of the midline in the expected directions?
+
+### Definitions
+
+The three pairs are left hand and right hand (section 25, not computed again), right hand and feet (`BNCI2014_001-right-hand-feet`), and left hand and feet (`BNCI2014_001-left-hand-feet`). The preparation, the models, the splits, the network seeds, the directions, the stops and the control are those of section 25. The models are trained again for each pair. The tongue is not used.
+
+Areas: the left area is C3, FC3, C5, C1 and CP3, the right area is C4, FC4, C2, C6 and CP4, and the midline is FCz, Cz and CPz.
+
+The energy of a map is the energy of the weighted components 1 to 3 of `G` (section 25) minus the energy of the random axis for the same trials. For one subject:
+
+- `follows_the_hand` = (left area - right area) for the pair right hand and feet, minus the same difference for the pair left hand and feet. It is expected positive.
+- `midline_gain` = midline energy (mean of the two pairs with the feet) minus the midline energy of the pair of the two hands. It is expected positive.
+
+Contrast of a counterfactual: `L(X)` = change of C3 minus change of Cz in dB for the right hand and the feet, and change of C4 minus change of Cz for the left hand and the feet. Imagery of a hand decreases the power of the hand area on the other side, and imagery of the feet decreases the power of the midline. So L is expected positive for the target `feet` and negative for a target hand. `contrast_agrees`, `map_correlation` and `group_contrast_agrees` (the areas in place of the electrodes) are then those of section 25.
+
+`class_power_differences.csv` has the power difference between the classes at each electrode, from all the trials and without a model. It shows if the expected difference exists in the data.
+
+### Criteria
+
+The unit is the subject (9 subjects), with 95 % Student intervals. Each Holm family is inside one model. A difference is significant when its Holm p-value is below 0.05.
+
+- **Place.** `follows_the_hand` and `midline_gain`, for the pattern and the filter: one family of 4 rows, `higher`, `lower` or `not_shown`.
+- **Sign.** `contrast_agrees` of `gradient_rank1` and `gradient_rank3` at the two stops, mean of the two pairs with the feet, minus the random axis: one family of 4 rows, `above_control`, `below_control` or `not_shown`. The same comparison for `map_correlation` is a second family.
+
+Descriptive: each pair alone, the components 1, 2 and 3, the single electrodes C3, C4 and Cz (`_single`), `group_contrast_agrees`, the accuracy and the measures of the trials.
+
+### Readings fixed before the results
+
+- **The map moves with the task** (for one model): `follows_the_hand` and `midline_gain` are both `higher` for the pattern.
+- **The map follows the hand only**: `follows_the_hand` is `higher`, and `midline_gain` is not. This can come from the data: imagery of the feet can also increase the power of the hand areas (Pfurtscheller et al., NeuroImage 31, 153-159, 2006, doi 10.1016/j.neuroimage.2005.12.003). Then the hand areas separate the classes, and the midline is not necessary.
+- **The map does not follow the hand**: `follows_the_hand` is `not_shown` or `lower` for the pattern. This is evidence against the use of the map as a place on the scalp, if the trials show the difference and the model is accurate.
+- If the trials do not show the expected difference on the midline, a missing `midline_gain` or a missing contrast is a property of the data and not an error of the explanation.
+- `not_shown` with 9 subjects does not show that there is no effect.
+
+### Results: place
+
+Mean of the 9 subjects and 95 % interval, with the Holm p-value. The row `trials` has the squared power difference of the trials (sum 1), without a model and without the random axis.
+
+| Model | Map | `follows_the_hand` | Holm p | Verdict | `midline_gain` | Holm p | Verdict |
+|---|---|---|---|---|---|---|---|
+| MDM | pattern | +0.28 [+0.09; +0.47] | 0.034 | `higher` | +0.02 [−0.05; +0.09] | 0.50 | `not_shown` |
+| MDM | filter | +0.34 [+0.05; +0.63] | 0.081 | `not_shown` | +0.11 [−0.06; +0.28] | 0.36 | `not_shown` |
+| SPDNet | pattern | +0.25 [+0.07; +0.43] | 0.053 | `not_shown` | +0.03 [−0.00; +0.06] | 0.19 | `not_shown` |
+| SPDNet | filter | +0.23 [−0.02; +0.48] | 0.19 | `not_shown` | +0.11 [−0.02; +0.23] | 0.19 | `not_shown` |
+| trials | power | +0.29 [+0.09; +0.48] | none | descriptive | +0.03 [−0.02; +0.07] | none | descriptive |
+
+- **MDM: the map follows the hand only** (second reading). The value is positive for the 9 subjects. It is a difference between two pairs: the pattern is on the left side for the right hand (+0.21 [+0.09; +0.33], 8 of 9 subjects), but it is not clearly on the right side for the left hand (−0.07 [−0.21; +0.06], 6 of 9 subjects). In the trials, the left-hand pair is not on the right side either (+0.05 [−0.10; +0.19]).
+- **SPDNet: `follows_the_hand` is not shown** (Holm p = 0.053). The value is close to the value of the MDM, and it is positive for 8 of 9 subjects. The third reading applies: the trials show the difference and the model is accurate, so this is evidence against the use of the SPDNet pattern as a place on the scalp. This evidence is weak, because the p-value is near the threshold and there are 9 subjects.
+- **The gain on the midline is `not_shown`, which does not show that it is absent.** For the filter, it is positive for 9 (MDM) and 8 (SPDNet) of 9 subjects, with wide intervals.
+- **The trials do not show a decrease on the midline.** From the hand to the feet, the mean power increases at all the 22 electrodes: at C3 by 0.64 dB [+0.17; +1.11] (right hand), at C4 by 0.65 dB [+0.12; +1.19] (left hand), and at Cz by 0.26 dB [+0.01; +0.51] and 0.31 dB [−0.01; +0.62]. So the expected decrease at Cz does not exist in this band (7-35 Hz), and the missing `midline_gain` is a property of the data (fourth reading). The two measures of the place have almost the same values in the trials and in the patterns.
+- The trials alone do not tell if the hand areas lose power with the hand or gain power with the feet: there is no rest period in the epochs.
+
+### Results: sign
+
+Mean of the two pairs with the feet, minus the random axis, at the stop `boundary`. The rows of the stop `typical` have the same verdicts, and their means differ by at most 0.03.
+
+| Model | Direction | `contrast_agrees`, share | Minus control | Holm p | Verdict | `map_correlation` minus control | Holm p | Verdict |
+|---|---|---|---|---|---|---|---|---|
+| MDM | `gradient_rank1` | 0.74 | +0.23 [−0.02; +0.49] | 0.15 | `not_shown` | +0.67 [+0.57; +0.78] | < 0.001 | `above_control` |
+| MDM | `gradient_rank3` | 0.78 | +0.27 [+0.02; +0.52] | 0.15 | `not_shown` | +0.78 [+0.69; +0.88] | < 0.001 | `above_control` |
+| SPDNet | `gradient_rank1` | 0.68 | +0.17 [−0.01; +0.35] | 0.12 | `not_shown` | +0.35 [+0.20; +0.51] | 0.002 | `above_control` |
+| SPDNet | `gradient_rank3` | 0.76 | +0.24 [+0.08; +0.40] | 0.028 | `above_control` | +0.51 [+0.33; +0.70] | < 0.001 | `above_control` |
+
+- **The expected sign is shown for the SPDNet with 3 components only.** The three other directions have positive means and no significant difference.
+- **The power change agrees with the difference between the classes in the trials of the subject**, for the two models, the two directions and the two stops.
+- A positive contrast does not mean that the power of Cz decreases: in the trials, the power of the two electrodes increases, and the power of the hand area increases more.
+
+Accuracy (80/20 splits): MDM 0.73 (two hands), 0.83 (right hand and feet) and 0.81 (left hand and feet); SPDNet 0.77, 0.87 and 0.88. Failed searches of `gradient_rank1` of the MDM (mean over the subjects): 5.8 % and 1.6 % at the boundary (left hand, right hand), 14.7 % and 6.8 % at the typical margin. The SPDNet has none.
+
+### Computed after the results
+
+This observation was not in the protocol, so it is descriptive. The trials of a subject do not always have the expected contrast. It is positive in 14 of the 18 cases (subject, pair with the feet), and negative for subject 2 (two pairs), subject 5 (left hand) and subject 8 (right hand). At the boundary, the mean share of `contrast_agrees` is:
+
+| Model | Direction | Expected contrast in the trials (14 cases) | Opposite contrast in the trials (4 cases) |
+|---|---|---|---|
+| MDM | `gradient_rank1` | 0.89 | 0.20 |
+| MDM | `gradient_rank3` | 0.96 | 0.14 |
+| SPDNet | `gradient_rank1` | 0.78 | 0.36 |
+| SPDNet | `gradient_rank3` | 0.88 | 0.34 |
+
+So the counterfactuals mostly follow the trials of the subject, also when these trials are opposite to the expected contrast. This is clearer for the MDM than for the SPDNet. This explains a part of the wide intervals. The test trials are a part of these trials.
+
+The figure is `figures/43-mains-et-pieds.png` (`scripts.sweeps.class_pairs_figure`).
+
+### Confounds and limits
+
+- The three pairs share trials: each hand is in two pairs. The comparisons are between pairs of the same subjects, not between independent data.
+- Volume conduction mixes the areas: C1 and C2 are near Cz.
+- The models learn from the trials, so a map that agrees with the trials is faithful to the data. This is not a proof of the physiological source.
+- There is one data set with 9 subjects, and no replication.
+
+### Jobs and tables
+
+| Job | Tasks |
+|---|---|
+| `left-hand-feet-mdm-explanation-checks`, `right-hand-feet-mdm-explanation-checks` | 90 each |
+| `left-hand-feet-spdnet-explanation-checks`, `right-hand-feet-spdnet-explanation-checks` | 135 each |
+
+```bash
+source scripts/sweeps/slurm/environment.sh
+for hand in left right; do
+    "$SWEEP_PYTHON" -m scripts.sweeps.prepare_covariances --dataset "BNCI2014_001-$hand-hand-feet"
+done
+sbatch --job-name=sweeps-batch-17 --time=01:00:00 scripts/sweeps/slurm/sweep_jobs.sbatch \
+    left-hand-feet-spdnet-explanation-checks right-hand-feet-spdnet-explanation-checks \
+    left-hand-feet-mdm-explanation-checks right-hand-feet-mdm-explanation-checks
+python -m scripts.sweeps.merge_results --results-directory <results> --output-directory results/sweeps
+python -m scripts.sweeps.class_power_differences --output-directory results/sweeps
+python -m scripts.sweeps.class_pairs_summary --results-directory results/sweeps
+```
+
+The preparation runs in a job, not on the login node.
 
 ## Deviations from the notebooks
 

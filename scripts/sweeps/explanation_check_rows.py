@@ -38,8 +38,11 @@ The column ``row_kind`` separates four kinds of rows:
   pattern and filter), mean over the correctly classified trials, for the
   components 1 to 3 of G, their mean weighted by ``lambda_j^2`` and the random
   axis;
-- ``split``: one row with the accuracy, kappa_typical and the real left and
-  right contrast of the training trials.
+- ``split``: one row with the accuracy, kappa_typical and the real contrast of
+  the training trials between the first two electrodes of `PAIR_CONTRASTS`.
+
+Batch 17 pairs one hand with the feet. `PAIR_CONTRASTS` gives the electrodes
+and the expected sign of the contrast for each pair of classes.
 """
 
 from __future__ import annotations
@@ -56,13 +59,18 @@ STOP_BUDGETS = {"boundary": 1, "typical": 3}
 NEAREST_OF_TARGET = 5
 NEAREST_OF_BOTH = 10
 COMPONENTS = 3
-# Column prefix -> electrodes on the left side and on the right side.
-CONTRASTS = {
-    "": (("C3",), ("C4",)),
-    "group_": (("C3", "FC3", "C5", "C1", "CP3"), ("C4", "FC4", "C2", "C6", "CP4")),
+LEFT_GROUP = ("C3", "FC3", "C5", "C1", "CP3")
+RIGHT_GROUP = ("C4", "FC4", "C2", "C6", "CP4")
+MIDLINE_GROUP = ("FCz", "Cz", "CPz")
+# (first class, second class) -> column prefix -> two sets of electrodes. Imagery of a hand decreases
+# the power on the other side of the motor cortex, and imagery of the feet decreases it on the midline.
+# So a change toward the first class increases the power of the first set relative to the second one,
+# and a change toward the second class decreases it.
+PAIR_CONTRASTS = {
+    ("left_hand", "right_hand"): {"": (("C3",), ("C4",)), "group_": (LEFT_GROUP, RIGHT_GROUP)},
+    ("feet", "right_hand"): {"": (("C3",), ("Cz",)), "group_": (LEFT_GROUP, MIDLINE_GROUP)},
+    ("feet", "left_hand"): {"": (("C4",), ("Cz",)), "group_": (RIGHT_GROUP, MIDLINE_GROUP)},
 }
-# Imagery of a hand decreases the power on the other side of the motor cortex.
-TARGET_SIGNS = {"left_hand": 1.0, "right_hand": -1.0}
 # Largest condition number of X (largest eigenvalue divided by the smallest one). At 1e13, the comparison
 # with 40-digit arithmetic gives an error of at most 5e-5 for the margin and 2e-3 for an AIRM distance.
 MAXIMUM_CONDITION = 1e13
@@ -115,31 +123,36 @@ def electrode_mean(values, names, electrodes) -> float:
     return float(np.mean([values[names.index(electrode)] for electrode in electrodes]))
 
 
-def lateral_power(covariances, labels) -> np.ndarray:
-    """D: mean power in dB of each electrode over the left_hand trials minus over the right_hand trials."""
+def contrast_pair(classes) -> tuple[str, str]:
+    """Key of `PAIR_CONTRASTS` for the two classes, in any order."""
+    for pair in PAIR_CONTRASTS:
+        if set(pair) == set(classes):
+            return pair
+    raise ValueError(f"no contrast for the classes {sorted(classes)}")
+
+
+def class_power_difference(covariances, labels, pair) -> np.ndarray:
+    """D: mean power in dB of each electrode over the trials of the first class minus the second class."""
     power = 10 * np.log10(np.diagonal(covariances, axis1=1, axis2=2))
-    left = power[labels == "left_hand"].mean(axis=0)
-    right = power[labels == "right_hand"].mean(axis=0)
-    return left - right
+    first, second = (power[labels == name].mean(axis=0) for name in pair)
+    return first - second
 
 
-def contrast_columns(C, X, target, lateral, names) -> dict:
-    """Left and right contrasts of the change from C to X, and its correlation with D."""
+def contrast_columns(C, X, target, difference, names, pair=("left_hand", "right_hand")) -> dict:
+    """Contrasts of the change from C to X for the pair of classes, and its correlation with D."""
     from scripts.sweeps.electrode_map_rows import power_change_db
 
     change = power_change_db(C, X)
-    sign = TARGET_SIGNS[target]
+    sign = 1.0 if target == pair[0] else -1.0
     columns = {}
-    for prefix, (left, right) in CONTRASTS.items():
-        left_change = electrode_mean(change, names, left)
-        right_change = electrode_mean(change, names, right)
-        contrast = left_change - right_change
+    for prefix, (first, second) in PAIR_CONTRASTS[pair].items():
+        contrast = electrode_mean(change, names, first) - electrode_mean(change, names, second)
         expected = sign * contrast
         agrees = float(expected > 0) if np.isfinite(expected) else np.nan
         columns[f"{prefix}contrast"] = contrast
         columns[f"{prefix}expected_contrast"] = expected
         columns[f"{prefix}contrast_agrees"] = agrees
-    correlation = np.corrcoef(lateral, change)[0, 1]
+    correlation = np.corrcoef(difference, change)[0, 1]
     columns["map_correlation"] = float(sign * correlation)
     return columns
 
@@ -312,7 +325,8 @@ def task_rows(subject: int, X_train, y_train, X_test, y_test, predictions, test_
             for row, value in zip(rows[len(rows) - len(members):], held_out):
                 row["held_out_d5_percentile"] = percentile(value, held_out)
 
-    lateral = lateral_power(X_train, y_train)
+    pair = contrast_pair(classes)
+    difference = class_power_difference(X_train, y_train, pair)
     correct = np.flatnonzero(predictions == y_test)
     map_sums, map_count = {}, 0
     for index in correct:
@@ -344,7 +358,8 @@ def task_rows(subject: int, X_train, y_train, X_test, y_test, predictions, test_
                     X = found["covariance"]
                     d5, share = neighbourhood(X, X_train, y_train, target)
                     row.update(d5=d5, d5_percentile=percentile(d5, references[target]),
-                               target_neighbour_share=share, **contrast_columns(C, X, target, lateral, names))
+                               target_neighbour_share=share,
+                               **contrast_columns(C, X, target, difference, names, pair))
                 if mixed:
                     S = directions[name]
                     scale = np.linalg.norm(S) * np.linalg.norm(gradient)
@@ -364,9 +379,11 @@ def task_rows(subject: int, X_train, y_train, X_test, y_test, predictions, test_
         energies = {f"energy_{name}": float(value) for name, value in zip(names, total / map_count)}
         rows.append({"row_kind": "map", "component": component, "map": map_name, "trials": map_count,
                      **energies})
-    c3_c4 = electrode_mean(lateral, names, ("C3",)) - electrode_mean(lateral, names, ("C4",))
+    first, second = PAIR_CONTRASTS[pair][""]
+    contrast = electrode_mean(difference, names, first) - electrode_mean(difference, names, second)
+    contrast_name = "_".join(("lateral_difference", *first, *second)).lower()
     split = {"row_kind": "split", "test_accuracy": float(np.mean(predictions == y_test)),
-             "correct_trials": len(correct), "lateral_difference_c3_c4": c3_c4}
+             "correct_trials": len(correct), contrast_name: contrast}
     split.update({f"typical_margin_{target}": levels[target] for target in classes})
     rows.append(split)
     return rows

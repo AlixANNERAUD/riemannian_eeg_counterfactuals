@@ -251,6 +251,19 @@ for _prefix, _dataset, _models in (
             "parameters": _parameters,
         }
 
+# Batch 17: the explanation checks of batch 15 for one hand against the feet.
+for _hand in datasets.HANDS:
+    _hand_text = _hand.replace("_", "-")
+    _dataset = f"BNCI2014_001-{_hand_text}-feet"
+    _parameters = {"subject": datasets.settings(_dataset).subjects, "split_seed": _SPLIT_GRID}
+    JOBS[f"{_hand_text}-feet-mdm-explanation-checks"] = {
+        "module": "scripts.sweeps.mdm_explanation_checks", "dataset": _dataset, "parameters": _parameters,
+    }
+    JOBS[f"{_hand_text}-feet-spdnet-explanation-checks"] = {
+        "module": "scripts.sweeps.spdnet_explanation_checks", "dataset": _dataset,
+        "parameters": {**_parameters, "split_seed": _NETWORK_SPLIT_GRID, "network_seed": (42, 0, 1)},
+    }
+
 _FILE_NAME_LABELS = {
     "subject": "subject",
     "test_subject": "test-subject",

@@ -75,6 +75,11 @@ of BNCI2014_001 starts at the cue onset (MOABB ``interval=[2, 6]``, cue at
 t = 2 s of the trial). `scripts.sweeps.prepare_covariances.crop_window` cuts
 the filtered epochs, so both windows have the same number of samples and share
 no sample (see results/sweeps/README.md, section 25).
+
+Class pairs (batch 17). ``events`` names the two classes of the trials. Every
+dataset has the left hand and the right hand, except the two datasets of
+BNCI2014_001 that pair one hand with the feet (see results/sweeps/README.md,
+section 27).
 """
 
 from __future__ import annotations
@@ -87,6 +92,7 @@ import numpy as np
 
 DEFAULT_DATASET = "BNCI2014_001"
 DEFAULT_DATA_DIRECTORY = "sweep-data"
+HANDS = ("left_hand", "right_hand")
 # Variance of a flat electrode, in µV² (the variance of an EEG electrode is
 # above 1 µV² in the trials of BNCI2014_001 and Lee2019_MI).
 FLAT_VARIANCE = 1e-6
@@ -151,7 +157,8 @@ class DatasetSettings:
     ``source`` is the name of the MOABB dataset class when it is not
     ``name``, and ``channels`` the electrodes of a subset (empty: all the
     electrodes of the MOABB dataset). ``window`` is the part of the epoch in
-    seconds, (start, stop) (empty: the whole epoch).
+    seconds, (start, stop) (empty: the whole epoch). ``events`` has the
+    MOABB names of the two classes.
     """
 
     name: str
@@ -164,6 +171,7 @@ class DatasetSettings:
     source: str = ""
     channels: tuple[str, ...] = ()
     window: tuple[float, ...] = ()
+    events: tuple[str, str] = HANDS
 
     @property
     def subjects(self) -> tuple[int, ...]:
@@ -279,6 +287,19 @@ for _name, _window in (("early", (0.0, 2.0)), ("late", (2.0, 4.0))):
         file_prefix=f"bnci2014_001_{_name}_window",
         source="BNCI2014_001",
         window=_window,
+    )
+
+# Batch 17: one hand against the feet, with the trials of the two sessions of BNCI2014_001.
+for _hand in HANDS:
+    _hand_text = _hand.replace("_", "-")
+    DATASETS[f"BNCI2014_001-{_hand_text}-feet"] = DatasetSettings(
+        name=f"BNCI2014_001-{_hand_text}-feet",
+        all_subjects=tuple(range(1, 10)),
+        sessions=("0train", "1test"),
+        covariance_file=f"bnci2014-001-{_hand_text}-feet-covariances.npz",
+        file_prefix=f"bnci2014_001_{_hand}_feet",
+        source="BNCI2014_001",
+        events=(_hand, "feet"),
     )
 
 

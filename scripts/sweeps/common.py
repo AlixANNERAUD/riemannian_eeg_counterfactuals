@@ -14,7 +14,6 @@ from scripts.sweeps import datasets, tasks
 
 # Settings of the notebooks (05, 06 and 07).
 FILTER_BAND = (7, 35)
-EVENTS = {"left_hand": 1, "right_hand": 2}
 TEST_SIZE = 0.2
 GRID_SIZE = 65
 DISTANCE_TOLERANCE = 1e-6
