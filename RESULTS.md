@@ -876,6 +876,8 @@ Dans les vrais enregistrements, on ne connaît pas la source qui sépare les cla
 
 L'écart de 3 dB vient d'une calibration sur la précision seule : le MDM y atteint 0,73, comme sur les deux mains. Un premier montage, avec la source dans une seule classe, était trop facile (0,95) et a été remplacé avant de calculer une carte.
 
+Seuls les essais de test bien classés comptent (précision : 0,72 pour le MDM, 0,69 pour le SPDNet).
+
 | Mesure (moyenne des 9 sujets) | MDM | SPDNet |
 |---|---|---|
 | Site retrouvé par le motif, part des essais | 1,00 | 0,89 |
@@ -890,15 +892,16 @@ L'écart de 3 dB vient d'une calibration sur la précision seule : le MDM y atte
 
 Les 14 comparaisons prévues (7 par modèle) sont significatives (p Holm < 0,001).
 
-- **L'explication retrouve la source**, essai par essai : presque toujours pour le MDM, dans 89 % des essais pour le SPDNet (73 % pour le sujet le plus bas).
+- **L'explication retrouve la source** : presque toujours pour le MDM, dans 89 % des essais pour le SPDNet (73 % pour le sujet le plus bas).
 - **La carte montre la différence entre les classes, pas une source forte quelconque.** Quand la même source est présente sans changer avec la classe, la carte ne la montre pas plus qu'un axe au hasard.
-- **C'est bien le motif qu'il faut montrer, pas le filtre** (+0,09 pour le MDM, +0,22 pour le SPDNet), comme le disent Haufe et al. (2014). Le filtre du SPDNet se trompe le plus souvent pour Cz et Pz.
-- **S'il n'y a qu'une source, une seule composante suffit, et elle est plus juste que le gradient complet.** Les composantes 2 et 3 ne retrouvent pas la source : elles éloignent du vrai contrefactuel. Le rang 1 n'est donc pas seulement plus lisible.
-- **La géodésique vers le centre de classe s'éloigne du vrai contrefactuel** : à la frontière, elle arrive 2,3 fois (MDM) et 2,2 fois (SPDNet) plus loin de lui que l'essai de départ, parce qu'elle remplace aussi ce qui est propre à l'essai. Avec le rang 1, cette distance baisse à 0,56 et 0,88.
+- **Pour une source de ce type, le motif montre mieux la place que le filtre** (+0,09 pour le MDM, +0,22 pour le SPDNet). C'est cohérent avec l'argument de Haufe et al. (2014) pour les modèles linéaires, et en partie attendu : la mesure compare chaque carte au motif d'une source. Cela ne tranche pas entre motif et filtre sur les vrais essais (8.22), et n'annule pas la réserve de 8.27 sur le motif du SPDNet.
+- **Un axe au hasard fait mieux que 1 chance sur 5** (0,28), parce que la source fait partie de la covariance de l'essai, qui donne sa forme à tous les motifs.
+- **S'il n'y a qu'une source, une seule composante suffit, et elle est plus juste que le gradient complet.** Les composantes 2 et 3 ne retrouvent pas la source : elles éloignent du vrai contrefactuel. C'est attendu, puisque la différence simulée est de rang 1 ; cela ne vaut pas forcément pour les vraies mains.
+- **La géodésique vers le centre de classe s'éloigne du vrai contrefactuel** (distances descriptives) : à la frontière, elle arrive 2,3 fois (MDM) et 2,2 fois (SPDNet) plus loin de lui que l'essai de départ, parce qu'elle remplace aussi ce qui est propre à l'essai. Avec le rang 1, cette distance baisse à 0,56 et 0,88.
 - **Pour le SPDNet, aller jusqu'à la marge typique dépasse la cible** : le contrefactuel de rang 1 finit un peu plus loin du vrai que l'essai de départ (1,13).
-- **Calculé après coup, donc descriptif** : avec une seule source, le rang 1 du MDM coûte 1,07 fois la distance du gradient complet, contre 1,76 fois sur les deux mains. Le surcoût observé sur les mains s'accorde donc avec une différence entre classes faite de plusieurs sources, sans le prouver. Pour le SPDNet, le rapport est presque le même (1,89 et 1,96) : il ne dit rien du nombre de sources.
+- **Calculé après coup, donc descriptif** : le coût du rang 1 dépend surtout de la force de la différence. Pour le MDM et une seule source, il vaut 2,15 fois la distance du gradient complet quand les classes ne diffèrent pas, 1,07 fois à 3 dB et 0,97 fois à 6 dB, contre 1,76 fois sur les deux mains (SPDNet : 2,17, 1,89 et 1,45, contre 1,96). Le coût observé sur les mains ne dit donc pas si leur différence vient de plusieurs sources.
 
-**Limites.** Le test est favorable : une source ponctuelle, orientée vers le scalp, qui ne bouge pas, dans une tête sphérique, et cinq places possibles bien séparées. La différence de puissance entre les classes, sans modèle, retrouve d'ailleurs la place dans tous les cas, mais en moyenne et pas essai par essai. Le test montre que la méthode retrouve une source de ce type. Il ne dit pas où est la vraie source de l'imagerie motrice.
+**Limites.** Le test est favorable : une source ponctuelle, orientée vers le scalp, qui ne bouge pas, dans une tête sphérique, et cinq places possibles bien séparées. La différence de puissance entre les classes, sans modèle, retrouve d'ailleurs la place dans tous les cas. Il y a une carte par essai, mais ces cartes ne sont pas indépendantes : celles du MDM dépendent surtout des deux centres de classe, donc des essais d'apprentissage. Le test montre que la méthode retrouve une source de ce type. Il ne dit pas où est la vraie source de l'imagerie motrice.
 
 ## 9. Ce qui est montré et ce qui ne l'est pas
 

@@ -2551,14 +2551,14 @@ Questions:
 
 ### Calibration
 
-The first design had the source in one class only. The accuracy of the MDM was then 0.95 with an increase of 0.5 dB, against 0.73 for the two hands, so this design was too easy and it was replaced. No map was computed with it. In the second design, the contrast is the only free setting. The rule is: the contrast of the calibration grid with the mean accuracy of the MDM that is nearest to 0.73. The calibration uses the draws 100 to 102, which the sweep does not use, and only the accuracy.
+The first design had the source in one class only. The accuracy of the MDM was then 0.95 with an increase of 0.5 dB, against 0.73 for the two hands, so this design was too easy and it was replaced. No map was computed with it. Its code is not in the repository. In the second design, the contrast is the only free setting. The rule is: the contrast of the calibration grid with the mean accuracy of the MDM that is nearest to 0.73. The calibration uses the draws 100 to 102, which the sweep does not use, and only the accuracy.
 
 | D (dB) | 0 | 1 | 2 | 3 | 4 | 6 |
 |---|---|---|---|---|---|---|
 | MDM | 0.50 | 0.56 | 0.65 | 0.73 | 0.81 | 0.91 |
 | SPDNet | 0.50 | 0.54 | 0.62 | 0.71 | 0.78 | 0.89 |
 
-So the criteria use D = 3 dB. The sweep also has D = 0 (no class difference) and D = 6 dB.
+`scripts.sweeps.simulated_sources_calibration` writes these values in `simulated_sources_calibration.csv`. So the criteria use D = 3 dB. The sweep also has D = 0 (no class difference) and D = 6 dB.
 
 ### Criteria
 
@@ -2588,14 +2588,15 @@ Contrast D = 3 dB, component 1, mean of the 9 subjects and 95 % interval. The ac
 | pattern (value) | 1.00 | none | descriptive | 0.89 | none | descriptive |
 | filter (value) | 0.91 | none | descriptive | 0.67 | none | descriptive |
 | pattern minus the random axis | +0.72 [+0.70; +0.73] | < 0.001 | `above_control` | +0.60 [+0.55; +0.65] | < 0.001 | `above_control` |
-| filter minus the random axis | +0.69 [+0.67; +0.72] | < 0.001 | `above_control` | +0.46 [+0.42; +0.50] | < 0.001 | `above_control` |
+| filter minus the random axis | +0.69 [+0.67; +0.72] | < 0.001 | `above_control` | +0.46 [+0.41; +0.50] | < 0.001 | `above_control` |
 | pattern minus filter | +0.09 [+0.07; +0.12] | < 0.001 | `higher` | +0.22 [+0.17; +0.27] | < 0.001 | `higher` |
 | pattern minus pattern with D = 0 | +0.68 [+0.60; +0.76] | < 0.001 | `higher` | +0.60 [+0.53; +0.67] | < 0.001 | `higher` |
 
-- **The two explanations find the place of the source** (first reading, with the results of the next table). The pattern of the MDM identifies the site in almost all the trials (in one of the 450 tasks, one trial fails). The pattern of the SPDNet identifies it in 89 % of the trials (73 % for the subject with the lowest value).
+- **The explanations of the two models find the place of the source** (first reading, with the results of the next table). The pattern of the MDM identifies the site in almost all the trials (in one of the 450 tasks, one trial fails). The pattern of the SPDNet identifies it in 89 % of the trials (73 % for the subject with the lowest value).
 - **The map shows the class difference, not only a strong source.** With D = 0, the same source is in all the trials, and the pattern identifies it in 0.32 (MDM) and 0.29 (SPDNet) of the trials, near the random axis (0.28).
-- **The pattern is the map to show.** It is `higher` than the filter for the two models. The filter of the SPDNet fails for the sites Cz (0.29) and Pz (0.33).
+- **The pattern is the map to show for a source of this type.** It is `higher` than the filter for the two models. This is expected in part, because the measure compares each map with the pattern of a source. The simulation does not settle the comparison on the real trials (section 22), and it does not remove the reading of section 27 about the pattern of the SPDNet. The filter of the SPDNet fails for the sites Cz (0.29) and Pz (0.33).
 - **The components 2 and 3 do not show the source**: their patterns identify it in 0.17 and 0.18 (MDM) and 0.24 and 0.24 (SPDNet) of the trials, not more than the random axis.
+- The random axis is above 0.20, the value of a random choice between the 5 sites. The source is a part of `C`, and `C` gives its shape to every pattern `C^1/2 u`.
 - The sign of the component 1 is correct in 100 % (MDM) and 98.7 % (SPDNet) of the trials.
 
 ### Results: counterfactual
@@ -2616,7 +2617,9 @@ Contrast D = 3 dB, component 1, mean of the 9 subjects and 95 % interval. The ac
 | geodesic | +0.68 [+0.66; +0.71] | < 0.001 | `higher` | +0.39 [+0.33; +0.45] | < 0.001 | `higher` |
 | full gradient | +0.12 [+0.11; +0.14] | < 0.001 | `higher` | +0.27 [+0.23; +0.31] | < 0.001 | `higher` |
 
-- **One component is sufficient when the truth has one source.** It is also more correct: the other components of the gradient move the counterfactual away from the exact one.
+- **One component is sufficient when the truth has one source.** It is also more correct: the other components of the gradient move the counterfactual away from the exact one. This is expected, because the simulated class difference has the rank one.
+The next two observations use `remaining_distance`, which is descriptive.
+
 - **The geodesic to the class mean is not close to the exact counterfactual.** At the boundary, its counterfactual is 2.3 (MDM) and 2.2 (SPDNet) times as far from `X*` as the original trial (`remaining_distance`). It replaces the properties of the trial that do not depend on the class. For `gradient_rank1`, this value is 0.56 and 0.88.
 - **For the SPDNet, the typical margin goes too far**: `remaining_distance` of `gradient_rank1` is 1.13 at this stop, so the counterfactual is farther from `X*` than the original trial. For the MDM it is 0.80, and with D = 6 dB it is 0.38 (MDM) and 0.56 (SPDNet).
 
@@ -2624,8 +2627,15 @@ Contrast D = 3 dB, component 1, mean of the 9 subjects and 95 % interval. The ac
 
 These values were not in the protocol, so they are descriptive.
 
-- The ratio between the distances of `gradient_rank1` and `gradient` at the boundary (means over the trials, then over the subjects) is 1.07 for the MDM with one simulated source, against 1.76 for the two hands in section 25. So the additional distance of the rank one is small when the class difference has one source. The high ratio with the hands agrees with a class difference that has several sources, but it does not prove it. For the SPDNet, the ratio is 1.89 with one source and 1.96 with the hands. So this ratio does not give the number of sources for the SPDNet: its strongest component has only 29 % of `||G||^2` with one source (77 % for the MDM).
-- Check of the simulation: with labels permuted after the simulation, the MDM has an accuracy of 0.49 and the pattern identifies the site in 0.44 of the trials (30 tasks, against 0.99 with the correct labels). The source remains the most variable part of these trials, which can explain a value above the random axis.
+- **Cost of the rank one.** For each subject, the ratio is the mean distance of `gradient_rank1` divided by the mean distance of `gradient`, at the boundary. The table has the mean of this ratio over the subjects. The values of the two hands come from the trial tables of section 25, with the trials where the two searches succeed.
+
+| Model | D = 0 | D = 3 dB | D = 6 dB | Two hands |
+|---|---|---|---|---|
+| MDM | 2.15 | 1.07 | 0.97 | 1.76 |
+| SPDNet | 2.17 | 1.89 | 1.45 | 1.96 |
+
+  So the cost of the rank one is small for the MDM when one source separates the classes clearly. It is high when the class difference is weak, also with one source. The ratio of the two hands thus does not tell if their difference has several sources.
+- Check of the simulation (its script is not in the repository): with labels permuted after the simulation, the MDM has an accuracy of 0.49 and the pattern identifies the site in 0.44 of the trials (30 tasks, against 0.99 with the correct labels). The source remains the most variable part of these trials, which can explain a value above the random axis.
 
 The figure is `figures/44-source-simulee.png` (`scripts.sweeps.simulated_sources_figure`).
 
@@ -2633,7 +2643,8 @@ The figure is `figures/44-source-simulee.png` (`scripts.sweeps.simulated_sources
 
 - The simulation has one radial dipole in a spherical head. A real source can be tangential or extended, and then its largest potential is not above it.
 - The source is independent of the rest of the signal, and its place does not change between the trials.
-- The power difference between the classes, without a model, identifies the site in all the tasks (`trials_identify`). So the five sites are easy to separate, and this test is favourable. The explanation gives the site for each trial, and the difference gives it for the mean only.
+- The power difference between the classes, without a model, identifies the site in all the tasks (`trials_identify`). So the five sites are easy to separate, and this test is favourable.
+- The explanation gives one map for each trial, but these maps are not independent. The gradient of the MDM depends mostly on the two class means, and each mean uses about 115 training trials. So the maps of the MDM mostly repeat the information of the training trials.
 - The five sites are the only candidates of `identified`. A different set of sites changes its values, but the control has the same candidates.
 - The test shows if the method finds a source of this type. It does not show the source of the real class difference.
 
@@ -2644,12 +2655,13 @@ The job `simulated-sources` has 900 tasks: 2 models, 5 sites, 9 subjects and 10 
 ```bash
 source scripts/sweeps/slurm/environment.sh
 "$SWEEP_PYTHON" -m scripts.sweeps.simulated_sources
+"$SWEEP_PYTHON" -m scripts.sweeps.simulated_sources_calibration --processes 96
 sbatch --job-name=sweeps-batch-18 --time=01:30:00 scripts/sweeps/slurm/sweep_jobs.sbatch simulated-sources
 python -m scripts.sweeps.merge_results --results-directory <results> --output-directory results/sweeps
 python -m scripts.sweeps.simulated_sources_figure
 ```
 
-The preparation runs in a job, not on the login node.
+The preparation and the calibration run in a job, not on the login node.
 
 ## Deviations from the notebooks
 

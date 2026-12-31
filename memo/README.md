@@ -38,7 +38,7 @@ Run this command from the repository root:
 PYTHONPATH=. uv run python memo/make_figures.py
 ```
 
-The script writes the ten PDF files to `memo/figures/`. The options `--results-directory` and `--output-directory` change the input and output directories.
+The script writes the eleven PDF files to `memo/figures/`. The options `--results-directory` and `--output-directory` change the input and output directories.
 
 | Figure in the memo | File | Input tables |
 |---|---|---|

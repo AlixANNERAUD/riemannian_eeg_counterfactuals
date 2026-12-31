@@ -8,7 +8,7 @@ import pandas as pd
 
 from scripts.sweeps import simulated_source_checks as checks, simulated_sources as sources
 from scripts.sweeps import simulated_sources_summary as summary
-from tests.helpers import random_spd
+from tests.helpers import random_spd, requires_torch
 from utilities.covariances import compute_covariances
 
 CHANNELS = ("Fz", "C3", "C1", "Cz", "C2", "C4", "Pz", "POz")
@@ -49,7 +49,17 @@ class SourceTests(unittest.TestCase):
         patterns = sources.source_patterns(CHANNELS)
         for site, pattern in zip(sources.SITES, patterns):
             self.assertEqual(CHANNELS[int(np.argmax(np.abs(pattern)))], site)
-            self.assertAlmostEqual(np.abs(pattern).max(), 1)
+            self.assertAlmostEqual(pattern.max(), 1)
+
+    def test_the_patterns_are_relative_to_the_left_mastoid(self):
+        """The potentials relative to M2, minus the potential of M1, are the potentials relative to M1."""
+        left = sources.source_patterns([*CHANNELS, "M2"])[:, :-1]
+        with patch.object(sources, "REFERENCE_ELECTRODE", "M2"):
+            right = sources.source_patterns([*CHANNELS, "M1"])
+        moved = right[:, :-1] - right[:, -1:]
+        moved = moved / moved.max(axis=1, keepdims=True)
+        np.testing.assert_allclose(left, moved, atol=1e-6)
+        self.assertGreater(np.abs(left - right[:, :-1]).max(), 0.001)
 
     def test_the_covariances_are_those_of_the_signals_with_the_source(self):
         rng = np.random.default_rng(1)
@@ -166,11 +176,27 @@ class CheckTests(unittest.TestCase):
         self.assertTrue(searches.loc[searches["contrast_db"] == 0.0, "truth_cosine"].isna().all())
         strong = searches[(searches["contrast_db"] == 20.0) & (searches["stop"] == "boundary")]
         cosines = strong.groupby("direction")["truth_cosine"].mean()
-        self.assertGreater(cosines["gradient_rank1"], cosines["random_rank1"])
+        self.assertGreater(cosines["gradient_rank1"], cosines["random_rank1"] + 0.5)
+
+    @requires_torch
+    def test_the_two_models_have_the_same_rows(self):
+        data = simulated_data(trials_per_group=15)
+        with patch.object(checks, "CONTRASTS_DB", (20.0,)):
+            tables = [pd.DataFrame(checks.compute(data, model=model, site="C3", subject=1, split_seed=0))
+                      for model in ("mdm", "spdnet")]
+        keys = ["row_kind", "target_class", "direction", "stop", "component", "map"]
+        for table in tables:
+            pattern = table[(table["component"] == "1") & (table["map"] == "pattern")].iloc[0]
+            self.assertGreater(pattern["identified"], 0.9)
+            self.assertGreater(pattern["sign_agrees"], 0.9)
+        pd.testing.assert_frame_equal(tables[0][keys], tables[1][keys])
 
 
 def result_rows() -> pd.DataFrame:
-    """Rows of the job for 4 subjects: component 1 identifies the source better than the control."""
+    """Rows of the job for 4 subjects: component 1 identifies the source better than the control.
+
+    The first site and the first target class have other values than the others.
+    """
     rows = []
     for model in checks.MODELS:
         for site in sources.SITES:
@@ -185,7 +211,9 @@ def result_rows() -> pd.DataFrame:
                         for component in ("1", "2", "3", "random"):
                             for map_name in ("pattern", "filter"):
                                 high = component == "1" and map_name == "pattern"
-                                identified = 0.8 + noise if high else 0.2
+                                identified = 0.2
+                                if high:
+                                    identified = 0.7 + noise + 0.1 * (site == "C3") if contrast else 0.3
                                 rows.append({**common_columns, "row_kind": "map", "component": component,
                                              "map": map_name, "identified": identified,
                                              "similarity": 0.5, "sign_agrees": 1.0, "component_share": 0.5})
@@ -194,7 +222,9 @@ def result_rows() -> pd.DataFrame:
                                 for direction in summary.DIRECTIONS:
                                     cosine = np.nan
                                     if contrast > 0:
-                                        cosine = 0.6 + noise if direction == "gradient_rank1" else 0.1
+                                        cosine = 0.1
+                                        if direction == "gradient_rank1":
+                                            cosine = 0.6 + noise + 0.1 * (target == sources.CLASSES[0])
                                     rows.append({**common_columns, "row_kind": "counterfactual",
                                                  "target_class": target, "direction": direction, "stop": stop,
                                                  "truth_cosine": cosine, "remaining_distance": cosine,
@@ -221,13 +251,15 @@ class SummaryTests(unittest.TestCase):
         verdicts = self.tables["simulated_sources_verdicts.csv"]
         verdicts = verdicts[verdicts["model"] == "mdm"].set_index(["measure", "direction"])
         pattern = verdicts.loc[("identified_minus_control", "pattern")]
-        self.assertAlmostEqual(pattern["mean"], 0.6 + 0.025 + 0.01)
+        self.assertAlmostEqual(pattern["mean"], 0.5 + 0.025 + 0.01 + 0.1 / 5)
         self.assertEqual(pattern["verdict"], "above_control")
         self.assertEqual(verdicts.loc[("identified_pattern_minus_filter", "pattern"), "verdict"], "higher")
         self.assertEqual(verdicts.loc[("identified_minus_control", "filter"), "verdict"], "not_shown")
-        self.assertEqual(verdicts.loc[("identified_minus_no_contrast", "pattern"), "verdict"], "not_shown")
+        no_contrast = verdicts.loc[("identified_minus_no_contrast", "pattern")]
+        self.assertAlmostEqual(no_contrast["mean"], pattern["mean"] - 0.1)
+        self.assertEqual(no_contrast["verdict"], "higher")
         cosine = verdicts.loc[("truth_cosine_minus_reference", "gradient_rank1")]
-        self.assertAlmostEqual(cosine["mean"], 0.5 + 0.025 + 0.01)
+        self.assertAlmostEqual(cosine["mean"], 0.5 + 0.025 + 0.01 + 0.1 / 2)
 
     def test_no_result_gives_no_table(self):
         self.assertEqual(summary.merge_simulated_sources({summary.JOB: None}), {})

@@ -20,9 +20,8 @@ kinds of rows:
   the largest squared eigenvalue of L* divided by ||L*||^2: the source has a
   random correlation with the trial, so L* does not have exactly the rank one,
   and a rank-one S has a cosine of at most the square root of this share. For
-  the successful
-  searches, ``remaining_distance`` is delta(X, X*) / delta(C, X*) and
-  ``power_correlation`` is the correlation over the electrodes between the
+  the successful searches, ``remaining_distance`` is delta(X, X*) / delta(C, X*)
+  and ``power_correlation`` is the correlation over the electrodes between the
   power changes in dB from C to X and from C to X*;
 - ``map``: one row per contrast, component (1 to 3 of the gradient G and the
   random axis) and map (pattern or filter). ``similarity`` is the absolute
