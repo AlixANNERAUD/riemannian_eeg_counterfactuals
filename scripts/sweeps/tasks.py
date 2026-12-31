@@ -264,7 +264,17 @@ for _hand in datasets.HANDS:
         "parameters": {**_parameters, "split_seed": _NETWORK_SPLIT_GRID, "network_seed": (42, 0, 1)},
     }
 
+# Batch 18: simulated sources in the trials of BNCI2014_001. One task computes every level of the source.
+JOBS["simulated-sources"] = {
+    "module": "scripts.sweeps.simulated_source_checks",
+    "dataset": "BNCI2014_001-simulated-sources",
+    "parameters": {"model": ("spdnet", "mdm"), "site": ("C3", "C4", "Cz", "Fz", "Pz"), "subject": SUBJECTS,
+                   "split_seed": _SPLIT_GRID},
+}
+
 _FILE_NAME_LABELS = {
+    "model": "model",
+    "site": "site",
     "subject": "subject",
     "test_subject": "test-subject",
     "split_seed": "split",

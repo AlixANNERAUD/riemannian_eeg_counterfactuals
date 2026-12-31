@@ -43,7 +43,10 @@ as in ``scripts/sweeps/electrode_map_figures.py``.
 - ``class-pairs.pdf``: maps of the trials and of the two models for one hand
   against the other hand or the feet (``class_power_differences.csv``,
   ``class_pairs_subjects.csv`` and the maps of batches 15 and 17), RESULTS.md
-  section 8.27.
+  section 8.27;
+- ``simulated-sources.pdf``: maps of the simulated sources and of the two models,
+  and the values of each subject (``simulated_sources_maps.csv.gz`` and
+  ``simulated_sources_subjects.csv``), RESULTS.md section 8.28.
 
 The French PNG figures in ``figures/`` are not changed.
 """
@@ -68,6 +71,8 @@ from scripts.sweeps.mixed_directions_figure import ENGLISH as MIXED_ENGLISH
 from scripts.sweeps.mixed_directions_figure import mixed_directions_figure
 from scripts.sweeps.rank_two_optimisation_figure import ratios
 from scripts.sweeps.replication_figures import pooled_map
+from scripts.sweeps.simulated_sources_figure import ENGLISH as SOURCES_ENGLISH
+from scripts.sweeps.simulated_sources_figure import simulated_sources_figure
 from utilities.reporting import quantile
 
 # Parameters -------------------------------------------------------------------------------------------
@@ -564,6 +569,8 @@ def main(arguments=None) -> None:
     figure = mixed_directions_figure(comparisons, MIXED_ENGLISH, (PAGE_WIDTH, 3.4))
     save(figure, output / "mixed-directions.pdf")
     save(class_pairs_figure(directory, PAIRS_ENGLISH, (PAGE_WIDTH, 5.0), 7), output / "class-pairs.pdf")
+    figure = simulated_sources_figure(directory, SOURCES_ENGLISH, (PAGE_WIDTH, 3.0), 6.5)
+    save(figure, output / "simulated-sources.pdf")
 
 
 if __name__ == "__main__":

@@ -38,7 +38,7 @@ Run this command from the repository root:
 PYTHONPATH=. uv run python memo/make_figures.py
 ```
 
-The script writes the ten PDF files to `memo/figures/`. The options `--results-directory` and `--output-directory` change the input and output directories.
+The script writes the eleven PDF files to `memo/figures/`. The options `--results-directory` and `--output-directory` change the input and output directories.
 
 | Figure in the memo | File | Input tables |
 |---|---|---|
@@ -52,7 +52,8 @@ The script writes the ten PDF files to `memo/figures/`. The options `--results-d
 | 8 | `plausibility.pdf` | `explanation_checks_comparisons.csv` |
 | 9 | `mixed-directions.pdf` | `mixed_directions_comparisons.csv` |
 | 10 | `class-pairs.pdf` | `class_power_differences.csv`, `class_pairs_subjects.csv`, `*_explanation_checks_maps.csv.gz` for the three class pairs of BNCI2014_001 |
-| 11 | `rank-two.pdf` | `mdm_rank_two_optimisation_trials.csv.gz`, `spdnet_rank_two_optimisation_trials.csv.gz` |
+| 11 | `simulated-sources.pdf` | `simulated_sources_maps.csv.gz`, `simulated_sources_subjects.csv` |
+| 12 | `rank-two.pdf` | `mdm_rank_two_optimisation_trials.csv.gz`, `spdnet_rank_two_optimisation_trials.csv.gz` |
 
 ## Compute the reference trial again
 

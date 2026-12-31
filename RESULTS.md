@@ -2,7 +2,7 @@
 
 Ce document résume les résultats des notebooks 01 à 09 et des calculs sur le cluster, pour la rédaction du rapport et des comptes rendus. Chaque chiffre vient de la version commitée du notebook indiqué (exécution sur CPU). Les notebooks donnent le détail, les figures et le code.
 
-État au 30 décembre 2026. Les travaux en cours sont listés en section 10 et dans l'issue [#1](https://github.com/AlixANNERAUD/riemannian_eeg_counterfactuals/issues/1).
+État au 31 décembre 2026. Les travaux en cours sont listés en section 10 et dans l'issue [#1](https://github.com/AlixANNERAUD/riemannian_eeg_counterfactuals/issues/1).
 
 ## 1. Question
 
@@ -24,7 +24,7 @@ Deux classifieurs sont expliqués : le **MDM** (distance minimale aux centres de
 | Troisième jeu de données (8.22 à 8.26) | Cho2017 (MOABB), 52 sujets, 1 session, 64 électrodes, 200 essais (240 pour 3 sujets) |
 | Sous-ensemble d'électrodes (8.23) | 20 électrodes sensorimotrices de Lee2019_MI (54 sujets) et de Cho2017 (52 sujets), sous-matrices des covariances |
 | Montage témoin (8.24) | 20 électrodes loin du cortex moteur de Lee2019_MI (53 sujets) et de Cho2017 (52 sujets), sous-matrices des covariances |
-| Classes | main gauche, main droite ; pieds contre une main en 8.27 (BNCI2014_001) |
+| Classes | main gauche, main droite ; pieds contre une main en 8.27 ; classes simulées en 8.28 (BNCI2014_001) |
 | Signal | 22 électrodes (BNCI2014_001), 4 s par essai (3 s pour Cho2017), filtre 7-35 Hz |
 | Essais | 288 par sujet (144 par session), classes équilibrées |
 | Représentation | covariance empirique 22 × 22 de chaque essai (pyRiemann `Covariances()`) |
@@ -870,6 +870,39 @@ Jusqu'ici, les deux classes étaient toujours les deux mains. BNCI2014_001 conti
 
 **Limites.** Un seul jeu de données, 9 sujets, pas de réplication. Les trois paires partagent des essais. Les modèles apprennent sur les essais : une carte qui leur ressemble est fidèle aux données, ce qui ne prouve pas la source physiologique. Sans période de repos, on ne sait pas si la zone de la main perd de la puissance avec la main ou en gagne avec les pieds.
 
+### 8.28 Une source simulée dont on connaît la place (dix-huitième lot)
+
+Dans les vrais enregistrements, on ne connaît pas la source qui sépare les classes : on ne peut donc pas dire si une carte est juste. Ici, on la fabrique. On prend les vrais essais de BNCI2014_001, on tire les classes au hasard (la main imaginée ne compte plus), et on ajoute à chaque essai une source simulée : une oscillation entre 8 et 13 Hz sous C3, C4, Cz, Fz ou Pz. La classe change seulement la **puissance** de cette source, de 3 dB. On connaît alors la place de la source, le nombre de sources (une) et, pour chaque essai, le **vrai contrefactuel** : le même essai avec la puissance de l'autre classe. Les critères ont été fixés avant le calcul. Détail : section 28 de `results/sweeps/README.md`, figure `figures/44-source-simulee.png`.
+
+L'écart de 3 dB vient d'une calibration sur la précision seule : le MDM y atteint 0,73, comme sur les deux mains. Un premier montage, avec la source dans une seule classe, était trop facile (0,95) et a été remplacé avant de calculer une carte.
+
+Seuls les essais de test bien classés comptent (précision : 0,72 pour le MDM, 0,69 pour le SPDNet).
+
+| Mesure (moyenne des 9 sujets) | MDM | SPDNet |
+|---|---|---|
+| Site retrouvé par le motif, part des essais | 1,00 | 0,89 |
+| Site retrouvé par le filtre | 0,91 | 0,67 |
+| Site retrouvé par le motif d'un axe au hasard | 0,28 | 0,28 |
+| Site retrouvé par le motif quand la classe ne change pas la source | 0,32 | 0,29 |
+| Cosinus avec le vrai contrefactuel : rang 1 | 0,98 | 0,69 |
+| rang 3 | 0,93 | 0,53 |
+| gradient complet | 0,86 | 0,42 |
+| géodésique vers le centre de classe | 0,30 | 0,30 |
+| axe au hasard | 0,04 | 0,03 |
+
+Les 14 comparaisons prévues (7 par modèle) sont significatives (p Holm < 0,001).
+
+- **L'explication retrouve la source** : presque toujours pour le MDM, dans 89 % des essais pour le SPDNet (73 % pour le sujet le plus bas).
+- **La carte montre la différence entre les classes, pas une source forte quelconque.** Quand la même source est présente sans changer avec la classe, la carte ne la montre pas plus qu'un axe au hasard.
+- **Pour une source de ce type, le motif montre mieux la place que le filtre** (+0,09 pour le MDM, +0,22 pour le SPDNet). C'est cohérent avec l'argument de Haufe et al. (2014) pour les modèles linéaires, et en partie attendu : la mesure compare chaque carte au motif d'une source. Cela ne tranche pas entre motif et filtre sur les vrais essais (8.22), et n'annule pas la réserve de 8.27 sur le motif du SPDNet.
+- **Un axe au hasard fait mieux que 1 chance sur 5** (0,28), parce que la source fait partie de la covariance de l'essai, qui donne sa forme à tous les motifs.
+- **S'il n'y a qu'une source, une seule composante suffit, et elle est plus juste que le gradient complet.** Les composantes 2 et 3 ne retrouvent pas la source : elles éloignent du vrai contrefactuel. C'est attendu, puisque la différence simulée est de rang 1 ; cela ne vaut pas forcément pour les vraies mains.
+- **La géodésique vers le centre de classe s'éloigne du vrai contrefactuel** (distances descriptives) : à la frontière, elle arrive 2,3 fois (MDM) et 2,2 fois (SPDNet) plus loin de lui que l'essai de départ, parce qu'elle remplace aussi ce qui est propre à l'essai. Avec le rang 1, cette distance baisse à 0,56 et 0,88.
+- **Pour le SPDNet, aller jusqu'à la marge typique dépasse la cible** : le contrefactuel de rang 1 finit un peu plus loin du vrai que l'essai de départ (1,13).
+- **Calculé après coup, donc descriptif** : le coût du rang 1 dépend surtout de la force de la différence. Pour le MDM et une seule source, il vaut 2,15 fois la distance du gradient complet quand les classes ne diffèrent pas, 1,07 fois à 3 dB et 0,97 fois à 6 dB, contre 1,76 fois sur les deux mains (SPDNet : 2,17, 1,89 et 1,45, contre 1,96). Le coût observé sur les mains ne dit donc pas si leur différence vient de plusieurs sources.
+
+**Limites.** Le test est favorable : une source ponctuelle, orientée vers le scalp, qui ne bouge pas, dans une tête sphérique, et cinq places possibles bien séparées. La différence de puissance entre les classes, sans modèle, retrouve d'ailleurs la place dans tous les cas. Il y a une carte par essai, mais ces cartes ne sont pas indépendantes : celles du MDM dépendent surtout des deux centres de classe, donc des essais d'apprentissage. Le test montre que la méthode retrouve une source de ce type. Il ne dit pas où est la vraie source de l'imagerie motrice.
+
 ## 9. Ce qui est montré et ce qui ne l'est pas
 
 **Montré** :
@@ -892,6 +925,7 @@ Jusqu'ici, les deux classes étaient toujours les deux mains. BNCI2014_001 conti
 - le contrefactuel de rang 1 du MDM sort du nuage de données de la classe cible sur BNCI2014_001 et Lee2019_MI (0,69 et 0,70 des contrefactuels dans le nuage à la frontière, 0,41 et 0,36 à la marge typique) ; celui du SPDNet y reste sur Lee2019_MI et Cho2017, mais il bouge peu et garde presque les voisins de l'essai de départ (8.25).
 - ajouter au gradient la direction de la géodésique garde les contrefactuels plus souvent dans le nuage, à rang égal : gain de 0,05 à 0,13 pour le MDM et de 0,01 à 0,03 pour le SPDNet, confirmé sur Lee2019_MI et Cho2017, et attendu en partie par construction. Avec 3 composantes, le contrefactuel du MDM sur Cho2017 remplit les deux critères de plausibilité, même à la marge typique (8.26).
 - quand on oppose une main aux pieds (BNCI2014_001, 9 sujets), le côté du motif du MDM change avec la main : il est plus à gauche avec la main droite qu'avec la main gauche (+0,28, p Holm 0,034). Le contrefactuel du SPDNet avec 3 composantes change la puissance dans le sens attendu plus souvent qu'un axe au hasard (+0,24, p Holm 0,028). Pour les deux modèles, le changement de puissance ressemble plus à la différence entre les classes du sujet qu'avec un axe au hasard (8.27).
+- avec une source simulée de place connue, ajoutée à de vrais essais, le motif de la composante la plus forte retrouve la place dans presque tous les essais pour le MDM et 89 % pour le SPDNet (axe au hasard : 28 %), et mieux que le filtre. La direction de rang 1 est plus proche du vrai contrefactuel que le gradient complet et que la géodésique vers le centre de classe (8.28).
 
 **Pas montré** :
 
@@ -906,7 +940,7 @@ Jusqu'ici, les deux classes étaient toujours les deux mains. BNCI2014_001 conti
 - qu'un modèle appris sur d'autres sujets fasse mieux qu'un modèle appris sur le sujet lui-même, à alignement égal (8.9) ;
 - que l'avantage d'une fenêtre récente sur un bloc fixe vienne d'une dérive de la session plutôt que d'un échauffement du sujet : un bloc pris plus tard donne un résultat entre les deux et aucune comparaison ne résiste à la correction de Holm (8.20) ;
 - que la rotation de Procrustes aide sur un autre jeu de données : sur Lee2019_MI, elle fait perdre 10,7 points au SPDNet, et pour le MDM l'écart ne se distingue pas de 0 (+0,6 [−2,0 ; +3,2]) (8.21). Avec 20 électrodes, la perte du SPDNet reste de 7,8 points [−9,8 ; −5,8], et l'optimisation de la rotation signale toujours « Convergence not reached » dans chaque tâche : la cause de la perte restante n'est pas trouvée (8.23). Avec 20 électrodes témoins, la perte est de 4,3 points (hors ligne), mais le SPDNet recentré perd aussi 11,4 points : un effet de plancher n'est pas exclu (8.24) ;
-- que le motif de rang 1 se lise mieux que le filtre : sur les électrodes motrices, le filtre a autant ou plus d'énergie que le motif dans 5 cas (jeu de données, modèle) sur 6, et l'énergie sur une liste d'électrodes n'est qu'une mesure possible de la lisibilité (8.22). Avec 20 électrodes et un MDM plus précis, le filtre a plus d'énergie sur C3 et C4 que le motif dans les 4 cas (8.23) ;
+- que le motif de rang 1 se lise mieux que le filtre sur les vrais essais (il le fait pour une source simulée, 8.28) : sur les électrodes motrices, le filtre a autant ou plus d'énergie que le motif dans 5 cas (jeu de données, modèle) sur 6, et l'énergie sur une liste d'électrodes n'est qu'une mesure possible de la lisibilité (8.22). Avec 20 électrodes et un MDM plus précis, le filtre a plus d'énergie sur C3 et C4 que le motif dans les 4 cas (8.23) ;
 - la part du nombre d'électrodes et la part de leur position pour la rotation de Procrustes et pour le SPDNet en validation croisée : pour la rotation, la lecture « dimension » vient avec un SPDNet recentré moins précis ; pour le SPDNet, 8.23 ne montre pas d'effet du montage sensorimoteur. Le montage témoin est un seul montage, avec des électrodes frontales (mouvements des yeux) et occipitales (rythme alpha visuel), et quelle propriété des électrodes sensorimotrices aide le MDM n'est pas connue (8.24) ;
 - qu'aucun rayon de rang 1 n'atteigne κ = 0,25 pour les sujets 2 et 5 à une distance finie : c'est prouvé pour la limite et pour l'axe du gradient, pas pour tous les axes (8.12).
 
