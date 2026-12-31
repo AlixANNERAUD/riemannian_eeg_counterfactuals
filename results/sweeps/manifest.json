@@ -859,6 +859,22 @@
     "tasks": 135,
     "tasks_with_result": 135
   },
+  "simulated-sources": {
+    "commits": {
+      "e0fbb833dae44822cece032498b3634be652656d": 77920
+    },
+    "outputs": [
+      "simulated_sources_comparisons.csv",
+      "simulated_sources_counterfactuals.csv.gz",
+      "simulated_sources_maps.csv.gz",
+      "simulated_sources_splits.csv",
+      "simulated_sources_subjects.csv",
+      "simulated_sources_verdicts.csv"
+    ],
+    "rows": 77920,
+    "tasks": 900,
+    "tasks_with_result": 900
+  },
   "spdnet-axis-optimisation": {
     "commits": {
       "a3b8d55bed11b738a2a70248cee84aa7db059559": 6032

@@ -62,7 +62,7 @@ python -m scripts.sweeps.merge_results --results-directory sweep-results --outpu
 | 15 | 25 | the 13 jobs of section 25 | `6cd7af8`; 856 tasks again with `413dbc0` | 29 December | preparation 3538232, sweep 3538233, resume 3538234, tasks computed again 3541826, merge 3541827 | 4265; 856 | 2 h 9 min 29 s (preparation 19 min 24 s); 47 min 5 s | 856 tasks computed again after the numerical limit rule of section 25. |
 | 16 | 26 | the 8 jobs of section 26 | `18d52d4` (BNCI2014_001), `b0694b3` (Lee2019_MI, Cho2017); summary `c63951e` | 29 and 30 December | prototype 3544897, BNCI2014_001 3545665, sweep 3545695, resume 3545696, merge 3545697 | 225 + 3560 = 3785 | 1 min 32 s; 2 h 31 min 1 s (median 25 min and 11 min per SPDNet task on Lee2019_MI and Cho2017) | No task log has an error. |
 | 17 | 27 | the 4 jobs of section 27 | `598e3ca` | 30 December | preparation 3550925, sweep 3550926, merge 3550927 | 450 | 2 min 33 s (preparation 49 s) | No task log has an error. |
-| 18 | 28 | `simulated-sources` | `e0fbb83` | 31 December | calibration 3553469 and 3553472, sweep 3553487, merge 3553488 | 900 | 7 min 2 s (preparation and first calibration 2 min 55 s) | No task log has an error. |
+| 18 | 28 | `simulated-sources` | `e0fbb83` | 31 December | calibration 3553469 and 3553472 (again for the table: 3553567), sweep 3553487, merge 3553488 | 900 | 7 min 2 s (preparation and first calibration 2 min 55 s) | No task log has an error. |
 
 All the tasks of each batch completed without errors, and each resume job found no pending task.
 
